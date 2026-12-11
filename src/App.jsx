@@ -9612,7 +9612,7 @@ function HostCalculatorPage({tab, onTabChange, user, onShowAuth, onSignOut, onLo
             <p className="ps-calculator-description">A little unused space. A little extra income. Move the sliders to explore what's possible for your driveway.</p>
             <p className="ps-calculator-no-signup">Try it now. No sign-up needed.</p>
             <div className="ps-calculator-william">
-              <ResponsiveMascot family="william-v2" name="ParkShare_William_05_Presenting" alt="William, your ParkShare Host guide" sizes="220px" />
+              <ResponsiveMascot family="william-v3" name="ParkShare_William_22_Presenting_Gold_Coin" alt="William presenting a gold dollar coin" sizes="220px" />
               <p>“Your space is already there. Let's see what it could do for you.”<span>William · Your ParkShare guide</span></p>
             </div>
           </div>
