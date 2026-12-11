@@ -12,16 +12,18 @@
 }
 .ps-income-result { padding: 24px; background: #0e1b2e; color: #fff; text-align: center; }
 .ps-income-result h2 { margin: 0; font-size: 1rem; font-weight: 500; color: #fff; }
-.ps-income-monthly { margin: 4px 0; font-size: 3.5rem; line-height: 1.2; font-weight: 800; letter-spacing: -.04em; color: #ffc107; font-variant-numeric: tabular-nums; }
+.ps-income-monthly { margin: 4px 0; font-size: 3.5rem; line-height: 1.2; font-weight: 500; color: #ffc107; }
+/* Clear, lighter numerals with enough space between repeated digits. */
+.ps-income-monthly, .ps-income-annual strong, .ps-income-label output { font-family: Arial, Helvetica, sans-serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: .025em; }
 .ps-income-monthly span { font-size: .875rem; font-weight: 600; letter-spacing: 0; color: #fff; }
 .ps-income-annual { margin: 6px 0 10px; font-size: 1rem; color: #fff; }
-.ps-income-annual strong { color: #ffc107; }
+.ps-income-annual strong { color: #ffc107; font-weight: 500; }
 .ps-income-basis { margin: 0; font-size: .875rem; color: #dae1eb; }
 .ps-income-fields { padding: 22px 24px 8px; }
 .ps-income-field + .ps-income-field { margin-top: 12px; }
 .ps-income-label { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .ps-income-label label { font-size: .875rem; font-weight: 600; }
-.ps-income-label output { flex-shrink: 0; font-size: .875rem; font-weight: 700; }
+.ps-income-label output { flex-shrink: 0; font-size: .875rem; font-weight: 500; }
 .ps-income-field input[type="range"] { display: block; appearance: none; -webkit-appearance: none; width: 100%; min-height: 44px; margin: 0; background: transparent; cursor: pointer; }
 .ps-income-field input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(to right, #0e1b2e var(--income-progress), #e1e6ee var(--income-progress)); }
 .ps-income-field input[type="range"]::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 3px solid #0e1b2e; border-radius: 50%; background: #ffc107; }
@@ -40,10 +42,6 @@
 .ps-income-estimator :focus-visible, .ps-host-calculator-page a:focus-visible { outline: 3px solid #346cc5; outline-offset: 4px; }
 
 .ps-host-calculator-page { min-height: 100vh; background: #faf7f0; color: #0e1b2e; font-family: 'Poppins', sans-serif; }
-.ps-calculator-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; max-width: 1148px; margin: 0 auto; padding: 16px 24px; border-bottom: 1px solid #e3ddc9; }
-.ps-calculator-header > a:first-child { display: block; width: 208px; flex-shrink: 0; }
-.ps-calculator-header img { display: block; width: 100%; height: auto; }
-.ps-calculator-header > a:last-child { display: inline-flex; align-items: center; min-height: 44px; color: #0e1b2e; font-size: .875rem; font-weight: 600; text-underline-offset: 4px; }
 .ps-calculator-layout { display: grid; grid-template-columns: .95fr 1.05fr; align-items: start; gap: 56px; max-width: 1148px; margin: 0 auto; padding: 44px 24px 48px; }
 .ps-calculator-eyebrow { margin: 0 0 16px; color: #4d596b; font-size: .875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .ps-calculator-intro h1 { margin: 0 0 20px; color: #0e1b2e; font-size: clamp(2rem, 4vw, 3.375rem); line-height: 1.15; font-weight: 800; letter-spacing: -.045em; }
@@ -62,9 +60,6 @@
 .ps-calculator-next > a { display: inline-flex; align-items: center; min-height: 44px; color: #0e1b2e; font-size: 1rem; font-weight: 600; text-underline-offset: 4px; }
 @media (max-width: 1160px) { .ps-calculator-next { margin: 0 24px; } }
 @media (max-width: 760px) {
-  .ps-calculator-header { gap: 12px; padding: 10px 20px; }
-  .ps-calculator-header > a:first-child { width: 160px; }
-  .ps-calculator-header > a:last-child { font-size: .875rem; }
   .ps-calculator-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 560px; padding: 24px 16px 32px; }
   .ps-calculator-intro { text-align: center; }
   .ps-calculator-eyebrow { margin-bottom: 12px; font-size: .875rem; letter-spacing: .06em; }
