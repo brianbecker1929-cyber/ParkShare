@@ -9625,7 +9625,10 @@ function HostCalculatorPage({tab, onTabChange, user, onShowAuth, onSignOut, onLo
             <li><strong>Prepare your listing.</strong><span>Add your space, photos, price and availability.</span></li>
             <li><strong>Complete payment setup.</strong><span>Your listing can go live after ParkShare approval and Stripe readiness.</span></li>
           </ol>
-          <a href="/hosts" onClick={event => {if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {event.preventDefault(); onHostClick();}}}>Learn more about becoming a Host</a>
+          <div className="ps-calculator-next-actions">
+            <button type="button" onClick={onGetStarted}>Become a Host</button>
+            <a href="/hosts" onClick={event => {if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {event.preventDefault(); onHostClick();}}}>Learn more about becoming a Host</a>
+          </div>
         </section>
       </main>
       <HomeFooter onLegalClick={onLegalClick} onContactClick={onContactClick} onTrustClick={onTrustClick} onAboutClick={onAboutClick} onHelpClick={onHelpClick} onHostClick={onHostClick} onDriverClick={onDriverClick} hostFirst />
