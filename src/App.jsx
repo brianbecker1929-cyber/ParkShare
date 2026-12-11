@@ -9587,16 +9587,23 @@ function HostEarningsCalculator() {
   return <HostEarningsEstimator />;
 }
 
-function HostCalculatorPage({onLogoClick, onHostClick, onGetStarted = () => {}, onLegalClick, onContactClick, onTrustClick, onAboutClick, onHelpClick, onDriverClick}) {
+function HostCalculatorPage({tab, onTabChange, user, onShowAuth, onSignOut, onLogoClick, onHostClick, onGetStarted = () => {}, onLegalClick, onContactClick, onTrustClick, onAboutClick, onHelpClick, onDriverClick}) {
   return (
     <div className="ps-host-calculator-page">
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');`}</style>
-      <header className="ps-calculator-header">
-        <a href="/" aria-label="ParkShare home" onClick={event => {if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {event.preventDefault(); onLogoClick();}}}>
-          <img src="/brand/parkshare-footer-480.webp" width="1440" height="615" alt="ParkShare" />
-        </a>
-        <a href="/hosts" onClick={event => {if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {event.preventDefault(); onHostClick();}}}>About hosting</a>
-      </header>
+      <Header
+        isLandingPage
+        tab={tab}
+        onTabChange={onTabChange}
+        onLogoClick={onLogoClick}
+        user={user}
+        onShowAuth={onShowAuth}
+        onSignOut={onSignOut}
+        onHostClick={onHostClick}
+        onAboutClick={onAboutClick}
+        onTrustClick={onTrustClick}
+        onHelpClick={onHelpClick}
+      />
       <main id="main-content" tabIndex={-1}>
         <div className="ps-calculator-layout">
           <div className="ps-calculator-intro">
@@ -12133,6 +12140,11 @@ export default function App() {
         />
       ) : screen === "host-calculator" ? (
         <HostCalculatorPage
+          tab={tab}
+          onTabChange={changeTab}
+          user={user}
+          onShowAuth={() => setShowAuth(true)}
+          onSignOut={handleSignOut}
           onLogoClick={goHome}
           onHostClick={openHost}
           onGetStarted={handleHostGetStarted}
