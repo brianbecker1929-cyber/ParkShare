@@ -91,6 +91,12 @@ const ROUTES = [
     description: "Find and reserve convenient private parking near your destination with ParkShare.",
   },
   {
+    path: "/host-calculator",
+    screen: "host-calculator",
+    title: "Host Earnings Calculator | ParkShare",
+    description: "See what your driveway could earn. Adjust your price, availability and expected booked hours with the free ParkShare Host earnings calculator.",
+  },
+  {
     path: "/hosts",
     screen: "host",
     title: "Rent Out Your Driveway | ParkShare",

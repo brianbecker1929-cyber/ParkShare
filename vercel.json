@@ -161,6 +161,14 @@
       "destination": "/drivers/index.html"
     },
     {
+      "source": "/host-calculator",
+      "destination": "/host-calculator/index.html"
+    },
+    {
+      "source": "/host-calculator/",
+      "destination": "/host-calculator/index.html"
+    },
+    {
       "source": "/hosts",
       "destination": "/hosts/index.html"
     },

@@ -1,3 +1,4 @@
+import HostEarningsEstimator from "./components/HostEarningsEstimator.jsx";
 import OwnershipDocumentStep from "./components/OwnershipDocumentStep.jsx";
 import HostApplicationsView from "./components/HostApplicationsView.jsx";
 import {canReviewHostApplications,submitHostApplication} from "./lib/hostApplication.js";
@@ -9581,56 +9582,46 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
   );
 }
 
-// A richer, host-specific calculator matching the "Estimate Your Potential"
-// fields in the new Host page copy (price, days/week, booked hours)
-// rather than the simpler hours-per-day slider used on the homepage.
-
+// The Host overview and dedicated mailer page share the same calculator.
 function HostEarningsCalculator() {
-  const [price, setPrice] = useState(12);
-  const [days, setDays] = useState(5);
-  const [avgBookings, setAvgBookings] = useState(3);
-  const monthly = Math.round(price * avgBookings * days * 4.33);
-  const annual = monthly * 12;
+  return <HostEarningsEstimator />;
+}
 
-  const fieldStyle = { textAlign: "left", marginBottom: 16 };
-  const labelRow = { display: "flex", justifyContent: "space-between", marginBottom: 6 };
-  const labelText = { fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: 12.5, color: "rgba(255,255,255,0.85)" };
-  const valueText = { fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 12.5, color: C.amber };
-
+function HostCalculatorPage({onLogoClick, onHostClick, onGetStarted = () => {}, onLegalClick, onContactClick, onTrustClick, onAboutClick, onHelpClick, onDriverClick}) {
   return (
-    <div className="ps-host-calculator" style={{ background: C.navy, borderRadius: 18, padding: "22px 20px", textAlign: "center" }}>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 11, color: C.amber, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Estimate Your Potential</div>
-      <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 15, color: C.white, marginBottom: 18 }}>What could your driveway earn?</div>
-
-      <div style={fieldStyle}>
-        <div style={labelRow}><span style={labelText}>Your price (per hour)</span><span style={valueText}>{money(price)}/hr</span></div>
-        <input type="range" min={5} max={30} step={1} value={price} onChange={e => setPrice(Number(e.target.value))} style={{ width: "100%", accentColor: C.amber, cursor: "pointer" }} />
-      </div>
-
-      <div style={fieldStyle}>
-        <div style={labelRow}><span style={labelText}>Available days per week</span><span style={valueText}>{days} day{days !== 1 ? "s" : ""}</span></div>
-        <input type="range" min={1} max={7} step={1} value={days} onChange={e => setDays(Number(e.target.value))} style={{ width: "100%", accentColor: C.amber, cursor: "pointer" }} />
-      </div>
-
-      <div style={fieldStyle}>
-        <div style={labelRow}><span style={labelText}>Estimated booked hours per day</span><span style={valueText}>{avgBookings} hr{avgBookings !== 1 ? "s" : ""}</span></div>
-        <input type="range" min={1} max={10} step={1} value={avgBookings} onChange={e => setAvgBookings(Number(e.target.value))} style={{ width: "100%", accentColor: C.amber, cursor: "pointer" }} />
-      </div>
-
-      <div style={{ borderTop: "1px solid rgba(255,255,255,0.15)", paddingTop: 16, marginTop: 4 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-          <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: 12.5, color: "rgba(255,255,255,0.75)" }}>Estimated Monthly Earnings</span>
-          <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 14, color: C.white }}>{money(monthly)}</span>
+    <div className="ps-host-calculator-page">
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');`}</style>
+      <header className="ps-calculator-header">
+        <a href="/" aria-label="ParkShare home" onClick={event => {if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {event.preventDefault(); onLogoClick();}}}>
+          <img src="/brand/parkshare-footer-480.webp" width="1440" height="615" alt="ParkShare" />
+        </a>
+        <a href="/hosts" onClick={event => {if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {event.preventDefault(); onHostClick();}}}>About hosting</a>
+      </header>
+      <main id="main-content" tabIndex={-1}>
+        <div className="ps-calculator-layout">
+          <div className="ps-calculator-intro">
+            <p className="ps-calculator-eyebrow">Host earnings calculator</p>
+            <h1>What could your <span>driveway earn?</span></h1>
+            <p className="ps-calculator-description">A little unused space. A little extra income. Move the sliders to explore what's possible for your driveway.</p>
+            <p className="ps-calculator-no-signup">Try it now. No sign-up needed.</p>
+            <div className="ps-calculator-william">
+              <ResponsiveMascot family="william-v2" name="ParkShare_William_05_Presenting" alt="William, your ParkShare Host guide" sizes="220px" />
+              <p>“Your space is already there. Let's see what it could do for you.”<span>William · Your ParkShare guide</span></p>
+            </div>
+          </div>
+          <HostEarningsEstimator onGetStarted={onGetStarted} />
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: 12.5, color: "rgba(255,255,255,0.75)" }}>Estimated Annual Earnings</span>
-          <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 800, fontSize: 18, color: C.amber }}>{money(annual)}</span>
-        </div>
-      </div>
-
-      <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 400, fontSize: 10, color: "rgba(255,255,255,0.55)", margin: "16px 0 0", lineHeight: 1.5 }}>
-        Estimates are illustrative only. Actual bookings and earnings vary based on availability, pricing, location, demand and other factors. ParkShare does not guarantee earnings.
-      </p>
+        <section className="ps-calculator-next" aria-labelledby="ps-calculator-next-title">
+          <h2 id="ps-calculator-next-title">Like the possibilities? Here's your next step.</h2>
+          <ol>
+            <li><strong>Create your Host account.</strong><span>Start your application with ParkShare.</span></li>
+            <li><strong>Prepare your listing.</strong><span>Add your space, photos, price and availability.</span></li>
+            <li><strong>Complete payment setup.</strong><span>Your listing can go live after ParkShare approval and Stripe readiness.</span></li>
+          </ol>
+          <a href="/hosts" onClick={event => {if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {event.preventDefault(); onHostClick();}}}>Learn more about becoming a Host</a>
+        </section>
+      </main>
+      <HomeFooter onLegalClick={onLegalClick} onContactClick={onContactClick} onTrustClick={onTrustClick} onAboutClick={onAboutClick} onHelpClick={onHelpClick} onHostClick={onHostClick} onDriverClick={onDriverClick} hostFirst />
     </div>
   );
 }
@@ -11800,7 +11791,7 @@ export default function App() {
 
   const handleAuth = (u) => {
     setUser(u);
-    if (hostAuthIntent && screen === "host") {
+    if (hostAuthIntent && (screen === "host" || screen === "host-calculator")) {
       if (u.role === "host") moveToRoute("app", "List Your Driveway");
       else setHostOnboardingAccount(u);
       return;
@@ -12140,6 +12131,18 @@ export default function App() {
           onHostClick={openHost}
           onDriverClick={openDriver}
         />
+      ) : screen === "host-calculator" ? (
+        <HostCalculatorPage
+          onLogoClick={goHome}
+          onHostClick={openHost}
+          onGetStarted={handleHostGetStarted}
+          onLegalClick={openLegal}
+          onContactClick={openContact}
+          onTrustClick={openTrust}
+          onAboutClick={openAbout}
+          onHelpClick={openHelp}
+          onDriverClick={openDriver}
+        />
       ) : screen === "host" ? (
         <HostPage
           tab={tab}
@@ -12224,7 +12227,7 @@ export default function App() {
           <HomeFooter onLegalClick={openLegal} onContactClick={openContact} onTrustClick={openTrust} onAboutClick={openAbout} onHelpClick={openHelp} onHostClick={openHost} onDriverClick={openDriver} />
         </div>
       )}
-      {screen === "host" && hostOnboardingAccount && <HostOnboarding key={hostOnboardingAccount.id} accountId={hostOnboardingAccount.id} auth={supabase.auth} onClose={() => setHostOnboardingAccount(null)} onReady={openHostAuth} />}
+      {(screen === "host" || screen === "host-calculator") && hostOnboardingAccount && <HostOnboarding key={hostOnboardingAccount.id} accountId={hostOnboardingAccount.id} auth={supabase.auth} onClose={() => setHostOnboardingAccount(null)} onReady={openHostAuth} />}
       {showAuth && <DeferredAuth key={authRecoveryRevision} Dialog={NativeDialog}><SignInModal key={authRecoveryRevision} initialScreen={authInitialScreen} recoveryAccountId={authRecoveryAccountId} onRecoveryComplete={() => setAuthRecoveryCompletedRevision(revision => revision + 1)} signupRole={hostAuthIntent ? "host" : null} onClose={() => { setShowAuth(false); setAuthInitialScreen("landing"); setAuthRecoveryAccountId(null); setHostAuthIntent(false); }} onAuth={handleAuth} /></DeferredAuth>}
       {!showAuth && messageBookingId && !user && <DeferredAuth Dialog={NativeDialog}><SignInModal initialScreen="signin" closeOnAuth={false} onClose={closeEmailListing} onAuth={handleAuth} /></DeferredAuth>}
       {navigationRequest && (

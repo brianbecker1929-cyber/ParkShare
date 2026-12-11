@@ -5,7 +5,7 @@ import {createPublicRenderer} from './public-content.mjs';
 import {HOME_HERO_IMAGE, HOME_HERO_AVIF_SRC_SET} from '../src/lib/homeHeroImage.js';
 
 // Date of this metadata/canonical revision; rebuilding alone must not freshen it.
-export const SITE_METADATA_UPDATED = '2026-11-01';
+export const SITE_METADATA_UPDATED = '2026-12-11';
 const escapeHtml = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll("'", '&#39;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 export function renderRouteDocument(template, route) {

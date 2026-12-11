@@ -52,7 +52,7 @@ export async function createPublicRenderer() {
   // Build-only entry: reuse authored pages and the anonymous homepage App tree.
   // Effects do not run here; service/network access remains forbidden.
   source = 'const useLayoutEffect = React.useEffect;\n' + source.replace('export default function App(', 'function App(').replace('useEffect, useLayoutEffect,', 'useEffect,').replaceAll('fetchPriority=', 'fetchpriority=')
-    + '\nexport {App,LandingPage,HostPage,DriverPage,AboutPage,TrustPage,HelpPage,ContactPage,LegalPage,BrowseView,DiscoverView,HELP_DATA};';
+    + '\nexport {App,LandingPage,HostPage,HostCalculatorPage,DriverPage,AboutPage,TrustPage,HelpPage,ContactPage,LegalPage,BrowseView,DiscoverView,HELP_DATA};';
   const result = await build({stdin: {contents: source, resolveDir: join(root, 'src'), sourcefile: 'App.jsx', loader: 'jsx'}, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, define: {'import.meta.env': '{}'},
     plugins: [{name: 'public-render-no-services', setup(b) {
       b.onResolve({filter: /supabaseClient(?:\.js)?$/}, () => ({path: 'services', namespace: 'public-only'}));
@@ -73,7 +73,7 @@ export async function createPublicRenderer() {
       questions,
       render(route) {
         if (route.private) return {html: '', jsonLd: ''};
-        const components = {landing: 'LandingPage', host: 'HostPage', driver: 'DriverPage', about: 'AboutPage', trust: 'TrustPage', help: 'HelpPage', contact: 'ContactPage', legal: 'LegalPage'};
+        const components = {landing: 'LandingPage', host: 'HostPage', 'host-calculator': 'HostCalculatorPage', driver: 'DriverPage', about: 'AboutPage', trust: 'TrustPage', help: 'HelpPage', contact: 'ContactPage', legal: 'LegalPage'};
         const Component = route.path === '/' ? pages.App : route.screen === 'app' ? pages[route.tab === 'Browse' ? 'BrowseView' : 'DiscoverView'] : pages[components[route.screen]];
         if (!Component) throw new Error('Missing public page renderer: ' + route.path);
         const props = {user: null, tab: route.tab || 'Browse', section: route.anchor || 'terms', mode: route.tab === 'Restaurants' ? 'restaurants' : route.tab === 'Events & Festivals' ? 'events' : null};
