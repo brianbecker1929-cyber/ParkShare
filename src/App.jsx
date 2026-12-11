@@ -9621,9 +9621,9 @@ function HostCalculatorPage({tab, onTabChange, user, onShowAuth, onSignOut, onLo
         <section className="ps-calculator-next" aria-labelledby="ps-calculator-next-title">
           <h2 id="ps-calculator-next-title">Like the possibilities? Here's your next step.</h2>
           <ol>
-            <li><strong>Create your Host account.</strong><span>Start your application with ParkShare.</span></li>
-            <li><strong>Prepare your listing.</strong><span>Add your space, photos, price and availability.</span></li>
-            <li><strong>Complete payment setup.</strong><span>Your listing can go live after ParkShare approval and Stripe readiness.</span></li>
+            <li><span className="ps-calculator-step-number" aria-hidden="true">1</span><strong>Create your Host account.</strong><span>Start your application with ParkShare.</span></li>
+            <li><span className="ps-calculator-step-number" aria-hidden="true">2</span><strong>Prepare your listing.</strong><span>Add your space, photos, price and availability.</span></li>
+            <li><span className="ps-calculator-step-number" aria-hidden="true">3</span><strong>Complete payment setup.</strong><span>Your listing can go live after ParkShare approval and Stripe readiness.</span></li>
           </ol>
           <div className="ps-calculator-next-actions">
             <button type="button" onClick={onGetStarted}>Become a Host</button>

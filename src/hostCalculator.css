@@ -62,9 +62,9 @@
 .ps-host-calculator-page .ps-income-estimator { border: 2px solid #0e1b2e; }
 .ps-host-calculator-page .ps-income-action button { border: 2px solid #0e1b2e; border-radius: 14px; }
 .ps-calculator-next h2 { display: inline-block; max-width: 100%; padding: 14px 20px; border: 2px solid #ffc107; border-radius: 16px; background: #0e1b2e; color: #ffc107; }
-.ps-calculator-next ol { gap: 20px; counter-reset: calculator-step; }
-.ps-calculator-next li { counter-increment: calculator-step; min-width: 0; padding: 22px; border: 2px solid #0e1b2e; border-radius: 18px; background: #ffc107; }
-.ps-calculator-next li::before { content: counter(calculator-step); display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 14px; border-radius: 10px; background: #0e1b2e; color: #ffc107; font-size: 1rem; font-weight: 700; }
+.ps-calculator-next ol { gap: 20px; }
+.ps-calculator-next li { min-width: 0; padding: 22px; border: 2px solid #0e1b2e; border-radius: 18px; background: #ffc107; }
+.ps-calculator-next .ps-calculator-step-number { display: grid; place-items: center; width: 34px; height: 34px; margin: 0 0 14px; line-height: 1; border-radius: 10px; background: #0e1b2e; color: #ffc107; font-size: 1rem; font-weight: 700; }
 .ps-calculator-next li span { color: #24344b; }
 .ps-calculator-next-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px; }
 .ps-calculator-next-actions > button, .ps-calculator-next-actions > a { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 12px 22px; border: 2px solid; border-radius: 14px; font: 700 1rem/1.5 'Poppins', sans-serif; text-decoration: none; text-align: center; cursor: pointer; }
