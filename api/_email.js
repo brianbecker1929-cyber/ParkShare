@@ -25,7 +25,7 @@ import hostExtensionConfirmedTemplate from "./emails/templates/_host-extension-c
 import refundConfirmedTemplate from "./emails/templates/_refund-confirmed.template.js";
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const EMAIL_FROM = process.env.EMAIL_FROM || "ParkShare <onboarding@resend.dev>";
+const EMAIL_FROM = process.env.EMAIL_FROM || "MyParkShare <onboarding@resend.dev>";
 
 // Keep customer Reply-To optional: booking and reminder messages retain their
 // existing behavior, while contact-form messages can be answered with Reply.
@@ -99,7 +99,7 @@ export function messageNotificationHtml({bookingId} = {}) {
   const path = Number.isSafeInteger(bookingId) && bookingId > 0
     ? `/parking?message_booking=${bookingId}` : '/messages';
   const href = escapeBookingHtml(emailOrigin() + path);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>New ParkShare message</title></head><body style="font-family:Arial,sans-serif;color:#0E1B2E;background:#FAF7F0;padding:24px"><main style="max-width:560px;margin:auto;background:#fff;padding:24px"><h1 style="font-size:24px">New ParkShare message</h1><p>You have a new message on ParkShare.</p><p><a href="${href}" style="color:#0E1B2E;font-weight:bold">Open your messages</a></p><p>Sign in to read and reply securely. The message is available in your ParkShare account.</p><p style="font-size:12px">This is an automatic notification. Replies to this email are not monitored.</p></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>New MyParkShare message</title></head><body style="font-family:Arial,sans-serif;color:#0E1B2E;background:#FAF7F0;padding:24px"><main style="max-width:560px;margin:auto;background:#fff;padding:24px"><h1 style="font-size:24px">New MyParkShare message</h1><p>You have a new message on MyParkShare.</p><p><a href="${href}" style="color:#0E1B2E;font-weight:bold">Open your messages</a></p><p>Sign in to read and reply securely. The message is available in your MyParkShare account.</p><p style="font-size:12px">This is an automatic notification. Replies to this email are not monitored.</p></main></body></html>`;
 }
 
 function renderEnvironmentEmail(template, variables) {
@@ -197,7 +197,7 @@ export function hostBookingNotificationHtml(args) {
     HOST_PORTRAIT_URL: e(portraitUrl(args, true)),
     HOST_NAME: e(args.hostName || "Host"),
     PROPERTY_ADDRESS: e(args.address || "Property address unavailable"),
-    DRIVER_NAME: e(args.driverName || "ParkShare Driver"),
+    DRIVER_NAME: e(args.driverName || "MyParkShare Driver"),
     SPOT_LABEL: e(label),
     BOOKING_NUMBER: e(`PK-${args.bookingId}`),
     AMOUNT_CHARGED: e(args.amountCharged || "Not provided"),
@@ -232,7 +232,7 @@ export function hostExtensionConfirmedHtml(args) {
   return renderEnvironmentEmail(hostExtensionConfirmedTemplate, {
     ...driverTicketFields(args),
     HOST_NAME: escapeBookingHtml(args.hostName || "Host"),
-    DRIVER_NAME: escapeBookingHtml(args.driverName || "ParkShare Driver"),
+    DRIVER_NAME: escapeBookingHtml(args.driverName || "MyParkShare Driver"),
     HOST_PORTRAIT_URL: escapeBookingHtml(portraitUrl(args, true)),
     HOST_DASHBOARD_URL: "https://www.myparkshare.ca/host-dashboard",
   });
@@ -251,7 +251,7 @@ export function refundConfirmedHtml(args) {
     REFUND_REASON: e(args.refundReason || "").replace(/\[/g,"&#91;").replace(/\]/g,"&#93;"),
     BOOKING_LOGO_URL: e(signatureLogoUrl(args)),
     PORTRAIT_URL: e(portraitUrl(args, host)),
-    PORTRAIT_ALT: host ? "William supporting ParkShare Hosts" : "Parker supporting ParkShare Drivers",
+    PORTRAIT_ALT: host ? "William supporting MyParkShare Hosts" : "Parker supporting MyParkShare Drivers",
     RECIPIENT_NAME: e(args.recipientName || (host ? "Host" : "Driver")),
     REFUND_AMOUNT: e(amount), REFUND_REFERENCE: e(args.refundId),
     BOOKING_NUMBER: e(`PK-${args.bookingId}`),

@@ -438,7 +438,7 @@ async function sendExtensionConfirmedEmail(bookingId, addedHours, totalCents) {
       send: () => sendEmail({
         to: hostEmail,
         subject: `Parking extended — Spot ${booking.spot_label || "—"} (+${addedTimeStr})`,
-        html: hostExtensionConfirmedHtml({ ...shared, portraitCid: hostPortraitCid, driverName: renter?.name || "ParkShare Driver" }),
+        html: hostExtensionConfirmedHtml({ ...shared, portraitCid: hostPortraitCid, driverName: renter?.name || "MyParkShare Driver" }),
         attachments: hostAttachments,
       }),
     });
@@ -533,7 +533,7 @@ async function sendBookingConfirmationEmail(booking) {
   const notifications = [];
   if (renter?.email) notifications.push(sendDriverBookingConfirmation(supabaseAdmin, booking, {
     to: renter.email,
-    subject: isAdvance ? "Booking confirmed — " + (listing?.title || "ParkShare") : "Parking authorized — " + (listing?.title || "ParkShare"),
+    subject: isAdvance ? "Booking confirmed — " + (listing?.title || "MyParkShare") : "Parking authorized — " + (listing?.title || "MyParkShare"),
     html: confirmationEmailHtml({
       bookingId: booking.id,
       renterName: renter.name || "there",
@@ -585,7 +585,7 @@ async function sendBookingConfirmationEmail(booking) {
       html: hostBookingNotificationHtml({
         hostName,
         address,
-        driverName: renter?.name || "ParkShare Driver",
+        driverName: renter?.name || "MyParkShare Driver",
         spotLabel: booking.spot_label,
         vehicle: booking,
         startLabel: formattedTimes.hostStartLabel,

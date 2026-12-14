@@ -27,7 +27,7 @@ export function evaluateCancellation({ booking, userId, hostId, now = new Date()
     return { allowed: true, idempotent: true, actor, pending: true, message: "Your cancellation refund is being reconciled. Please refresh shortly." };
   }
   if (FAILED_REFUND_STATUSES.has(refundStatus)) {
-    return { allowed: false, code: "support_required", actor, message: "The refund needs ParkShare support review before it can be retried." };
+    return { allowed: false, code: "support_required", actor, message: "The refund needs MyParkShare support review before it can be retried." };
   }
   if (Number(booking?.refund_total_amount) > 0) {
     return { allowed: false, code: "support_required", actor, message: "This booking already has a partial refund. Please contact support to cancel and review the remaining payment." };
@@ -56,7 +56,7 @@ export function evaluateCancellation({ booking, userId, hostId, now = new Date()
     && booking.start_hour !== ""
   );
   if (!isScheduled) {
-    return { allowed: false, code: "book_now", actor, message: "Book Now reservations require ParkShare support review." };
+    return { allowed: false, code: "book_now", actor, message: "Book Now reservations require MyParkShare support review." };
   }
   if (noticeMs < DRIVER_CANCELLATION_NOTICE_MS) {
     return { allowed: false, code: "late", actor, message: "Driver cancellations need at least one hour of notice for an automatic refund." };

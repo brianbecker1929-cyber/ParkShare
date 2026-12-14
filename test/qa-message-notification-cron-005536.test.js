@@ -2,7 +2,7 @@ import test, {before, beforeEach, after, mock} from 'node:test';
 import assert from 'node:assert/strict';
 Object.assign(process.env, {STRIPE_SECRET_KEY:'sk_test_cron_fixture',SUPABASE_URL:'https://chat-cron.invalid',
   SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',
-  RESEND_API_KEY:'fixture-email',EMAIL_FROM:'ParkShare <qa@example.invalid>',CRON_SECRET:'fixture-cron',APP_URL:'https://qa.example.invalid'});
+  RESEND_API_KEY:'fixture-email',EMAIL_FROM:'MyParkShare <qa@example.invalid>',CRON_SECRET:'fixture-cron',APP_URL:'https://qa.example.invalid'});
 let handler, rows, requests, dbCalls, providerFailure, queueFailure;
 const response=()=>({code:200,headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(v){this.body=v;return this;}});
 const request=async(headers={authorization:'Bearer fixture-cron'},method='GET')=>{const res=response();await handler({method,headers},res);return res;};

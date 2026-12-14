@@ -20,7 +20,7 @@ export default function OwnershipDocumentStep({client,hostId,address,lat,lng,app
   finally{if(current())setBusy(false);}
  };
  return <section className="ps-host-application-proof">
-  <p>Upload proof that you own or manage this property. ParkShare staff will review it with your completed application before your listing can go live.</p>
+  <p>Upload proof that you own or manage this property. MyParkShare staff will review it with your completed application before your listing can go live.</p>
   <label htmlFor="host-proof-type">Proof of ownership document</label>
   <select id="host-proof-type" value={type} disabled={busy} onChange={event=>{invalidate();setType(event.target.value);}}>{Object.entries(OWNERSHIP_DOCUMENT_TYPES).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
   <label htmlFor="host-proof-file">Upload document — PDF, JPEG, PNG or WebP, up to 5 MB</label>

@@ -8,7 +8,7 @@ export function refundRequestIntent({user, booking, hostId, body}) {
   if (!actor) return {error: 'You cannot refund this booking.', status: 403};
   // Reject financial authority fields rather than silently trusting a caller.
   if (['feePayer', 'fee_payer', 'actor', 'role', 'processingFee', 'reimbursementCents'].some(key => Object.hasOwn(body, key))) {
-    return {error: 'Refund responsibility is determined by ParkShare.', status: 400};
+    return {error: 'Refund responsibility is determined by MyParkShare.', status: 400};
   }
   const action = body.action || 'cancel';
   if (!['cancel', 'refund'].includes(action) || actor === 'driver' && action !== 'cancel') return {error: 'Invalid refund action.', status: 400};

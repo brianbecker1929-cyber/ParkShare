@@ -47,7 +47,7 @@ export async function processMessageEmail(db, queued, {now = new Date(), send = 
   try { recipient = await recipientFor(db, job.message_id); }
   catch (error) { if (error instanceof UnsafeMessage) return block('participant'); throw error; }
   if (!job.payload) {
-    const payload = buildEmailPayload({to: recipient.email, subject: 'New ParkShare message', html: messageNotificationHtml(recipient)});
+    const payload = buildEmailPayload({to: recipient.email, subject: 'New MyParkShare message', html: messageNotificationHtml(recipient)});
     checked(await table().update({payload, first_attempt_at: now.toISOString()}).eq('message_id', job.message_id).is('payload', null), 'snapshot');
     Object.assign(job, checked(await table().select('payload,first_attempt_at').eq('message_id', job.message_id).single(), 'saved snapshot'));
   }

@@ -14,7 +14,7 @@ export default async function handler(req, res) {
     if (error) throw error;
     res.setHeader("Cache-Control", "public, s-maxage=120, stale-while-revalidate=180");
     return res.status(200).json({ reviews: (data || []).map(r => ({
-      user: "ParkShare driver", rating: r.rating,
+      user: "MyParkShare driver", rating: r.rating,
       date: r.created_at ? new Date(r.created_at).toLocaleDateString("en-CA", { year: "numeric", month: "short", timeZone: "UTC" }) : "",
       text: "",
     })) });

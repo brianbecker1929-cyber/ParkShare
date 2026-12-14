@@ -1,6 +1,6 @@
-# ParkShare
+# MyParkShare
 
-> ParkShare is a Canadian private-parking marketplace operated by ESKA Technologies Inc. Drivers find parking near their destination; Hosts offer eligible private driveways and parking spaces.
+> MyParkShare is a Canadian private-parking marketplace operated by ESKA Technologies Inc. Drivers find parking near their destination; Hosts offer eligible private driveways and parking spaces.
 
 ## Drivers
 

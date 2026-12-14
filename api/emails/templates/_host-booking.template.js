@@ -5,7 +5,7 @@ export default bookingTicketTemplate({
   name: "[HOST_NAME]", message: "A driver has reserved your driveway.",
   status: "New driveway reservation", reference: "Confirmation #[BOOKING_NUMBER]",
   addressLabel: "Your property", address: "[PROPERTY_ADDRESS]",
-  portrait: "[HOST_PORTRAIT_URL]", portraitAlt: "William welcoming a new ParkShare host reservation",
+  portrait: "[HOST_PORTRAIT_URL]", portraitAlt: "William welcoming a new MyParkShare host reservation",
   leftLabel: "Arrival / Start", leftValue: "[HOST_START_TIME]", leftDate: "[HOST_START_DATE]",
   rightLabel: "Departure / End", rightValue: "[HOST_END_TIME]", rightDate: "[HOST_END_DATE]",
   payment: true, paymentLabel: "Total charged to Driver",

@@ -13,10 +13,10 @@ const jsonScript = value => JSON.stringify(value).replaceAll('<', '\\u003c').rep
 
 export function structuredData(route, questions = []) {
   if (route.private) return null;
-  const organization = {'@type': 'Organization', '@id': SITE_ORIGIN + '/#organization', name: 'ParkShare', legalName: 'ESKA Technologies Inc.', url: SITE_ORIGIN + '/', logo: SITE_ORIGIN + '/website-logo.png', email: SUPPORT_EMAIL};
+  const organization = {'@type': 'Organization', '@id': SITE_ORIGIN + '/#organization', name: 'MyParkShare', legalName: 'ESKA Technologies Inc.', url: SITE_ORIGIN + '/', logo: SITE_ORIGIN + '/website-logo.png', email: SUPPORT_EMAIL};
   const graph = [organization,
-    {'@type': 'WebSite', '@id': SITE_ORIGIN + '/#website', name: 'ParkShare', url: SITE_ORIGIN + '/', publisher: {'@id': organization['@id']}},
-    {'@type': 'Service', '@id': SITE_ORIGIN + '/#service', name: 'ParkShare private parking marketplace', serviceType: 'Private parking marketplace', url: SITE_ORIGIN + '/parking', areaServed: {'@type': 'Country', name: 'Canada'}, provider: {'@id': organization['@id']}}];
+    {'@type': 'WebSite', '@id': SITE_ORIGIN + '/#website', name: 'MyParkShare', url: SITE_ORIGIN + '/', publisher: {'@id': organization['@id']}},
+    {'@type': 'Service', '@id': SITE_ORIGIN + '/#service', name: 'MyParkShare private parking marketplace', serviceType: 'Private parking marketplace', url: SITE_ORIGIN + '/parking', areaServed: {'@type': 'Country', name: 'Canada'}, provider: {'@id': organization['@id']}}];
   if (route.path === '/help') graph.push({'@type': 'FAQPage', '@id': SITE_ORIGIN + '/help#faq', mainEntity: questions.map(({q, a}) => ({'@type': 'Question', name: q, acceptedAnswer: {'@type': 'Answer', text: a}}))});
   return {'@context': 'https://schema.org', '@graph': graph};
 }
@@ -28,8 +28,8 @@ function actionDestination(label) {
   if (text === 'driver' || text === 'drivers') return '/drivers';
   if (/^(explore )?trust & safety$/.test(text)) return '/trust-and-safety';
   if (/^(help|help & faq|view all help & faq)$/.test(text)) return '/help';
-  if (/^(contact us|contact|contact parkshare|contact support)$/.test(text)) return '/contact';
-  if (/^(about|about parkshare)$/.test(text)) return '/about';
+  if (/^(contact us|contact|contact myparkshare|contact support)$/.test(text)) return '/contact';
+  if (/^(about|about myparkshare)$/.test(text)) return '/about';
   if (/^(legal & t\/c|terms of service|terms and conditions)$/.test(text)) return '/terms';
   if (text === 'privacy policy') return '/privacy';
   return null;
@@ -67,8 +67,8 @@ export async function createPublicRenderer() {
     const file = join(directory, 'pages.mjs'); await writeFile(file, result.outputFiles[0].text);
     const pages = await import(pathToFileURL(file).href);
     const questions = pages.HELP_DATA.flatMap(category => category.groups.flatMap(group => group.items));
-    const navigation = '<details data-public-navigation=""><summary>Explore ParkShare</summary><nav aria-label="Public pages">' + PARKSHARE_ROUTES.filter(r => !r.private).map(r => `<a href="${r.path}">${escapeHtml(r.title.replace(/ \|.*$/, ''))}</a>`).join(' ') + '</nav></details>';
-    const overview = `<footer data-public-overview=""><p>ParkShare is operated by ESKA Technologies Inc. and connects Drivers with private parking Hosts in Canada. Availability depends on the listings offered by Hosts.</p>${navigation}<noscript><p>Enable JavaScript for live maps, booking, account features and forms. For support, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p></noscript></footer>`;
+    const navigation = '<details data-public-navigation=""><summary>Explore MyParkShare</summary><nav aria-label="Public pages">' + PARKSHARE_ROUTES.filter(r => !r.private).map(r => `<a href="${r.path}">${escapeHtml(r.title.replace(/ \|.*$/, ''))}</a>`).join(' ') + '</nav></details>';
+    const overview = `<footer data-public-overview=""><p>MyParkShare is operated by ESKA Technologies Inc. and connects Drivers with private parking Hosts in Canada. Availability depends on the listings offered by Hosts.</p>${navigation}<noscript><p>Enable JavaScript for live maps, booking, account features and forms. For support, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p></noscript></footer>`;
     return {
       questions,
       render(route) {
@@ -83,7 +83,7 @@ export async function createPublicRenderer() {
         finally { globalThis.fetch = oldFetch; }
         if (route.screen === 'app') {
           const guide = questions.slice(0, 4).map(({q,a}) => `<h2>${escapeHtml(q)}</h2><p>${escapeHtml(a)}</p>`).join('');
-          html = `<header data-public-header=""><a href="/" aria-label="ParkShare home"><img src="/brand/parkshare-william-parker-logo.webp" alt="ParkShare" width="300"></a></header><main id="main-content">${route.tab === 'Browse' ? '<h1>Find Parking</h1>' : ''}<p>${escapeHtml(route.description)}</p>${html}<section aria-label="Parking guide">${guide}</section><p>Enable JavaScript to search current listings and check live availability. Hosts set their rates; review the final price at checkout.</p></main>`;
+          html = `<header data-public-header=""><a href="/" aria-label="MyParkShare home"><img src="/brand/parkshare-william-parker-logo.webp" alt="MyParkShare" width="300"></a></header><main id="main-content">${route.tab === 'Browse' ? '<h1>Find Parking</h1>' : ''}<p>${escapeHtml(route.description)}</p>${html}<section aria-label="Parking guide">${guide}</section><p>Enable JavaScript to search current listings and check live availability. Hosts set their rates; review the final price at checkout.</p></main>`;
         }
         if (route.path === '/help') {
           const answers = '<section data-public-faq=""><h2>Questions and answers</h2>' + questions.map(({q,a}) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join('') + '</section>';

@@ -22,11 +22,11 @@ test("Host booking email has Driver-quality branding with William and host-speci
   const html = hostBookingNotificationHtml(example);
   assert.match(html, /https:\/\/www\.myparkshare\.ca\/email\/parkshare-signature-logo\.png/);
   assert.doesNotMatch(html, /https:\/\/www\.myparkshare\.ca\/email\/logo\.png/);
-  assert.match(html, /ParkShare — William and Parker with the signature wordmark/);
+  assert.match(html, /MyParkShare — William and Parker with the signature wordmark/);
   assert.match(html, /class="ps-booking-ticket"/);
   assert.match(html, /width="300"/);
   assert.match(html, /parkshare-william-portrait\.png/);
-  assert.match(html, /width="112" alt="William welcoming a new ParkShare host reservation"/);
+  assert.match(html, /width="112" alt="William welcoming a new MyParkShare host reservation"/);
   assert.doesNotMatch(html, /position:|overflow:hidden;[^<]*<img/);
   assert.match(html, /New booking/);
   assert.match(html, /confirmed!/);
@@ -120,7 +120,7 @@ test("non-production preview renders a synthetic email and does not send notific
     assert.match(preview.body, /DEMO 123/);
     const inlinePngs = preview.body.match(/data:image\/png;base64,/g) || [];
     assert.equal(inlinePngs.length, 3, "Signature logo, William portrait and driveway must render inline");
-    assert.match(preview.body, /alt="ParkShare — William and Parker with the signature wordmark"/);
+    assert.match(preview.body, /alt="MyParkShare — William and Parker with the signature wordmark"/);
     assert.equal(preview.headers["X-Robots-Tag"], "noindex, nofollow");
   } finally {
     if (previous === undefined) delete process.env.VERCEL_ENV;

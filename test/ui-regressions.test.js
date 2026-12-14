@@ -49,7 +49,7 @@ test("Discover connects Google Places restaurants to a clean parking handoff", (
   assert.match(browseView, /useState\(initialRestaurant\)/);
   assert.match(browseView, /ps-browse-destination-context/);
   assert.match(browseView, /Choose another/);
-  assert.match(browseView, /No ParkShare spaces within a 15-minute walk yet/);
+  assert.match(browseView, /No MyParkShare spaces within a 15-minute walk yet/);
   assert.doesNotMatch(listingsMap, /RestaurantMapPin|restaurant/);
   assert.match(styles, /\.ps-discover-view[\s\S]*?font-family:\s*'Poppins'/);
   assert.match(styles, /\.ps-discover-choice[\s\S]*?background:\s*#fff/);
@@ -87,7 +87,7 @@ test("mobile browse stacks the map before full-width listings", () => {
   assert.match(styles, /\.ps-browse-listing-column\s*{\s*order:\s*2;\s*width:\s*100% !important;/);
 });
 
-test("browse listing cards retain the ParkShare amber treatment", () => {
+test("browse listing cards retain the MyParkShare amber treatment", () => {
   assert.match(styles, /\.ps-browse-listing-card\s*{[\s\S]*?background:\s*#FFC107;/);
 });
 

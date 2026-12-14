@@ -49,7 +49,7 @@ test('Vercel serves the SPA only for known routes, including trailing slashes; u
 });
 
 test('standalone 404 page is available without JavaScript, excludes indexing and links to real destinations', () => {
-  assert.match(document404, /<title>Page not found \| ParkShare<\/title>/);
+  assert.match(document404, /<title>Page not found \| MyParkShare<\/title>/);
   assert.match(document404, /<meta name="robots" content="noindex, nofollow">/);
   assert.match(document404, /<h1>Page not found<\/h1>/);
   assert.match(document404, /href="\/parking">Find Parking<\/a>/);
@@ -64,7 +64,7 @@ test('client Not Found removes homepage canonical/social URL and indexing; known
   updateRouteMetadata(getRouteFromPath('/'));
   assert.equal(doc.head.querySelector('link[rel="canonical"]').attrs.href, 'https://www.myparkshare.ca/');
   updateRouteMetadata(getRouteFromPath('/missing'));
-  assert.equal(doc.title, 'Page not found | ParkShare');
+  assert.equal(doc.title, 'Page not found | MyParkShare');
   assert.equal(doc.head.querySelector('meta[name="robots"]').attrs.content, 'noindex, nofollow');
   assert.equal(doc.head.querySelector('link[rel="canonical"]'), null);
   assert.equal(doc.head.querySelector('meta[property="og:url"]'), null);

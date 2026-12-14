@@ -18,9 +18,9 @@ await sharp(source)
 
 const info = await sharp(target).metadata();
 if (info.format !== "png" || !info.width || !info.height) {
-  throw new Error("Failed to generate ParkShare's email-safe signature logo");
+  throw new Error("Failed to generate MyParkShare's email-safe signature logo");
 }
-console.log(`Created approved ParkShare email logo: ${info.width} × ${info.height}`);
+console.log(`Created approved MyParkShare email logo: ${info.width} × ${info.height}`);
 
 for (const [name, render] of [["william", renderHostPortraitPng], ["parker", renderDriverPortraitPng]]) {
   const portrait = await render();

@@ -230,7 +230,7 @@ export default async function handler(req, res) {
         event_starts_at: String(bookingEvent.starts_at || ""),
         event_ends_at: String(bookingEvent.ends_at || ""),
         event_timezone: String(bookingEvent.timezone || "America/Toronto").slice(0, 100),
-        event_source: String(bookingEvent.source || "ParkShare").slice(0, 100),
+        event_source: String(bookingEvent.source || "MyParkShare").slice(0, 100),
         event_source_url: String(bookingEvent.source_url || "").slice(0, 500),
         event_access_notes: String(bookingEvent.access_notes || "").slice(0, 500),
         event_closure_notice: String(bookingEvent.closure_notice || "").slice(0, 500),
@@ -253,7 +253,7 @@ export default async function handler(req, res) {
               product_data: {
                 // Host titles can contain the exact street address. Keep all
                 // customer-visible pre-payment copy independent of free text.
-                name: "ParkShare parking booking",
+                name: "MyParkShare parking booking",
                 description: `${hours} hour${hours === 1 ? "" : "s"}${spotLabel ? ` · Spot ${spotLabel}` : ""}`,
               },
             },
@@ -263,7 +263,7 @@ export default async function handler(req, res) {
             price_data: {
               currency: "cad",
               unit_amount: serviceFeeCents,
-              product_data: { name: "ParkShare service fee" },
+              product_data: { name: "MyParkShare service fee" },
             },
             quantity: 1,
           },

@@ -53,7 +53,7 @@ for(const kind of ['support','event']){
   for(const body of bodies){const h=harness(kind,async()=>response(kind,{json:async()=>body}));await h.submit();assert.match(h.text,/couldn't confirm whether/);assert.doesNotMatch(h.text,/Your message has been sent|Event submitted for review/);assert.equal(h.find(n=>n.props?.type==='submit').props.disabled,false);h.stop();}
  });
  test(kind+': invalid JSON is an uncertain result, not a success',async()=>{
-  const h=harness(kind,async()=>response(kind,{json:async()=>{throw Error('Invalid JSON');}}));await assert.doesNotReject(h.submit());assert.match(h.text,/check with ParkShare Support/);assert.doesNotMatch(h.text,/Your message has been sent|Event submitted for review/);h.stop();
+  const h=harness(kind,async()=>response(kind,{json:async()=>{throw Error('Invalid JSON');}}));await assert.doesNotReject(h.submit());assert.match(h.text,/check with MyParkShare Support/);assert.doesNotMatch(h.text,/Your message has been sent|Event submitted for review/);h.stop();
  });
  test(kind+': server rejection unlocks explicit retry without an automatic second request',async()=>{
   const h=harness(kind,async n=>n===1?response(kind,{ok:false,json:async()=>({error:'Synthetic unavailable'})}):response(kind));await h.submit();assert.equal(h.requests.length,1);assert.match(h.text,/Synthetic unavailable/);assert.equal(h.find(n=>n.props?.type==='submit').props.disabled,false);await h.submit();assert.equal(h.requests.length,2);assert.match(h.text,kind==='event'?/EVT-000123/:/Your message has been sent/);h.stop();

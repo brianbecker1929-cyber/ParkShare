@@ -52,9 +52,9 @@ export default async function handler(req, res) {
       to: SUPPORT_EMAIL,
       // Replying from the support inbox should reach the customer, not ParkShare's sender address.
       replyTo: cleanEmail,
-      subject: `ParkShare Support: ${cleanHelpType}${cleanReservationNumber ? ` — ${cleanReservationNumber}` : ""}`,
+      subject: `MyParkShare Support: ${cleanHelpType}${cleanReservationNumber ? ` — ${cleanReservationNumber}` : ""}`,
       html: `
-        <h2>New ParkShare support request</h2>
+        <h2>New MyParkShare support request</h2>
         <p><strong>Name:</strong> ${safeName}</p>
         <p><strong>Email:</strong> <a href="mailto:${safeEmail}">${safeEmail}</a></p>
         <p><strong>Help topic:</strong> ${safeHelpType}</p>
@@ -64,7 +64,7 @@ export default async function handler(req, res) {
     });
 
     if (result?.skipped) {
-      return res.status(503).json({ error: `ParkShare Support messaging is temporarily unavailable. Please email ${SUPPORT_EMAIL} directly.` });
+      return res.status(503).json({ error: `MyParkShare Support messaging is temporarily unavailable. Please email ${SUPPORT_EMAIL} directly.` });
     }
 
     return res.status(200).json({ ok: true });

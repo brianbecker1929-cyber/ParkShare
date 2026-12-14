@@ -170,7 +170,7 @@ function BookingVehicleVisual({ vehicle }) {
       <VehicleBadge vehicle={vehicle} compact standalone />
       {plate && (
         <div className="ps-booking-license-plate" aria-hidden="true">
-          <span className="ps-booking-license-plate-top">PARKSHARE</span>
+          <span className="ps-booking-license-plate-top">MYPARKSHARE</span>
           <strong>{plate}</strong>
           <span className="ps-booking-license-plate-bottom">RESERVED VEHICLE</span>
         </div>
@@ -243,7 +243,7 @@ function EventDestinationSummary({ event, booking = false }) {
 function buildAppUser(profile, authUser) {
   const metadata = authUser?.user_metadata || {};
   const driverProfile = normaliseDriverProfile({
-    name: profile?.name || metadata.name || "ParkShare Driver",
+    name: profile?.name || metadata.name || "MyParkShare Driver",
     phone: metadata.phone || "",
     vehicleDetails: metadata.vehicle_details || "",
     vehicleType: metadata.vehicle_type || "",
@@ -518,7 +518,7 @@ function NavigationChooser({ request, preferredProvider, onChoose, onClose }) {
             : "Choose your preferred navigation app. Your parking location is ready to open."}
         </p> : <p id="navigation-location-error" role="alert">
           {isPreview ? "A route preview is unavailable for this listing because its map location is missing. Choose another listing."
-            : "Directions are unavailable because this reservation's location is missing. Please contact ParkShare support."}
+            : "Directions are unavailable because this reservation's location is missing. Please contact MyParkShare support."}
         </p>}
         <div className="ps-navigation-destination">
           <span aria-hidden="true">📍</span>
@@ -555,7 +555,7 @@ function NavigationChooser({ request, preferredProvider, onChoose, onClose }) {
           ))}
         </div>
         {destinationAvailable && <p className="ps-navigation-remember-note">
-          ParkShare remembers your selection for future <strong>Navigate to parking</strong> buttons. You can change it anytime.
+          MyParkShare remembers your selection for future <strong>Navigate to parking</strong> buttons. You can change it anytime.
         </p>}
         <button type="button" className="ps-navigation-cancel" onClick={onClose}>Cancel</button>
       </div>
@@ -578,7 +578,7 @@ function RidesharePickupCard({ listing }) {
   const lyftUrl = buildRideshareUrl("lyft", listing, {
     lyftClientId: import.meta.env.VITE_LYFT_CLIENT_ID,
   });
-  const pickupAddress = listing.address || "Your confirmed ParkShare parking spot";
+  const pickupAddress = listing.address || "Your confirmed MyParkShare parking spot";
   const estimatedArrivalTime = routeEstimate ? formatRideshareTime(routeEstimate.arrival) : "";
   const suggestedPickupTime = routeEstimate ? formatSuggestedPickupTime(routeEstimate.arrival) : "";
 
@@ -626,7 +626,7 @@ function RidesharePickupCard({ listing }) {
         <span className="ps-rideshare-icon" aria-hidden="true">🚕</span>
         <div>
           <h3 id={`rideshare-title-${listing.id || "booking"}`}>Continue your trip</h3>
-          <p>Get picked up from your ParkShare parking spot.</p>
+          <p>Get picked up from your MyParkShare parking spot.</p>
         </div>
       </div>
 
@@ -1000,7 +1000,7 @@ function MessagingPanel({ listing, onClose, user }) {
   const demoTimers = useRef(new Set());
   const conversationKey = messageConversationKey(user?.id, listing);
   const msgs = isRealListing ? dbMsgs : (threads[listing.id] || []);
-  const otherParty = listing.host || listing.driver || "ParkShare user";
+  const otherParty = listing.host || listing.driver || "MyParkShare user";
   const canSend = Boolean(input.trim() && !sending && (!isRealListing || user));
 
   const fmtTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -1305,7 +1305,7 @@ function PaymentModal({ listing, hours, chosenSpot, date, startHour, endHour, se
               </div>
             )}
             <p role="note" style={{ fontSize: 12, color: C.navy, margin: "0 0 14px" }}>{propertyTimeZoneLabel}</p>
-            {!date && <p role="note" style={{ fontSize: 13, color: C.navy, lineHeight: 1.6 }}>Book Now starts immediately after payment and cannot be cancelled in the app. Contact ParkShare support to request a refund review.</p>}
+            {!date && <p role="note" style={{ fontSize: 13, color: C.navy, lineHeight: 1.6 }}>Book Now starts immediately after payment and cannot be cancelled in the app. Contact MyParkShare support to request a refund review.</p>}
             {selectedEvent && <EventDestinationSummary event={selectedEvent} booking />}
             {[
               [money(listing.price)+"/hr × "+hours+" hr"+(hours>1?"s":""), money(subtotal)],
@@ -1574,7 +1574,7 @@ function ReviewsSection({ listing, onSubmitReview, user }) {
         }
         if (!Array.isArray(reviews) || reviews.length > 100 || !reviews.every(row => row && !Array.isArray(row) && Number.isInteger(row.rating) && row.rating >= 1 && row.rating <= 5 && ["user","date","text"].every(key => row[key] == null || typeof row[key] === "string"))) throw new Error("Reviews unavailable");
         setReviewRows({ listingId: listing.id, accountId, revision:reviewReload, status:"loaded", textAvailable, rows: reviews.map((row, index) => ({
-          id: numericId + "-" + index, user: row.user || "ParkShare driver",
+          id: numericId + "-" + index, user: row.user || "MyParkShare driver",
           rating: row.rating, date: row.date || "", text: accountId && textAvailable === true ? row.text || "" : "",
         })) });
       } catch {
@@ -2185,7 +2185,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
               <div style={{ fontSize: 11, color: C.muted, marginBottom: 12 }}>
                 Starts the moment you pay · {bookNowTimes?.start || (durationError ? "Enter a valid duration" : "Listing local time unavailable")}
               </div>
-              <p role="note" style={{ fontSize: 12, color: C.navy, lineHeight: 1.6 }}>Book Now starts immediately after payment and cannot be cancelled in the app. Contact ParkShare support to request a refund review.</p>
+              <p role="note" style={{ fontSize: 12, color: C.navy, lineHeight: 1.6 }}>Book Now starts immediately after payment and cannot be cancelled in the app. Contact MyParkShare support to request a refund review.</p>
               <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>How long do you need?</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
                 {NOW_DURATIONS.map(d => (
@@ -2507,7 +2507,7 @@ function useAllListings() {
         spaces: row.spaces, features: row.features || [], description: "",
         img: isListingImageUrl(row.img) ? row.img : "🏠", photos: (row.photos || []).filter(isListingImageUrl), distance: "—",
         lat: row.lat, lng: row.lng, spots: row.spots || [], availability: null,
-        host: row.host || "ParkShare Host", hostImg: "🧑",
+        host: row.host || "MyParkShare Host", hostImg: "🧑",
         locationPrecision: row.locationPrecision,
       }));
       setDbListings(current => append ? [...current, ...rows.filter(row => !current.some(old => old.id === row.id))] : rows);
@@ -2596,12 +2596,12 @@ function EventSubmissionForm({ onClose }) {
       if (!current()) return;
       if (!response.ok) throw new Error(result?.error || "Your event could not be submitted. Please try again.");
       if (result?.ok !== true || typeof result.reference !== "string" || !result.reference.trim()) {
-        throw new Error("We couldn't confirm whether your event was submitted. Please check with ParkShare Support before submitting it again.");
+        throw new Error("We couldn't confirm whether your event was submitted. Please check with MyParkShare Support before submitting it again.");
       }
       context.complete = true;
       setReference(result.reference.trim());
     } catch (submitError) {
-      if (current()) setError(submitError?.message || "We couldn't confirm whether your event was submitted. Please check with ParkShare Support before submitting it again.");
+      if (current()) setError(submitError?.message || "We couldn't confirm whether your event was submitted. Please check with MyParkShare Support before submitting it again.");
     } finally {
       context.busy = false;
       if (current()) setSubmitting(false);
@@ -2612,7 +2612,7 @@ function EventSubmissionForm({ onClose }) {
     <div className="ps-event-submission-success">
       <span aria-hidden="true">✓</span>
       <h3>Event submitted for review</h3>
-      <p>Thank you. ParkShare will verify the event details before anything is published.</p>
+      <p>Thank you. MyParkShare will verify the event details before anything is published.</p>
       <small>Reference: {reference}</small>
       <button type="button" onClick={close}>Done</button>
     </div>
@@ -2621,7 +2621,7 @@ function EventSubmissionForm({ onClose }) {
   return (
     <form ref={formElement} className="ps-event-submission-form" onSubmit={submit} noValidate>
       {Object.values(fieldErrors).some(Boolean) && <div className="ps-form-error-summary" role="alert"><strong>Please correct the following:</strong><ul>{Object.entries(fieldErrors).filter(([, message]) => message).map(([field, message]) => <li key={field}>{message}</li>)}</ul></div>}
-      <p className="ps-event-submission-intro">Tell us about your upcoming event. Submissions are reviewed before appearing on ParkShare.</p>
+      <p className="ps-event-submission-intro">Tell us about your upcoming event. Submissions are reviewed before appearing on MyParkShare.</p>
       <fieldset disabled={submitting}>
         <legend>Organizer contact</legend>
         <div className="ps-event-form-field"><label htmlFor={fieldId("organizerName")}>Organizer or organization name *</label><input {...fieldAttributes("organizerName")} value={form.organizerName} onChange={event => update("organizerName", event.target.value)} maxLength={120} required />{fieldError("organizerName")}</div>
@@ -2639,7 +2639,7 @@ function EventSubmissionForm({ onClose }) {
         <div className="ps-event-form-field"><label htmlFor={fieldId("eventDate")}>Date *</label><input {...fieldAttributes("eventDate")} type="date" value={form.eventDate} onChange={event => update("eventDate", event.target.value)} required />{fieldError("eventDate")}</div>
         <div className="ps-event-form-field"><label htmlFor={fieldId("startTime")}>Start time *</label><input {...fieldAttributes("startTime")} type="time" value={form.startTime} onChange={event => update("startTime", event.target.value)} required />{fieldError("startTime")}</div>
         <div className="ps-event-form-field"><label htmlFor={fieldId("endTime")}>End time</label><input {...fieldAttributes("endTime")} type="time" value={form.endTime} onChange={event => update("endTime", event.target.value)} />{fieldError("endTime")}</div>
-        <div id={`${formId}-timezone`} className="ps-event-timezone-note">Times are submitted in the venue's local time. ParkShare will confirm the timezone during review.</div>
+        <div id={`${formId}-timezone`} className="ps-event-timezone-note">Times are submitted in the venue's local time. MyParkShare will confirm the timezone during review.</div>
         <div className="ps-event-form-field is-wide"><label htmlFor={fieldId("description")}>Description *</label><textarea {...fieldAttributes("description")} value={form.description} onChange={event => update("description", event.target.value)} maxLength={5000} rows={5} required />{fieldError("description")}</div>
         <div className="ps-event-form-field is-wide"><label htmlFor={fieldId("ticketUrl")}>Ticket purchase link</label><input {...fieldAttributes("ticketUrl")} type="url" value={form.ticketUrl} onChange={event => update("ticketUrl", event.target.value)} maxLength={1000} placeholder="https://" />{fieldError("ticketUrl")}</div>
         <div className="ps-event-form-field is-wide"><label htmlFor={fieldId("eventUrl")}>Official event link</label><input {...fieldAttributes("eventUrl")} type="url" value={form.eventUrl} onChange={event => update("eventUrl", event.target.value)} maxLength={1000} placeholder="https://" />{fieldError("eventUrl")}</div>
@@ -2832,7 +2832,7 @@ function DiscoverView({ mode = null, onModeChange, onFindParking, onBrowseParkin
       <section className="ps-discover-hero">
         <span className="ps-discover-kicker">DISCOVER YOUR DESTINATION</span>
         <h1>Choose where you're going.<br />We'll help you park nearby.</h1>
-        <p>Explore restaurants and events first, then continue to a clean ParkShare parking search.</p>
+        <p>Explore restaurants and events first, then continue to a clean MyParkShare parking search.</p>
       </section>
 
       {!mode ? (
@@ -2868,7 +2868,7 @@ function DiscoverView({ mode = null, onModeChange, onFindParking, onBrowseParkin
             <div>
               <small>{mode === "restaurants" ? "DINING" : "WHAT'S ON"}</small>
               <h2>{mode === "restaurants" ? "Find a restaurant" : "Find an event or festival"}</h2>
-              <p>Select a destination to see ParkShare parking nearby.</p>
+              <p>Select a destination to see MyParkShare parking nearby.</p>
             </div>
           </div>
 
@@ -3309,14 +3309,14 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
             {/* Autocomplete dropdown */}
             {suggestions.length === 0 && sugError && !loadingSug && query.length >= 2 && (
               <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0, background: C.white, border: "1.5px solid "+C.concrete, borderRadius: 10, boxShadow: "0 6px 20px rgba(0,0,0,0.12)", zIndex: 500, padding: "9px 12px", fontSize: 11, color: C.muted }}>
-                Couldn't reach destination search, and no ParkShare listings matched "{query}".
+                Couldn't reach destination search, and no MyParkShare listings matched "{query}".
               </div>
             )}
             {suggestions.length > 0 && (
               <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0, background: C.white, border: "1.5px solid "+C.concrete, borderRadius: 10, boxShadow: "0 6px 20px rgba(0,0,0,0.12)", zIndex: 500, overflow: "hidden" }}>
                 {sugError && (
                   <div style={{ padding: "6px 12px", fontSize: 10, color: C.muted, background: C.warmWhite, borderBottom: "1px solid "+C.concrete }}>
-                    Live destination search unavailable — showing ParkShare listing matches
+                    Live destination search unavailable — showing MyParkShare listing matches
                   </div>
                 )}
                 {suggestions.map((s, i) => (
@@ -3365,7 +3365,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
               <em>{selectedEvent ? (selectedEvent.venueName || selectedEvent.address) : selectedRestaurant.address}</em>
             </div>
             <button type="button" onClick={onOpenDiscover}>Choose another</button>
-            {showLongWalkNotice && <p>No ParkShare spaces within a 15-minute walk yet based on current estimates—showing nearby spaces within {PARKING_SEARCH_RADIUS_KM} km.</p>}
+            {showLongWalkNotice && <p>No MyParkShare spaces within a 15-minute walk yet based on current estimates—showing nearby spaces within {PARKING_SEARCH_RADIUS_KM} km.</p>}
           </div>
         )}
         {locatedSearch && (
@@ -3391,7 +3391,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
                 {listingsLoading ? "Loading available driveways…" : resolvingDestination ? "Finding your destination…" : listingsError ? "Driveways couldn't be loaded" : "No active driveways yet"}
               </div>
               <p style={{ color: C.muted, fontSize: 12.5, lineHeight: 1.6, margin: listingsError ? "0 0 14px" : 0 }}>
-                {listingsLoading || resolvingDestination ? "We're checking ParkShare for nearby parking." : listingsError ? listingsError : "ParkShare is growing. Please check back soon as new Hosts add their spaces."}
+                {listingsLoading || resolvingDestination ? "We're checking MyParkShare for nearby parking." : listingsError ? listingsError : "MyParkShare is growing. Please check back soon as new Hosts add their spaces."}
               </p>
               {listingsError && <Btn small variant="outline" onClick={refreshListings}>Try again</Btn>}
             </div>
@@ -3834,7 +3834,7 @@ function TransactionsView({ user }) {
 function ListingDeletionDialog({ title, busy, onClose, onConfirm }) {
   const [acknowledged, setAcknowledged] = useState(false);
   return <Modal nativeModal title="Delete parking listing?" onClose={onClose}>
-    <p style={{ color: C.navy, lineHeight: 1.5 }}>Delete <strong>{title}</strong> from ParkShare?</p>
+    <p style={{ color: C.navy, lineHeight: 1.5 }}>Delete <strong>{title}</strong> from MyParkShare?</p>
     <label style={{ display: "flex", alignItems: "center", gap: 10, color: C.navy, margin: "18px 0" }}>
       <input type="checkbox" checked={acknowledged} disabled={busy} onChange={event => setAcknowledged(event.target.checked)} />
       <span>I want to delete this listing.</span>
@@ -4733,7 +4733,7 @@ function MessagesView({ onOpenThread, user }) {
           {loading ? "Loading inbox…" : error ? "Retry conversations" : "Refresh conversations"}
         </button>
       </div>
-      <p style={{ color: C.muted, fontSize: 13, marginBottom: 20 }}>Your ParkShare conversations.</p>
+      <p style={{ color: C.muted, fontSize: 13, marginBottom: 20 }}>Your MyParkShare conversations.</p>
       {loading && <div role="status" style={{ color: C.muted, fontSize: 13 }}>Loading conversations…</div>}
       {error && <div role="alert" style={{ color: C.red, fontSize: 13 }}>{error}</div>}
       {!loading && !error && conversations.length === 0 && (
@@ -5651,7 +5651,7 @@ function ListDrivewayView({ user }) {
           />
         </div>
         <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 26, marginBottom: 8 }}>Application submitted</h2>
-        <p style={{ color: C.muted, marginBottom: 24 }}>Your application for <strong>{publishedDetails.address}</strong> has been received. Your listing is not live yet. ParkShare staff must approve it, and Stripe payment setup must be complete, before it can be published.</p>
+        <p style={{ color: C.muted, marginBottom: 24 }}>Your application for <strong>{publishedDetails.address}</strong> has been received. Your listing is not live yet. MyParkShare staff must approve it, and Stripe payment setup must be complete, before it can be published.</p>
         <p><a href="/host-dashboard">View your application and payment setup in the Host Dashboard →</a></p>
         <Btn onClick={resetAll}>Apply for another driveway</Btn>
       </div>
@@ -5663,7 +5663,7 @@ function ListDrivewayView({ user }) {
   return (
     <div style={{ padding: "24px 28px", fontFamily: "'Poppins', sans-serif", maxWidth: 560, margin: "0 auto" }}>
       <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 22, marginBottom: 6 }}>List your driveway</h2>
-      <p style={{ color: C.muted, fontSize: 13, marginBottom: 24 }}>Complete every step to apply. ParkShare staff must approve your application before your driveway can go live.</p>
+      <p style={{ color: C.muted, fontSize: 13, marginBottom: 24 }}>Complete every step to apply. MyParkShare staff must approve your application before your driveway can go live.</p>
 
       {/* Progress */}
       <div style={{ display: "flex", gap: 0, marginBottom: 10 }}>
@@ -5751,7 +5751,7 @@ function ListDrivewayView({ user }) {
           {photoError && <div role="alert" style={{ background: C.redLight, color: C.red, borderRadius: 8, padding: 11, fontSize: 12 }}>{photoError}</div>}
           <div>
             <label style={{ ...labelStyle, marginBottom: 4 }}>Photos of your driveway ({form.photos.length}/6)</label>
-            <p style={{fontSize:12,color:C.muted,lineHeight:1.5,margin:'4px 0 12px'}}>Your driveway photos, full street address and map location are visible to people browsing ParkShare before they book. Keep gate codes and other private access details out of your public photos.</p>
+            <p style={{fontSize:12,color:C.muted,lineHeight:1.5,margin:'4px 0 12px'}}>Your driveway photos, full street address and map location are visible to people browsing MyParkShare before they book. Keep gate codes and other private access details out of your public photos.</p>
             <p style={{ fontSize: 12, color: C.muted, lineHeight: 1.55, margin: 0 }}>
               Help Drivers recognize the property and know exactly where to park before they arrive.
             </p>
@@ -6110,7 +6110,7 @@ function ListDrivewayView({ user }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div role="status" style={{ background: C.amberLight, border: "1.5px solid " + C.amber, borderRadius: 12, padding: "12px 14px", color: C.navy }}>
             <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 3 }}>👀 Preview mode — your listing is not live yet</div>
-            <div style={{ fontSize: 12, lineHeight: 1.5, color: C.muted }}>Review the same listing details Drivers will use to decide whether to book. Your listing stays private after you submit. ParkShare staff must approve it before it can go live. Send your completed application using <strong style={{ color: C.navy }}>Submit application</strong>.</div>
+            <div style={{ fontSize: 12, lineHeight: 1.5, color: C.muted }}>Review the same listing details Drivers will use to decide whether to book. Your listing stays private after you submit. MyParkShare staff must approve it before it can go live. Send your completed application using <strong style={{ color: C.navy }}>Submit application</strong>.</div>
           </div>
 
           {previewIssues.length > 0 && (
@@ -6124,12 +6124,12 @@ function ListDrivewayView({ user }) {
             </div>
           )}
 
-          {/* The card below intentionally reuses ParkShare's Driver-facing visual primitives. */}
+          {/* The card below intentionally reuses MyParkShare's Driver-facing visual primitives. */}
           <div style={{ background: C.white, border: "1px solid " + C.concrete, borderRadius: 16, overflow: "hidden", boxShadow: "0 8px 24px rgba(14,27,46,0.10)" }}>
             <div style={{ padding: "14px 16px", borderBottom: "1px solid " + C.concrete, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
               <div>
                 <div style={{ fontSize: 10, color: C.muted, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>Driver view</div>
-                <div style={{ color: C.navy, fontSize: 13, fontWeight: 800 }}>Your ParkShare listing</div>
+                <div style={{ color: C.navy, fontSize: 13, fontWeight: 800 }}>Your MyParkShare listing</div>
               </div>
               <button onClick={() => setStep(1)} style={{ background: C.warmWhite, border: "1px solid " + C.concrete, color: C.navy, borderRadius: 8, padding: "6px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "'Poppins', sans-serif" }}>Edit location</button>
             </div>
@@ -6240,7 +6240,7 @@ function ListDrivewayView({ user }) {
               <div style={{ background: C.warmWhite, border: "1px solid " + C.concrete, borderRadius: 10, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ width: 38, height: 38, borderRadius: "50%", background: C.navy, color: C.white, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }} aria-hidden="true">🏠</div>
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: 13, color: C.navy }}>{user?.name || "ParkShare Host"}</div>
+                  <div style={{ fontWeight: 800, fontSize: 13, color: C.navy }}>{user?.name || "MyParkShare Host"}</div>
                   <div style={{ fontSize: 11, color: C.muted }}>Host · {rentableSpotCount} space{rentableSpotCount === 1 ? "" : "s"}</div>
                 </div>
               </div>
@@ -6435,9 +6435,9 @@ function CancellationModal({ title, actor, busy, error, onClose, onConfirm, canc
     <Modal title={title} onClose={onClose}>
       {busy ? <p role="status" style={{ color: C.navy, fontSize: 13 }}>Checking your cancellation request. Please wait for confirmation.</p> : deadlineError ? <div role="alert" style={{ color: C.red, fontSize: 13, marginBottom: 12 }}>{deadlineNotice}</div> : <>
       <p style={{ color: C.navy, fontSize: 13, lineHeight: 1.6, marginTop: 0 }}>
-        {selectedReason?.payer === "review" ? "Your report will go to ParkShare support for review. Selecting this reason does not cancel the booking or issue a refund." : actor === "host"
-          ? "The Driver will receive a full refund, including the ParkShare service fee."
-          : "Because this scheduled booking starts at least one hour from now, you'll receive a full refund, including the ParkShare service fee."}
+        {selectedReason?.payer === "review" ? "Your report will go to MyParkShare support for review. Selecting this reason does not cancel the booking or issue a refund." : actor === "host"
+          ? "The Driver will receive a full refund, including the MyParkShare service fee."
+          : "Because this scheduled booking starts at least one hour from now, you'll receive a full refund, including the MyParkShare service fee."}
       </p>
       <label style={{display:"block",fontSize:13}}>Cancellation reason
         <select value={reasonCode} disabled={busy} onChange={event => setReasonCode(event.target.value)} style={{display:"block",width:"100%",minHeight:44,margin:"8px 0"}}>
@@ -6448,7 +6448,7 @@ function CancellationModal({ title, actor, busy, error, onClose, onConfirm, canc
       {(needsExplanation || selectedReason?.payer === "review") && <label style={{display:"block",fontSize:13}}>Explanation{needsExplanation ? " (required)" : " (optional)"}
         <textarea value={explanation} maxLength={1000} disabled={busy} onChange={event => setExplanation(event.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box",minHeight:70,margin:"8px 0"}} />
       </label>}
-      {selectedReason && <p style={{fontSize:12,lineHeight:1.55}}>{selectedReason.payer === "review" ? "ParkShare must verify the problem before deciding who covers the processing fee. This submits a support request; your booking remains active." : selectedReason.payer === "host" ? "The Host covers Stripe’s original processing fee. A ParkShare exception requires staff approval." : "ParkShare covers the original Stripe processing fee for this eligible free cancellation."}</p>}
+      {selectedReason && <p style={{fontSize:12,lineHeight:1.55}}>{selectedReason.payer === "review" ? "MyParkShare must verify the problem before deciding who covers the processing fee. This submits a support request; your booking remains active." : selectedReason.payer === "host" ? "The Host covers Stripe’s original processing fee. A MyParkShare exception requires staff approval." : "MyParkShare covers the original Stripe processing fee for this eligible free cancellation."}</p>}
       {selectedReason?.payer !== "review" && <p style={{ color: C.muted, fontSize: 12, lineHeight: 1.55 }}>Stripe usually returns card refunds within 5–10 business days.</p>}
       </>}
       {error && !deadlineError && <div role="alert" style={{ color: C.red, fontSize: 12, marginBottom: 12 }}>{error}</div>}
@@ -7198,7 +7198,7 @@ function DriverProfileView({ user, onProfileUpdated }) {
       <section className="ps-driver-profile-intro">
         <div>
           <div className="ps-profile-eyebrow">DRIVER PROFILE</div>
-          <h1>Your ParkShare profile</h1>
+          <h1>Your MyParkShare profile</h1>
           <p>Keep your contact and vehicle details ready so future bookings are easier to manage.</p>
         </div>
         <div className={`ps-profile-completion-card${completion.complete ? " is-complete" : ""}`} aria-label={`Profile ${completion.percentage}% complete`}>
@@ -7270,7 +7270,7 @@ function DriverProfileView({ user, onProfileUpdated }) {
                   errors={errors}
                   onUpdate={update}
                   onMakeChange={updateVehicleMake}
-                  helpText="This is the vehicle ParkShare will select by default when you book."
+                  helpText="This is the vehicle MyParkShare will select by default when you book."
                 />
               </div>
             )}
@@ -7687,20 +7687,20 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
   };
 
   return (
-    <NativeDialog onClose={closeDialog} title={{ landing: "Sign in or create a ParkShare account", signin: "Sign in to ParkShare", signup: "Create a ParkShare account", role: "Choose your ParkShare role", disclaimer: "ParkShare terms and privacy", verify: "Confirm your ParkShare email", recovery: "Reset your ParkShare password", recoverySuccess: "ParkShare password updated" }[screen] || "ParkShare account"}
+    <NativeDialog onClose={closeDialog} title={{ landing: "Sign in or create a MyParkShare account", signin: "Sign in to MyParkShare", signup: "Create a MyParkShare account", role: "Choose your MyParkShare role", disclaimer: "MyParkShare terms and privacy", verify: "Confirm your MyParkShare email", recovery: "Reset your MyParkShare password", recoverySuccess: "MyParkShare password updated" }[screen] || "MyParkShare account"}
       className="ps-auth-dialog" style={{ position: "fixed", inset: 0, margin: "auto", width: "calc(100% - 40px)", maxWidth: 400, maxHeight: "calc(100dvh - 40px)", overflowY: "auto", border: 0, padding: 0, background: C.white, borderRadius: 20, boxShadow: "0 24px 64px rgba(0,0,0,0.2)", fontFamily: "'Poppins', sans-serif" }}>
       <div style={{ background: C.white, borderRadius: 20, width: "100%", maxWidth: 400, overflow: "hidden" }}>
 
         {/* Modal header */}
         <div style={{ background: "linear-gradient(135deg, "+C.navy+", #33465A)", padding: "24px 24px 18px", textAlign: "center", position: "relative" }}>
           <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 26, fontWeight: 700, color: C.white, marginBottom: 4 }}>
-            <span style={{ color: C.amber }}>Park</span>Share
+            <img src="/brand/parkshare-footer-480.webp" width="1440" height="615" alt="MyParkShare" style={{ display: "block", width: "100%", maxWidth: 240, height: "auto", margin: "0 auto 8px" }} />
           </div>
           <div style={{ fontSize: 13, color: "rgba(255,255,255,0.65)" }}>
             {screen === "landing" && "Welcome — sign in or create an account"}
             {screen === "signin" && "Welcome back!"}
             {screen === "signup" && (signupRole === "host" ? "Create your free Host account" : "Create your free account")}
-            {screen === "role" && "How will you use ParkShare?"}
+            {screen === "role" && "How will you use MyParkShare?"}
             {screen === "disclaimer" && "Before you continue"}
             {screen === "verify" && "Check email or sign in"}
             {screen === "recovery" && "Choose a new password"}
@@ -7721,14 +7721,14 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
                 <ResponsiveMascot
                   family="william-parker-v2"
                   name="ParkShare_William_Parker_10_Parking_Guidance_Pin"
-                  alt="William and Parker welcoming you beside the ParkShare parking pin"
+                  alt="William and Parker welcoming you beside the MyParkShare parking pin"
                   className="ps-auth-welcome-mascot"
                   sizes="(min-width: 700px) 128px, 120px"
                 />
               </div>
               <button onClick={() => openAuthScreen("signup")} style={{ background: C.amber, color: C.navy, border: "none", borderRadius: 12, padding: 14, fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Create free account</button>
               <button onClick={() => openAuthScreen("signin")} style={{ background: "transparent", color: C.navy, border: "2px solid "+C.concrete, borderRadius: 12, padding: 13, fontSize: 15, fontWeight: 600, cursor: "pointer" }}>Sign in</button>
-              <div style={{ textAlign: "center", fontSize: 12, color: C.muted, marginTop: 4 }}>Join the ParkShare community.</div>
+              <div style={{ textAlign: "center", fontSize: 12, color: C.muted, marginTop: 4 }}>Join the MyParkShare community.</div>
             </div>
           )}
 
@@ -7769,7 +7769,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
           {/* Password recovery */}
           {screen === "recovery" && (
             <form onSubmit={event => { event.preventDefault(); void updatePassword(); }} noValidate style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, textAlign: "center" }}>Enter and confirm the new password you want to use for your ParkShare account.</div>
+              <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, textAlign: "center" }}>Enter and confirm the new password you want to use for your MyParkShare account.</div>
               <div>
                 <label htmlFor="ps-recovery-password" style={lS}>New password</label>
                 <input id="ps-recovery-password" name="password" style={iS(errors.password)} type="password" autoComplete="new-password" minLength={MIN_NEW_PASSWORD_LENGTH} required disabled={loading || recoveryInvalid} placeholder={`At least ${MIN_NEW_PASSWORD_LENGTH} characters`} value={form.password} onChange={e => upd("password", e.target.value)} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "ps-recovery-password-error" : undefined} />
@@ -7790,7 +7790,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
             <div style={{ display: "flex", flexDirection: "column", gap: 14, textAlign: "center" }}>
               <div style={{ fontSize: 32, color: C.moss }}>✓</div>
               <div style={{ fontWeight: 700, fontSize: 16, color: C.navy }}>Your password has been updated.</div>
-              <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>You can now continue using ParkShare with your new password.</div>
+              <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>You can now continue using MyParkShare with your new password.</div>
               <button type="button" onClick={closeDialog} style={{ background: C.navy, color: C.white, border: "none", borderRadius: 12, padding: 13, fontSize: 14, fontWeight: 700, cursor: "pointer", marginTop: 4 }}>Continue</button>
             </div>
           )}
@@ -7859,7 +7859,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
               <div style={{ fontWeight: 700, fontSize: 14, color: C.navy }}>Disclaimer of Liability</div>
               <div style={{ background: C.warmWhite, border: "1.5px solid "+C.concrete, borderRadius: 12, padding: "14px 16px", maxHeight: 220, overflowY: "auto", fontSize: 12.5, color: C.navy, lineHeight: 1.6 }}>
                 <p style={{ margin: "0 0 10px" }}>
-                  ParkShare is a booking platform, not an insurer or property manager. We connect driveway owners ("Hosts") with drivers ("Drivers") and are not a party to the parking arrangement between you.
+                  MyParkShare is a booking platform, not an insurer or property manager. We connect driveway owners ("Hosts") with drivers ("Drivers") and are not a party to the parking arrangement between you.
                 </p>
                 <p style={{ margin: "0 0 10px" }}>
                   <strong>Drivers</strong> are responsible for their vehicle while parked, including any damage, theft, towing, or fines — even through no fault of their own.
@@ -7868,7 +7868,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
                   <strong>Hosts</strong> are responsible for their property and for accurately describing their listing.
                 </p>
                 <p style={{ margin: "0 0 10px" }}>
-                  ParkShare is not liable for damage, injury, disputes, or losses connected to a booking, to the fullest extent the law allows.
+                  MyParkShare is not liable for damage, injury, disputes, or losses connected to a booking, to the fullest extent the law allows.
                 </p>
                 <p style={{ margin: 0 }}>
                   This is a summary. <a href="/liability" target="_blank" rel="noopener noreferrer" style={{ color: C.navy, fontWeight: 700 }}>Read the full Disclaimer of Liability →</a>
@@ -7877,7 +7877,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
               <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
                 <input type="checkbox" checked={agreed} disabled={loading} onChange={e => { if (canAct() && !credentialAttempt.current?.pending) setAgreed(e.target.checked); }} style={{ marginTop: 2, width: 18, height: 18, flexShrink: 0, accentColor: C.navy, cursor: "pointer" }} />
                 <span style={{ fontSize: 12.5, color: C.navy, lineHeight: 1.5 }}>
-                  I have read and agree to the Disclaimer of Liability and ParkShare's Terms and Privacy Policy as a {pendingUser?.role === "host" ? "Host" : "Driver"}.
+                  I have read and agree to the Disclaimer of Liability and MyParkShare's Terms and Privacy Policy as a {pendingUser?.role === "host" ? "Host" : "Driver"}.
                 </span>
               </label>
               {authError && <div style={{ color: C.red, fontSize: 12, textAlign: "center" }}>{authError}</div>}
@@ -7975,9 +7975,9 @@ function ParkerHelp({ onHelpClick, onContactClick }) {
     }}>
       <div style={{ minWidth: 0, color: C.navy }}>
         <strong>Need a hand?</strong>
-        <div style={{ fontSize: 13 }}>Ask Parker for help with ParkShare.</div>
+        <div style={{ fontSize: 13 }}>Ask Parker for help with MyParkShare.</div>
       </div>
-      <button ref={trigger} type="button" aria-label="ParkShare help" aria-expanded={open} aria-controls={panelId}
+      <button ref={trigger} type="button" aria-label="MyParkShare help" aria-expanded={open} aria-controls={panelId}
         onClick={() => { if (open) closeHelp(); else setOpen(true); }}
         style={{ width: 60, height: 60, borderRadius: "50%", background: C.amber, border: "3px solid " + C.white,
           boxShadow: "0 6px 20px rgba(0,0,0,0.3), 0 0 0 2px " + C.navy, cursor: "pointer",
@@ -7992,7 +7992,7 @@ function ParkerHelp({ onHelpClick, onContactClick }) {
             </div>
             <div>
               <div style={{ color: C.white, fontWeight: 700, fontSize: 14 }}>Ask Parker</div>
-              <div style={{ color: "rgba(255,255,255,0.65)", fontSize: 11 }}>Your ParkShare helper</div>
+              <div style={{ color: "rgba(255,255,255,0.65)", fontSize: 11 }}>Your MyParkShare helper</div>
             </div>
             <button type="button" aria-label="Close Parker help" onClick={closeHelp} style={{ marginLeft: "auto", background: "rgba(255,255,255,0.15)", border: "none", borderRadius: "50%", width: 44, height: 44, cursor: "pointer", color: C.white, fontSize: 14, flexShrink: 0 }}>×</button>
           </div>
@@ -8047,17 +8047,17 @@ function HomeFooter({ onLegalClick, onContactClick, onTrustClick, onAboutClick, 
     <footer className="ps-footer ps-footer-v2">
       <div className="ps-footer-v2-inner">
         <div className="ps-footer-v2-brand">
-          <button className="ps-footer-v2-logo" onClick={onAboutClick} aria-label="About ParkShare">
-            <img src="/brand/parkshare-footer-480.webp" srcSet="/brand/parkshare-footer-480.webp 480w, /brand/parkshare-footer-960.webp 960w" sizes="(max-width: 820px) 180px, 220px" width="1440" height="615" alt="ParkShare" loading="lazy" decoding="async" />
+          <button className="ps-footer-v2-logo" onClick={onAboutClick} aria-label="About MyParkShare">
+            <img src="/brand/parkshare-footer-480.webp" srcSet="/brand/parkshare-footer-480.webp 480w, /brand/parkshare-footer-960.webp 960w" sizes="(max-width: 820px) 180px, 220px" width="1440" height="615" alt="MyParkShare" loading="lazy" decoding="async" />
           </button>
           <p>Share your space. Find your place.</p>
-          <div className="ps-footer-v2-social" aria-label="ParkShare social channels">
-            <a href="https://www.instagram.com/myparkshare/" target="_blank" rel="noopener noreferrer" aria-label="ParkShare on Instagram" title="Instagram" style={socialIconStyle}>◎</a>
+          <div className="ps-footer-v2-social" aria-label="MyParkShare social channels">
+            <a href="https://www.instagram.com/myparkshare/" target="_blank" rel="noopener noreferrer" aria-label="MyParkShare on Instagram" title="Instagram" style={socialIconStyle}>◎</a>
             {/* BUG-005141: the supplied Facebook destination has not been independently verified.
                 Keep the icon in the footer, but never send visitors to an unconfirmed page.
                 Restore a real <a> only after the official public page is confirmed. */}
-            <span aria-label="ParkShare Facebook link being verified" title="Facebook link being verified" aria-disabled="true" style={{ ...socialIconStyle, opacity: 0.45, cursor: "default" }}>f</span>
-            <a href="https://www.youtube.com/@ParkerParksHere" target="_blank" rel="noopener noreferrer" aria-label="ParkShare on YouTube" title="YouTube" style={socialIconStyle}>▶</a>
+            <span aria-label="MyParkShare Facebook link being verified" title="Facebook link being verified" aria-disabled="true" style={{ ...socialIconStyle, opacity: 0.45, cursor: "default" }}>f</span>
+            <a href="https://www.youtube.com/@ParkerParksHere" target="_blank" rel="noopener noreferrer" aria-label="MyParkShare on YouTube" title="YouTube" style={socialIconStyle}>▶</a>
             <span aria-label="X link coming soon" title="X link coming soon" aria-disabled="true" style={{ ...socialIconStyle, opacity: 0.45, cursor: "default" }}>𝕏</span>
             <span aria-label="LinkedIn link coming soon" title="LinkedIn link coming soon" aria-disabled="true" style={{ ...socialIconStyle, opacity: 0.45, cursor: "default" }}>in</span>
           </div>
@@ -8089,7 +8089,7 @@ function HomeFooter({ onLegalClick, onContactClick, onTrustClick, onAboutClick, 
         </div>
       </div>
       <div className="ps-footer-v2-bottom">
-        <div>© 2026 ParkShare. All rights reserved.</div>
+        <div>© 2026 MyParkShare. All rights reserved.</div>
         <div className="ps-footer-v2-powered" aria-label="Powered by ESKA Technologies">
           <span>Powered by</span>
           <span className="ps-footer-v2-powered-logo">
@@ -8197,7 +8197,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
       }}>Skip to main content</a>
       {/* Authored static CSS: preserve raw selectors/quotes across SSR hydration. */}
       <style dangerouslySetInnerHTML={{__html: `
-        /* One header system for every public ParkShare page. */
+        /* One header system for every public MyParkShare page. */
         .ps-mobile-header-row { display: none !important; }
         .ps-dashboard-mobile-header-row { display: none !important; }
         .ps-desktop-guest-header { display: grid !important; }
@@ -8306,8 +8306,8 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
       `}} />
       {dashboardMobileHeader && (
         <div className="ps-dashboard-mobile-header-row">
-          <button onClick={onLogoClick} aria-label="ParkShare home" style={{ width: 190, maxWidth: "62vw", minHeight: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "flex-start" }}>
-            <img src="/brand/parkshare-william-parker-logo.webp" alt="ParkShare" style={{ display: "block", width: "100%", height: 80, objectFit: "contain", objectPosition: "left center" }} />
+          <button onClick={onLogoClick} aria-label="MyParkShare home" style={{ width: 190, maxWidth: "62vw", minHeight: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "flex-start" }}>
+            <img src="/brand/parkshare-william-parker-logo.webp" alt="MyParkShare" style={{ display: "block", width: "100%", height: 80, objectFit: "contain", objectPosition: "left center" }} />
           </button>
           <button onClick={() => setDashboardMenuOpen(v => !v)} aria-label="Open account and navigation menu" aria-expanded={dashboardMenuOpen} style={{ width: 44, height: 44, borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardMenuOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 22, lineHeight: 1, cursor: "pointer" }}>{dashboardMenuOpen ? "×" : "☰"}</button>
         </div>
@@ -8317,14 +8317,14 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
         <div style={{ display: "flex", justifyContent: "flex-start" }}>
           {!user && <button onClick={onShowAuth} style={{ background: C.amber, color: C.navy, border: "2px solid "+C.navy, boxShadow: "0 0 0 2px " + C.white, borderRadius: 8, width: 70, height: 38, fontSize: 11, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>Sign in</button>}
         </div>
-        <button onClick={onLogoClick} aria-label="ParkShare home" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, justifySelf: "center" }}>
+        <button onClick={onLogoClick} aria-label="MyParkShare home" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, justifySelf: "center" }}>
           <div style={{ display: "inline-block", textAlign: "center" }}>
             <div style={{ display: "inline-flex", alignItems: "center" }}>
               <div style={{ width: 62, height: 62, borderRadius: "50%", background: C.amber, border: "3px solid " + C.white, boxShadow: "0 0 0 2px " + C.navy, overflow: "hidden", flexShrink: 0, zIndex: 2, position: "relative" }}>
                 <img src={PARKER.icon} alt="Parker" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               </div>
               <div style={{ display: "inline-flex", flexDirection: "column", justifyContent: "center", background: C.amber, border: "2px solid " + C.navy, boxShadow: "0 0 0 2px " + C.white, borderRadius: 9, padding: "5px 14px 4px 22px", marginLeft: -18 }}>
-                <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 19, color: C.navy, lineHeight: 1 }}>Park<span style={{ color: C.white }}>Share</span></span>
+                <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 19, color: C.navy, lineHeight: 1 }}>MyPark<span style={{ color: C.white }}>Share</span></span>
                 <div style={{ height: 1.5, background: C.navy, opacity: 0.6, marginTop: 3 }} />
               </div>
             </div>
@@ -8362,7 +8362,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
           <button
             className="ps-desktop-logo"
             onClick={onLogoClick}
-            aria-label="ParkShare home"
+            aria-label="MyParkShare home"
             style={{
               width: 148,
               height: 36,
@@ -8428,7 +8428,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
                 whiteSpace: "nowrap",
               }}
             >
-              Park<span style={{ color: C.navy }}>Share</span>
+              MyPark<span style={{ color: C.navy }}>Share</span>
             </div>
           </button>
           <nav
@@ -8642,7 +8642,7 @@ function FoundingHostsCard({ onShowAuth }) {
         <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 11, color: C.amber, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>Limited spots</div>
         <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 800, fontSize: 20, color: C.white, lineHeight: 1.25, marginBottom: 6 }}>Join our Founding Hosts</div>
         <p style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 500, fontSize: 13, color: "rgba(255,255,255,0.8)", lineHeight: 1.55, margin: "0 0 16px" }}>
-          Be one of the first driveways on ParkShare and help shape the platform from day one.
+          Be one of the first driveways on MyParkShare and help shape the platform from day one.
         </p>
         <button onClick={onShowAuth} style={{ background: C.amber, color: C.navy, border: "none", borderRadius: 12, padding: "12px 26px", fontFamily: "'Poppins', sans-serif", fontSize: 13.5, fontWeight: 700, cursor: "pointer" }}>Become a Founding Host →</button>
       </div>
@@ -8654,12 +8654,12 @@ function NotFoundPage() {
   return (
     <div style={{minHeight: "100vh", background: C.warmWhite, color: C.navy, fontFamily: "'Poppins', sans-serif"}}>
       <header style={{background: C.navy, padding: 24, textAlign: "center"}}>
-        <a href="/" aria-label="ParkShare home"><img src="/brand/parkshare-william-parker-logo.webp" alt="ParkShare" style={{width: "100%", maxWidth: 300, height: "auto"}} /></a>
+        <a href="/" aria-label="MyParkShare home"><img src="/brand/parkshare-william-parker-logo.webp" alt="MyParkShare" style={{width: "100%", maxWidth: 300, height: "auto"}} /></a>
       </header>
       <main id="main-content" tabIndex={-1} style={{maxWidth: 640, margin: "0 auto", padding: "56px 24px"}}>
         <p style={{fontWeight: 800}}>404</p>
         <h1>Page not found</h1>
-        <p>That address does not lead to a ParkShare page. You can find parking or return to the homepage.</p>
+        <p>That address does not lead to a MyParkShare page. You can find parking or return to the homepage.</p>
         <nav aria-label="Find your way" style={{display: "flex", flexWrap: "wrap", gap: 12, marginTop: 24}}>
           <a href="/parking" style={{display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 20px", background: C.amber, color: C.navy, border: "2px solid " + C.navy, borderRadius: 10, fontWeight: 700}}>Find Parking</a>
           <a href="/" style={{display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 20px", color: C.navy, border: "2px solid " + C.navy, borderRadius: 10, fontWeight: 700}}>Home</a>
@@ -8690,8 +8690,8 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
       {/* Section 1 — Hero */}
       <section className="ps-home-v2-hero">
         <div className="ps-home-v2-hero-copy">
-          <div className="ps-home-v2-eyebrow">PARKSHARE</div>
-          <h1>Your spot. Their destination. <span>ParkShare.</span></h1>
+          <div className="ps-home-v2-eyebrow">MYPARKSHARE</div>
+          <h1>Your spot. Their destination. <span>MyParkShare.</span></h1>
           <p>Find convenient parking when you need it, or turn your unused driveway into extra income.</p>
           <div className="ps-home-v2-actions">
             <button className="ps-home-v2-secondary" onClick={onHostClick}>Become a Host</button>
@@ -8704,7 +8704,7 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
               <source type="image/avif" srcSet={HOME_HERO_AVIF_SRC_SET} sizes={HOME_HERO_IMAGE.sizes} />
               <img
                 {...HOME_HERO_IMAGE}
-                alt="William and Parker welcoming ParkShare Drivers and Hosts"
+                alt="William and Parker welcoming MyParkShare Drivers and Hosts"
                 className="ps-responsive-mascot ps-mascot-home-hero"
                 loading="eager"
                 fetchPriority="high"
@@ -8719,7 +8719,7 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
       {/* Section 2 — Host vs Driver */}
       <section className="ps-home-v2-section ps-home-v2-paths">
         <div className="ps-home-v2-section-heading">
-          <div className="ps-home-v2-eyebrow">TWO WAYS TO PARKSHARE</div>
+          <div className="ps-home-v2-eyebrow">TWO WAYS TO MYPARKSHARE</div>
           <h2>Choose the path that fits you.</h2>
         </div>
         <div className="ps-home-v2-two-col">
@@ -8740,10 +8740,10 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
         </div>
       </section>
 
-      {/* Section 3 — How ParkShare Works */}
+      {/* Section 3 — How MyParkShare Works */}
       <section className="ps-home-v2-section ps-home-v2-how">
         <div className="ps-home-v2-section-heading">
-          <div className="ps-home-v2-eyebrow">HOW PARKSHARE WORKS</div>
+          <div className="ps-home-v2-eyebrow">HOW MYPARKSHARE WORKS</div>
           <h2>Simple on both sides.</h2>
         </div>
         <div className="ps-home-v2-how-mascot" aria-hidden="true">
@@ -8758,7 +8758,7 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
           <article>
             <div className="ps-home-v2-how-title"><span>🏠</span><strong>For Hosts</strong></div>
             <div className="ps-home-v2-steps">
-              <div><b>1</b><strong>List</strong><p>Add your driveway or available parking space to ParkShare.</p></div>
+              <div><b>1</b><strong>List</strong><p>Add your driveway or available parking space to MyParkShare.</p></div>
               <div><b>2</b><strong>Set</strong><p>Choose your availability and hourly rate.</p></div>
               <div><b>3</b><strong>Earn</strong><p>Get paid when Drivers book your space.</p></div>
             </div>
@@ -8779,21 +8779,21 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
         <div className="ps-home-v2-trust-copy">
           <div className="ps-home-v2-eyebrow">TRUST &amp; SAFETY</div>
           <h2>Parking should feel simple. And it should feel secure.</h2>
-          <p>ParkShare is building a community where Drivers and Hosts can connect with confidence, with clear booking details, secure payments, and tools that help both sides stay in control.</p>
+          <p>MyParkShare is building a community where Drivers and Hosts can connect with confidence, with clear booking details, secure payments, and tools that help both sides stay in control.</p>
           <button onClick={onTrustClick}>Explore Trust &amp; Safety →</button>
         </div>
         <div className="ps-home-v2-trust-grid">
           <div><span>🎛️</span><strong>Host Control</strong><p>Hosts choose when their space is available and set their own hourly rate.</p></div>
-          <div><span>🔒</span><strong>Secure Payments</strong><p>Payments are handled securely through ParkShare.</p></div>
+          <div><span>🔒</span><strong>Secure Payments</strong><p>Payments are handled securely through MyParkShare.</p></div>
           <div><span>📋</span><strong>Clear Booking Details</strong><p>Drivers know where they're parking and Hosts know when to expect them.</p></div>
           <div><span>⭐</span><strong>Ratings &amp; Reviews</strong><p>Community feedback helps Drivers and Hosts make informed decisions.</p></div>
         </div>
       </section>
 
-      {/* Section 5 — Why ParkShare */}
+      {/* Section 5 — Why MyParkShare */}
       <section className="ps-home-v2-section ps-home-v2-why">
         <div className="ps-home-v2-section-heading">
-          <div className="ps-home-v2-eyebrow">WHY PARKSHARE?</div>
+          <div className="ps-home-v2-eyebrow">WHY MYPARKSHARE?</div>
           <h2>A better way to park. A smarter way to share.</h2>
         </div>
         <div className="ps-home-v2-benefits">
@@ -8924,11 +8924,11 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
         {activeSection === "terms" && (<div id="terms" style={{ scrollMarginTop: 90 }}>
           <LegalDoc eyebrow="Legal document 1 of 4" title="Terms of" accent="Service" updated={UPDATED}>
             <LegalH2>1. Agreement to Terms</LegalH2>
-            <LegalP>ParkShare is a product developed and operated by ESKA Technologies Inc. ("ESKA Technologies," "we," "us," or "our"). These Terms of Service ("Terms") govern your access to and use of the ParkShare website, mobile application, and related services (collectively, the "Platform"). By creating an account, browsing listings, booking a parking space, or listing your driveway, you agree to be bound by these Terms.</LegalP>
+            <LegalP>MyParkShare is a product developed and operated by ESKA Technologies Inc. ("ESKA Technologies," "we," "us," or "our"). These Terms of Service ("Terms") govern your access to and use of the MyParkShare website, mobile application, and related services (collectively, the "Platform"). By creating an account, browsing listings, booking a parking space, or listing your driveway, you agree to be bound by these Terms.</LegalP>
             <LegalP>If you do not agree to these Terms, do not use the Platform.</LegalP>
 
-            <LegalH2>2. What ParkShare Is</LegalH2>
-            <LegalP>ParkShare is a marketplace that connects individuals who own or control private driveways and parking spaces ("Hosts") with individuals seeking to book parking ("Drivers"). ParkShare does not own, operate, inspect, or manage any parking space listed on the Platform. ParkShare is not a party to the parking arrangement formed between a Host and a Driver — we merely provide the platform, booking tools, and payment facilitation.</LegalP>
+            <LegalH2>2. What MyParkShare Is</LegalH2>
+            <LegalP>MyParkShare is a marketplace that connects individuals who own or control private driveways and parking spaces ("Hosts") with individuals seeking to book parking ("Drivers"). MyParkShare does not own, operate, inspect, or manage any parking space listed on the Platform. MyParkShare is not a party to the parking arrangement formed between a Host and a Driver — we merely provide the platform, booking tools, and payment facilitation.</LegalP>
 
             <LegalH2>3. Eligibility and Accounts</LegalH2>
             <LegalUl items={[
@@ -8957,10 +8957,10 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
             ]} />
 
             <LegalH2>6. Bookings, Payments, and Fees</LegalH2>
-            <LegalP>All bookings are paid for through the Platform via our third-party payment processor (Stripe). See the <LegalLink href="#payments">Payment Processing Agreement</LegalLink> for details. ParkShare charges a service fee on each booking, shown at checkout. Prices are set by Hosts, subject to any platform minimums or maximums we may establish. Payouts to Hosts are issued after a completed booking, subject to processing times determined by our payment processor.</LegalP>
+            <LegalP>All bookings are paid for through the Platform via our third-party payment processor (Stripe). See the <LegalLink href="#payments">Payment Processing Agreement</LegalLink> for details. MyParkShare charges a service fee on each booking, shown at checkout. Prices are set by Hosts, subject to any platform minimums or maximums we may establish. Payouts to Hosts are issued after a completed booking, subject to processing times determined by our payment processor.</LegalP>
 
             <LegalH2>7. Cancellations and Refunds</LegalH2>
-            <LegalP>Drivers may cancel a booking in accordance with the cancellation window shown at the time of booking. Refund eligibility depends on how close to the booking start time the cancellation occurs. Hosts who cancel a confirmed booking without cause may be subject to penalties, including reduced visibility on the Platform or account suspension. ParkShare reserves the right to issue refunds or credits at its discretion in cases of Platform error, fraud, or unresolved disputes.</LegalP>
+            <LegalP>Drivers may cancel a booking in accordance with the cancellation window shown at the time of booking. Refund eligibility depends on how close to the booking start time the cancellation occurs. Hosts who cancel a confirmed booking without cause may be subject to penalties, including reduced visibility on the Platform or account suspension. MyParkShare reserves the right to issue refunds or credits at its discretion in cases of Platform error, fraud, or unresolved disputes.</LegalP>
 
             <LegalH2>8. Reviews</LegalH2>
             <LegalP>Reviews must be honest, based on an actual completed booking, and must not contain harassment, discriminatory content, or false statements. We reserve the right to remove reviews that violate this policy.</LegalP>
@@ -8971,24 +8971,24 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
               "List a space you do not have the right to offer.",
               "Provide false information about a listing, vehicle, or identity.",
               "Use the Platform for any unlawful purpose.",
-              "Circumvent ParkShare's payment system to avoid fees (e.g., arranging payment directly with a Host or Driver outside the Platform for a booking initiated on ParkShare).",
+              "Circumvent MyParkShare's payment system to avoid fees (e.g., arranging payment directly with a Host or Driver outside the Platform for a booking initiated on MyParkShare).",
               "Harass, threaten, or discriminate against other users.",
               "Interfere with the security or proper functioning of the Platform.",
             ]} />
 
             <LegalH2>10. Limitation of Liability</LegalH2>
-            <LegalP>To the maximum extent permitted by law, ParkShare shall not be liable for any indirect, incidental, special, consequential, or punitive damages arising from your use of the Platform. See the <LegalLink href="#liability">Disclaimer of Liability</LegalLink> for full details.</LegalP>
-            <LegalP>ParkShare's total aggregate liability to you for any claim arising from these Terms or your use of the Platform shall not exceed the greater of (a) the amount of fees you paid to ParkShare in the twelve (12) months preceding the claim, or (b) CAD $100.</LegalP>
+            <LegalP>To the maximum extent permitted by law, MyParkShare shall not be liable for any indirect, incidental, special, consequential, or punitive damages arising from your use of the Platform. See the <LegalLink href="#liability">Disclaimer of Liability</LegalLink> for full details.</LegalP>
+            <LegalP>MyParkShare's total aggregate liability to you for any claim arising from these Terms or your use of the Platform shall not exceed the greater of (a) the amount of fees you paid to MyParkShare in the twelve (12) months preceding the claim, or (b) CAD $100.</LegalP>
 
             <LegalH2>11. Disclaimer of Warranties</LegalH2>
             <LegalP>The Platform is provided "as is" and "as available" without warranties of any kind, express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, and non-infringement. We do not guarantee that listings are accurate, that the Platform will be uninterrupted or error-free, or that any particular parking space will be available.</LegalP>
 
             <LegalH2>12. Indemnification</LegalH2>
-            <LegalP>You agree to indemnify and hold harmless ParkShare and its officers, employees, and agents from any claims, damages, losses, liabilities, and expenses (including legal fees) arising from your use of the Platform, your violation of these Terms, or your violation of any rights of a third party.</LegalP>
+            <LegalP>You agree to indemnify and hold harmless MyParkShare and its officers, employees, and agents from any claims, damages, losses, liabilities, and expenses (including legal fees) arising from your use of the Platform, your violation of these Terms, or your violation of any rights of a third party.</LegalP>
 
             <LegalH2>13. Dispute Resolution</LegalH2>
-            <LegalP>Disputes between a Host and a Driver regarding a specific booking should first be addressed directly between the parties using the Platform's messaging feature. ParkShare may, but is not obligated to, assist in resolving disputes.</LegalP>
-            <LegalP>Any dispute between you and ParkShare arising from these Terms shall be resolved through binding arbitration in Ontario, Canada, except where prohibited by law. You waive any right to participate in a class action.</LegalP>
+            <LegalP>Disputes between a Host and a Driver regarding a specific booking should first be addressed directly between the parties using the Platform's messaging feature. MyParkShare may, but is not obligated to, assist in resolving disputes.</LegalP>
+            <LegalP>Any dispute between you and MyParkShare arising from these Terms shall be resolved through binding arbitration in Ontario, Canada, except where prohibited by law. You waive any right to participate in a class action.</LegalP>
 
             <LegalH2>14. Modifications to the Platform and Terms</LegalH2>
             <LegalP>We may modify, suspend, or discontinue any part of the Platform at any time. We may update these Terms from time to time; continued use of the Platform after changes take effect constitutes acceptance of the revised Terms.</LegalP>
@@ -9003,7 +9003,7 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
 
         {activeSection === "privacy" && (<div id="privacy" style={{ scrollMarginTop: 90 }}>
           <LegalDoc eyebrow="Legal document 2 of 4" title="Privacy" accent="Policy" updated={UPDATED}>
-            <LegalP>This Privacy Policy explains how ESKA Technologies Inc., the developer and operator of ParkShare ("we," "us," or "our"), collects, uses, shares, and protects your personal information when you use the ParkShare website and mobile application (the "Platform").</LegalP>
+            <LegalP>This Privacy Policy explains how ESKA Technologies Inc., the developer and operator of MyParkShare ("we," "us," or "our"), collects, uses, shares, and protects your personal information when you use the MyParkShare website and mobile application (the "Platform").</LegalP>
 
             <LegalH2>1. Information We Collect</LegalH2>
             <LegalP><strong>Information you provide:</strong> account details, listing info (Hosts), booking info (Drivers), payment info (processed by Stripe), messages, reviews, and support requests.</LegalP>
@@ -9022,13 +9022,13 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
             <LegalCallout>We do not sell your personal information to third parties.</LegalCallout>
 
             <LegalH2>3. How We Share Your Information</LegalH2>
-            <LegalP><strong>Public listings:</strong> driveway photos, listing titles, street addresses and map locations are visible to people browsing ParkShare before booking.</LegalP>
+            <LegalP><strong>Public listings:</strong> driveway photos, listing titles, street addresses and map locations are visible to people browsing MyParkShare before booking.</LegalP>
             <LegalP><strong>Between Hosts and Drivers:</strong> limited information needed to fulfil a reservation—including name, access instructions, messages, and the vehicle details and license plate selected for that booking—is shared to facilitate the booking.</LegalP>
             <LegalP><strong>Service providers:</strong> Stripe (payments), Supabase (authentication/database), Vercel (hosting), Google Maps / OpenStreetMap (mapping).</LegalP>
             <LegalP><strong>Legal requirements:</strong> we may disclose information if required by law or to protect rights, property, or safety.</LegalP>
 
             <LegalH2>4. Payment Information</LegalH2>
-            <LegalP>All payment card information is collected and processed directly by <strong>Stripe</strong>. ParkShare does not store your full card number, expiry date, or CVV.</LegalP>
+            <LegalP>All payment card information is collected and processed directly by <strong>Stripe</strong>. MyParkShare does not store your full card number, expiry date, or CVV.</LegalP>
 
             <LegalH2>5. Data Retention</LegalH2>
             <LegalP>We retain your information for as long as your account is active or as needed to provide services and comply with legal obligations. You may request deletion at any time.</LegalP>
@@ -9046,53 +9046,53 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
             <LegalP>The Platform is not intended for anyone under 18. We do not knowingly collect information from children. If we learn that we have collected information from a child under 18, we will delete it.</LegalP>
 
             <LegalH2>10. International Users</LegalH2>
-            <LegalP>ParkShare is operated from Canada. Your information may be transferred to and processed in Canada or other jurisdictions where our service providers operate.</LegalP>
+            <LegalP>MyParkShare is operated from Canada. Your information may be transferred to and processed in Canada or other jurisdictions where our service providers operate.</LegalP>
 
             <LegalH2>11. Changes to This Policy</LegalH2>
             <LegalP>We may update this Privacy Policy from time to time. Material changes will be reflected with a new "Last updated" date.</LegalP>
 
             <LegalH2>12. Contact Us</LegalH2>
-            <LegalP>ESKA Technologies Inc.<br />Developer and operator of ParkShare<br />Vaughan, Ontario<br /><LegalLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</LegalLink></LegalP>
+            <LegalP>ESKA Technologies Inc.<br />Developer and operator of MyParkShare<br />Vaughan, Ontario<br /><LegalLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</LegalLink></LegalP>
           </LegalDoc>
         </div>)}
 
         {activeSection === "payments" && (<div id="payments" style={{ scrollMarginTop: 90 }}>
           <LegalDoc eyebrow="Legal document 3 of 4" title="Payment Processing" accent="Agreement" updated={UPDATED}>
-            <LegalP>This Agreement explains how payments, fees, and payouts work on the ParkShare Platform, and forms part of the ParkShare <LegalLink href="#terms">Terms of Service</LegalLink>. By making a booking or listing a driveway on ParkShare, you agree to this Agreement.</LegalP>
+            <LegalP>This Agreement explains how payments, fees, and payouts work on the MyParkShare Platform, and forms part of the MyParkShare <LegalLink href="#terms">Terms of Service</LegalLink>. By making a booking or listing a driveway on MyParkShare, you agree to this Agreement.</LegalP>
 
             <LegalH2>1. Payment Processor</LegalH2>
-            <LegalP>ParkShare uses <strong>Stripe, Inc.</strong> ("Stripe") to process all payments on the Platform. ParkShare is not a bank, and does not directly hold, transmit, or store your payment card details. All card data is collected and processed by Stripe in accordance with PCI-DSS security standards.</LegalP>
-            <LegalP>By using ParkShare's payment features, you also agree to Stripe's <LegalLink href="https://stripe.com/connect-account/legal">Connected Account Agreement</LegalLink> and <LegalLink href="https://stripe.com/legal">Terms of Service</LegalLink>, as applicable.</LegalP>
+            <LegalP>MyParkShare uses <strong>Stripe, Inc.</strong> ("Stripe") to process all payments on the Platform. MyParkShare is not a bank, and does not directly hold, transmit, or store your payment card details. All card data is collected and processed by Stripe in accordance with PCI-DSS security standards.</LegalP>
+            <LegalP>By using MyParkShare's payment features, you also agree to Stripe's <LegalLink href="https://stripe.com/connect-account/legal">Connected Account Agreement</LegalLink> and <LegalLink href="https://stripe.com/legal">Terms of Service</LegalLink>, as applicable.</LegalP>
 
             <LegalH2>2. How Charges Work (Drivers)</LegalH2>
             <LegalP>Your total charge is calculated as (hourly rate × hours booked) + service fee, and charged in full via Stripe Checkout at booking confirmation. You'll receive a receipt via email. All charges are in CAD unless otherwise indicated.</LegalP>
 
             <LegalH2>3. Service Fees</LegalH2>
-            <LegalP>ParkShare charges an applicable service fee on each booking. The fee is disclosed before you confirm payment and is included in the total shown at checkout. Service fees are non-refundable except where a booking is cancelled or refunded per Section 5.</LegalP>
+            <LegalP>MyParkShare charges an applicable service fee on each booking. The fee is disclosed before you confirm payment and is included in the total shown at checkout. Service fees are non-refundable except where a booking is cancelled or refunded per Section 5.</LegalP>
 
             <LegalH2>4. Payouts to Hosts</LegalH2>
-            <LegalP>Hosts receive payouts for completed bookings, less the applicable ParkShare service fee, via Stripe. Hosts must complete Stripe's identity verification and connected account onboarding process before they can receive payouts. Payout timing follows Stripe's standard payout schedule and may vary based on your bank, region, and account verification status. ParkShare is not responsible for delays in payout caused by Stripe, your financial institution, or incomplete/inaccurate account information you provide.</LegalP>
+            <LegalP>Hosts receive payouts for completed bookings, less the applicable MyParkShare service fee, via Stripe. Hosts must complete Stripe's identity verification and connected account onboarding process before they can receive payouts. Payout timing follows Stripe's standard payout schedule and may vary based on your bank, region, and account verification status. MyParkShare is not responsible for delays in payout caused by Stripe, your financial institution, or incomplete/inaccurate account information you provide.</LegalP>
 
             <LegalH2>5. Cancellations, Refunds, and Disputes</LegalH2>
-            <LegalP>Refund eligibility for cancelled bookings is governed by the cancellation policy shown at the time of booking. Approved refunds are issued to the original payment method via Stripe and may take several business days to appear, depending on your bank. If a Driver disputes a charge directly with their bank or card issuer ("chargeback"), ParkShare and/or the Host may provide booking records to Stripe to contest the dispute. Hosts may have payouts withheld or reversed if a chargeback is upheld against a related booking. ParkShare reserves the right to investigate suspected fraudulent bookings and to withhold or reverse payouts pending investigation.</LegalP>
+            <LegalP>Refund eligibility for cancelled bookings is governed by the cancellation policy shown at the time of booking. Approved refunds are issued to the original payment method via Stripe and may take several business days to appear, depending on your bank. If a Driver disputes a charge directly with their bank or card issuer ("chargeback"), MyParkShare and/or the Host may provide booking records to Stripe to contest the dispute. Hosts may have payouts withheld or reversed if a chargeback is upheld against a related booking. MyParkShare reserves the right to investigate suspected fraudulent bookings and to withhold or reverse payouts pending investigation.</LegalP>
 
             <LegalH2>6. Taxes</LegalH2>
-            <LegalP>Hosts are solely responsible for determining and remitting any taxes owed on income earned through ParkShare, including but not limited to income tax, HST/GST, or other applicable sales taxes. ParkShare does not provide tax advice. Hosts should consult a tax professional regarding their obligations. Where required by law, ParkShare or Stripe may issue tax reporting documents (e.g., 1099-K in the U.S., or equivalent) to Hosts who meet applicable reporting thresholds.</LegalP>
+            <LegalP>Hosts are solely responsible for determining and remitting any taxes owed on income earned through MyParkShare, including but not limited to income tax, HST/GST, or other applicable sales taxes. MyParkShare does not provide tax advice. Hosts should consult a tax professional regarding their obligations. Where required by law, MyParkShare or Stripe may issue tax reporting documents (e.g., 1099-K in the U.S., or equivalent) to Hosts who meet applicable reporting thresholds.</LegalP>
 
             <LegalH2>7. Currency and Exchange Rates</LegalH2>
-            <LegalP>All prices on the Platform are listed in CAD. If your payment method is denominated in a different currency, your card issuer may apply currency conversion fees; ParkShare is not responsible for such fees.</LegalP>
+            <LegalP>All prices on the Platform are listed in CAD. If your payment method is denominated in a different currency, your card issuer may apply currency conversion fees; MyParkShare is not responsible for such fees.</LegalP>
 
             <LegalH2>8. Failed or Declined Payments</LegalH2>
-            <LegalP>If a payment fails or is declined, your booking will not be confirmed until a successful payment is completed. ParkShare is not liable for any parking space becoming unavailable while you attempt to complete payment.</LegalP>
+            <LegalP>If a payment fails or is declined, your booking will not be confirmed until a successful payment is completed. MyParkShare is not liable for any parking space becoming unavailable while you attempt to complete payment.</LegalP>
 
             <LegalH2>9. Security</LegalH2>
-            <LegalP>Stripe employs industry-standard encryption and fraud-detection tools. Neither ParkShare nor Stripe can guarantee absolute security of any data transmission over the internet.</LegalP>
+            <LegalP>Stripe employs industry-standard encryption and fraud-detection tools. Neither MyParkShare nor Stripe can guarantee absolute security of any data transmission over the internet.</LegalP>
 
             <LegalH2>10. Changes to Fees</LegalH2>
-            <LegalP>ParkShare may change its service fee structure at any time. Any fee changes will be reflected at checkout before you confirm a new booking and will not retroactively apply to bookings already completed.</LegalP>
+            <LegalP>MyParkShare may change its service fee structure at any time. Any fee changes will be reflected at checkout before you confirm a new booking and will not retroactively apply to bookings already completed.</LegalP>
 
             <LegalH2>11. Limitation of Liability</LegalH2>
-            <LegalP>ParkShare's liability with respect to payment processing is limited as set out in the <LegalLink href="#terms">Terms of Service</LegalLink> and <LegalLink href="#liability">Liability Disclaimer</LegalLink>. ParkShare is not liable for errors, delays, or failures caused by Stripe, banking networks, or other third-party financial infrastructure outside our control.</LegalP>
+            <LegalP>MyParkShare's liability with respect to payment processing is limited as set out in the <LegalLink href="#terms">Terms of Service</LegalLink> and <LegalLink href="#liability">Liability Disclaimer</LegalLink>. MyParkShare is not liable for errors, delays, or failures caused by Stripe, banking networks, or other third-party financial infrastructure outside our control.</LegalP>
 
             <LegalH2>12. Contact</LegalH2>
             <LegalP>Payment-related questions can be directed to <LegalLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</LegalLink>.</LegalP>
@@ -9101,20 +9101,20 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
 
         {activeSection === "liability" && (<div id="liability" style={{ scrollMarginTop: 90 }}>
           <LegalDoc eyebrow="Legal document 4 of 4" title="Disclaimer of" accent="Liability" updated={UPDATED}>
-            <LegalP>This Disclaimer of Liability supplements the ParkShare <LegalLink href="#terms">Terms of Service</LegalLink> and applies to all use of the ParkShare Platform. By using ParkShare, you acknowledge and agree to the following.</LegalP>
+            <LegalP>This Disclaimer of Liability supplements the MyParkShare <LegalLink href="#terms">Terms of Service</LegalLink> and applies to all use of the MyParkShare Platform. By using MyParkShare, you acknowledge and agree to the following.</LegalP>
 
-            <LegalH2>1. ParkShare Is a Marketplace, Not a Party to Bookings</LegalH2>
-            <LegalP>ParkShare is a technology platform that connects driveway owners ("Hosts") with drivers seeking parking ("Drivers"). ParkShare does not own, inspect, maintain, or control any parking space listed on the Platform, and is not a party to the parking arrangement formed between a Host and a Driver.</LegalP>
+            <LegalH2>1. MyParkShare Is a Marketplace, Not a Party to Bookings</LegalH2>
+            <LegalP>MyParkShare is a technology platform that connects driveway owners ("Hosts") with drivers seeking parking ("Drivers"). MyParkShare does not own, inspect, maintain, or control any parking space listed on the Platform, and is not a party to the parking arrangement formed between a Host and a Driver.</LegalP>
 
             <LegalH2>2. Driver Assumption of Risk</LegalH2>
-            <LegalP>By booking and parking a vehicle through ParkShare, the Driver assumes full responsibility for their vehicle while it is parked at a Host's location. This includes, without limitation:</LegalP>
+            <LegalP>By booking and parking a vehicle through MyParkShare, the Driver assumes full responsibility for their vehicle while it is parked at a Host's location. This includes, without limitation:</LegalP>
             <LegalUl items={[
               "Any damage to the Driver's vehicle, however caused, while parked at the Host's property.",
               "Any damage the Driver's vehicle causes to the Host's property or to other property or vehicles.",
               "Any towing, impound, ticketing, or storage costs incurred as a result of the booking, improper parking, overstaying the booked time, or violation of a Host's posted instructions.",
               "Any theft or vandalism affecting the Driver's vehicle or its contents while parked.",
             ]} />
-            <LegalP>ParkShare and the Host are not liable for any of the above.</LegalP>
+            <LegalP>MyParkShare and the Host are not liable for any of the above.</LegalP>
 
             <LegalH2>3. Host Responsibility for Property</LegalH2>
             <LegalP>Hosts are solely responsible for:</LegalP>
@@ -9124,26 +9124,26 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
               "Any hazards, defects, or conditions on their property, except as caused by a Driver's negligence or misconduct.",
               "Compliance with any applicable municipal bylaws, HOA/condo rules, insurance requirements, or lease terms related to renting out their driveway.",
             ]} />
-            <LegalP>ParkShare does not inspect or certify the safety or legality of any listed space.</LegalP>
+            <LegalP>MyParkShare does not inspect or certify the safety or legality of any listed space.</LegalP>
 
             <LegalH2>4. No Warranty on Listings</LegalH2>
-            <LegalP>ParkShare does not guarantee the accuracy of any listing, including photos, described dimensions, features, or availability. Drivers are encouraged to review listing details, photos, and reviews carefully, and to communicate with the Host before booking if they have questions.</LegalP>
+            <LegalP>MyParkShare does not guarantee the accuracy of any listing, including photos, described dimensions, features, or availability. Drivers are encouraged to review listing details, photos, and reviews carefully, and to communicate with the Host before booking if they have questions.</LegalP>
 
             <LegalH2>5. Limitation of Liability</LegalH2>
-            <LegalP>To the maximum extent permitted by applicable law, ParkShare, its officers, employees, contractors, and agents shall not be liable for:</LegalP>
+            <LegalP>To the maximum extent permitted by applicable law, MyParkShare, its officers, employees, contractors, and agents shall not be liable for:</LegalP>
             <LegalUl items={[
               "Any indirect, incidental, special, consequential, exemplary, or punitive damages;",
               "Any loss of use, data, profits, or goodwill;",
               "Any dispute, loss, damage, theft, towing fee, fine, personal injury, or property damage arising from or related to a booking, a Host, or a Driver,",
             ]} />
-            <LegalP>whether based in contract, tort (including negligence), strict liability, or any other legal theory, even if ParkShare has been advised of the possibility of such damages.</LegalP>
-            <LegalP>Where liability cannot be fully excluded under applicable law, ParkShare's total aggregate liability shall not exceed the greater of (a) the fees paid by the affected user to ParkShare in the twelve (12) months preceding the event giving rise to the claim, or (b) CAD $100.</LegalP>
+            <LegalP>whether based in contract, tort (including negligence), strict liability, or any other legal theory, even if MyParkShare has been advised of the possibility of such damages.</LegalP>
+            <LegalP>Where liability cannot be fully excluded under applicable law, MyParkShare's total aggregate liability shall not exceed the greater of (a) the fees paid by the affected user to MyParkShare in the twelve (12) months preceding the event giving rise to the claim, or (b) CAD $100.</LegalP>
 
             <LegalH2>6. Personal Injury</LegalH2>
-            <LegalP>ParkShare's platform is limited to facilitating vehicle parking arrangements. Any personal injury occurring on a Host's property is a matter between the Host and the injured party, subject to applicable premises liability law in the relevant jurisdiction. ParkShare assumes no liability for personal injury occurring during a booking.</LegalP>
+            <LegalP>MyParkShare's platform is limited to facilitating vehicle parking arrangements. Any personal injury occurring on a Host's property is a matter between the Host and the injured party, subject to applicable premises liability law in the relevant jurisdiction. MyParkShare assumes no liability for personal injury occurring during a booking.</LegalP>
 
             <LegalH2>7. Indemnification</LegalH2>
-            <LegalP>Users agree to indemnify and hold ParkShare harmless from any claims, losses, or damages, including reasonable legal fees, arising out of their use of the Platform, their breach of these terms, or their interactions with other users, to the fullest extent permitted by law.</LegalP>
+            <LegalP>Users agree to indemnify and hold MyParkShare harmless from any claims, losses, or damages, including reasonable legal fees, arising out of their use of the Platform, their breach of these terms, or their interactions with other users, to the fullest extent permitted by law.</LegalP>
 
             <LegalH2>8. Acknowledgment</LegalH2>
             <LegalP>By creating an account, listing a space, or booking a parking spot, you confirm that you have read, understood, and agree to this Disclaimer of Liability, and that all risk of damage, loss, towing, or injury connected to a booking is your responsibility as described above.</LegalP>
@@ -9218,18 +9218,18 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
 
   const safetyCards = [
     ["📋", "Clear listings", "Hosts should provide accurate photos, parking details, availability, restrictions and instructions so Drivers can understand the space before reserving."],
-    ["💬", "Clear communication", "Hosts and Drivers should use ParkShare communication tools respectfully and share information relevant to the reservation."],
-    ["🔒", "Platform payments", "Eligible payments should be completed through ParkShare's checkout experience rather than arranged separately."],
-    ["⭐", "Community feedback", "Ratings and reviews can help people make more informed decisions as the ParkShare community grows."],
+    ["💬", "Clear communication", "Hosts and Drivers should use MyParkShare communication tools respectfully and share information relevant to the reservation."],
+    ["🔒", "Platform payments", "Eligible payments should be completed through MyParkShare's checkout experience rather than arranged separately."],
+    ["⭐", "Community feedback", "Ratings and reviews can help people make more informed decisions as the MyParkShare community grows."],
   ];
 
   const driverItems = [
-    ["Arrive during your confirmed reservation period", "Do not arrive before your reservation begins unless the Host has agreed through ParkShare."],
+    ["Arrive during your confirmed reservation period", "Do not arrive before your reservation begins unless the Host has agreed through MyParkShare."],
     ["Follow the Host's parking instructions", "Review the location, photographs, listing details and instructions before you leave."],
     ["Park only in the reserved space", "Keep neighbouring driveways, garages, sidewalks, doors and access points clear."],
     ["Respect private property", "Use only the parking area included with your reservation."],
     ["Follow applicable parking restrictions", "Observe posted restrictions and lawful property instructions."],
-    ["Leave when the reservation ends", "If you need more time, use ParkShare extension options when available."],
+    ["Leave when the reservation ends", "If you need more time, use MyParkShare extension options when available."],
   ];
 
   const hostItems = [
@@ -9238,7 +9238,7 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
     ["Keep the reserved space available", "The parking space should be accessible during the confirmed reservation period."],
     ["Disclose meaningful restrictions", "Share vehicle-size limits, gates, access hours or other important conditions before booking."],
     ["Keep access points reasonably clear", "Where practical, ensure the Driver can reach and leave the reserved space as described."],
-    ["Communicate respectfully", "Use ParkShare communication tools for reservation-related information and assistance."],
+    ["Communicate respectfully", "Use MyParkShare communication tools for reservation-related information and assistance."],
   ];
 
   return (
@@ -9251,7 +9251,7 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
         <div className="ps-trust-v2-hero-copy">
           <div className="ps-trust-v2-eyebrow">TRUST &amp; SAFETY</div>
           <h1>Park with confidence. <span>Host with confidence.</span></h1>
-          <P>ParkShare is built around clear information, responsible behaviour and mutual respect between Hosts and Drivers.</P>
+          <P>MyParkShare is built around clear information, responsible behaviour and mutual respect between Hosts and Drivers.</P>
           <P>Trust works best when everyone knows what to expect before a reservation begins.</P>
           <div className="ps-trust-v2-hero-actions">
             <button className="ps-trust-v2-primary" onClick={onDriverClick}>Find Parking →</button>
@@ -9262,7 +9262,7 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
           <ResponsiveMascot
             family="william-parker-v2"
             name="ParkShare_William_Parker_11_Sharing_Friendly_Handshake"
-            alt="William and Parker representing ParkShare Trust and Safety"
+            alt="William and Parker representing MyParkShare Trust and Safety"
             className="ps-trust-v2-parker-card ps-mascot-trust-hero"
             hero
             sizes="(max-width: 600px) 68vw, 315px"
@@ -9280,7 +9280,7 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
         <section id="community" className="ps-trust-v2-intro">
           <div className="ps-trust-v2-eyebrow">A MARKETPLACE BUILT ON CLEAR EXPECTATIONS</div>
           <h2>Safety works better when everyone knows their part.</h2>
-          <P>ParkShare connects people who have private parking space with people looking for somewhere convenient to park. That relationship depends on accurate information, respectful communication and responsible use of the space.</P>
+          <P>MyParkShare connects people who have private parking space with people looking for somewhere convenient to park. That relationship depends on accurate information, respectful communication and responsible use of the space.</P>
           <div className="ps-trust-v2-principles">
             {safetyCards.map(([icon,title,text], index) => <div id={index === 0 ? "listings" : index === 3 ? "reviews" : undefined} className="ps-trust-v2-card" key={title}><span className="ps-trust-v2-card-icon">{icon}</span><strong>{title}</strong><small>{text}</small></div>)}
           </div>
@@ -9305,9 +9305,9 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
 
         <section id="payments" className="ps-trust-v2-dark-section">
           <div className="ps-trust-v2-eyebrow">PAYMENTS &amp; ACCOUNTABILITY</div>
-          <h2>Keep reservations and eligible payments on ParkShare.</h2>
+          <h2>Keep reservations and eligible payments on MyParkShare.</h2>
           <div className="ps-trust-v2-dark-grid">
-            {[['🔒','Use ParkShare checkout',"Eligible payments should be completed using ParkShare's available checkout process."],['🧾','Keep a reservation record','Your ParkShare reservation details help document the parking space, timing and transaction.'],['💬','Keep communication relevant','Use ParkShare communication options for reservation information and support when appropriate.'],['⚠️','Report problems promptly',"If something is wrong with a reservation, use ParkShare's available support process and provide clear details."]].map(([icon,title,text]) => <div key={title}><span>{icon}</span><strong>{title}</strong><small>{text}</small></div>)}
+            {[['🔒','Use MyParkShare checkout',"Eligible payments should be completed using MyParkShare's available checkout process."],['🧾','Keep a reservation record','Your MyParkShare reservation details help document the parking space, timing and transaction.'],['💬','Keep communication relevant','Use MyParkShare communication options for reservation information and support when appropriate.'],['⚠️','Report problems promptly',"If something is wrong with a reservation, use MyParkShare's available support process and provide clear details."]].map(([icon,title,text]) => <div key={title}><span>{icon}</span><strong>{title}</strong><small>{text}</small></div>)}
           </div>
         </section>
 
@@ -9323,9 +9323,9 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
           <div className="ps-trust-v2-support-copy">
             <div className="ps-trust-v2-eyebrow">WHEN SOMETHING DOESN'T GO AS PLANNED</div>
             <h2>Start with the reservation details. Then get support.</h2>
-            <P>Review the listing, parking instructions, reservation time and messages. If you still need assistance, contact ParkShare through the available support process and include the relevant reservation information and a clear description of what happened.</P>
+            <P>Review the listing, parking instructions, reservation time and messages. If you still need assistance, contact MyParkShare through the available support process and include the relevant reservation information and a clear description of what happened.</P>
             <P>For emergencies or situations involving immediate personal safety, contact the appropriate local emergency or public safety service first.</P>
-            <button onClick={onContactClick}>Contact ParkShare →</button>
+            <button onClick={onContactClick}>Contact MyParkShare →</button>
           </div>
           <div
             className="ps-trust-v2-support-side"
@@ -9335,7 +9335,7 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
               src="/william-v3/web/768px/ParkShare_William_17_Trust_Support-768.webp"
               srcSet="/william-v3/web/480px/ParkShare_William_17_Trust_Support-480.webp 480w, /william-v3/web/768px/ParkShare_William_17_Trust_Support-768.webp 768w, /william-v3/web/1122px/ParkShare_William_17_Trust_Support-1122.webp 1122w"
               sizes="(max-width: 600px) 56vw, 253px"
-              alt="William, the ParkShare Guide, ready to help"
+              alt="William, the MyParkShare Guide, ready to help"
               loading="eager"
               decoding="async"
               style={{
@@ -9359,7 +9359,7 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
           <h2>Good parking starts with good information.</h2>
           <p>Know the space. Know the expectations. Respect the reservation.</p>
           <div className="ps-trust-v2-closing-actions"><button className="ps-trust-v2-primary" onClick={onDriverClick}>Find Parking</button><button className="ps-trust-v2-closing-dark" onClick={onHostClick}>Become a Host</button></div>
-          <button className="ps-trust-v2-legal-link" onClick={onLegalClick}>Review ParkShare Legal &amp; T/C →</button>
+          <button className="ps-trust-v2-legal-link" onClick={onLegalClick}>Review MyParkShare Legal &amp; T/C →</button>
         </section>
       </div>
 
@@ -9409,9 +9409,9 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
 
       <section id="about" className="ps-about-hero">
         <div className="ps-about-hero-copy">
-          <div className="ps-about-eyebrow">ABOUT PARKSHARE</div>
+          <div className="ps-about-eyebrow">ABOUT MYPARKSHARE</div>
           <h1>There&apos;s space all around us. <span>Let&apos;s put it to better use.</span></h1>
-          <p>ParkShare is Canada&apos;s driveway rental marketplace — connecting Drivers looking for convenient parking with Hosts who have space to share.</p>
+          <p>MyParkShare is Canada&apos;s driveway rental marketplace — connecting Drivers looking for convenient parking with Hosts who have space to share.</p>
           <div className="ps-about-hero-actions">
             <button className="ps-about-hero-primary" onClick={onDriverClick}>Find Parking →</button>
             <button className="ps-about-hero-secondary" onClick={onHostClick}>Become a Host →</button>
@@ -9443,7 +9443,7 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
         <section className="ps-about-intro">
           <P>Every day, parking spaces sit empty while Drivers search for somewhere convenient to park — near work, transit, events, hospitals, restaurants, campuses and neighbourhood destinations.</P>
           <P>At the same time, homeowners and property owners already have parking space that may be unused for hours at a time.</P>
-          <P>ParkShare connects the two.</P>
+          <P>MyParkShare connects the two.</P>
           <P style={{ fontWeight: 800, color: C.navy, marginBottom: 0 }}>Simple for Hosts. Convenient for Drivers. Better use of the space we already have.</P>
         </section>
 
@@ -9453,7 +9453,7 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
           <p>Our mission is to make parking easier by connecting Drivers with homeowners and property owners who have space to share.</p>
           <p>For Hosts, that means creating value from space that might otherwise sit empty.</p>
           <p>For Drivers, it means more choice, greater convenience and the ability to know where they&apos;re going to park before they arrive.</p>
-          <p style={{ fontWeight: 800, color: "#fff", marginBottom: 0 }}>ParkShare brings both sides together in one simple marketplace.</p>
+          <p style={{ fontWeight: 800, color: "#fff", marginBottom: 0 }}>MyParkShare brings both sides together in one simple marketplace.</p>
         </section>
 
         <section id="vision" className="ps-about-vision">
@@ -9477,7 +9477,7 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
         <section id="marketplace" className="ps-about-marketplace">
           <div className="ps-about-marketplace-title">
             <div className="ps-about-eyebrow">ONE MARKETPLACE. SHARED VALUE.</div>
-            <h2>ParkShare works when both sides win.</h2>
+            <h2>MyParkShare works when both sides win.</h2>
           </div>
           <div className="ps-about-marketplace-grid">
             <article className="ps-about-audience-card ps-about-host-card">
@@ -9486,7 +9486,7 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
                 src="/william-v3/web/768px/ParkShare_William_02_Thumbs_Up-768.webp"
                 srcSet="/william-v3/web/480px/ParkShare_William_02_Thumbs_Up-480.webp 480w, /william-v3/web/768px/ParkShare_William_02_Thumbs_Up-768.webp 768w, /william-v3/web/1122px/ParkShare_William_02_Thumbs_Up-1122.webp 1122w"
                 sizes="(max-width: 819px) 38vw, 175px"
-                alt="William giving a thumbs up to ParkShare Hosts"
+                alt="William giving a thumbs up to MyParkShare Hosts"
                 loading="lazy"
                 decoding="async"
                 draggable={false}
@@ -9506,7 +9506,7 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
                 src="/parker-v3/web/768px/ParkShare_Parker_16_Reading_A_Map-768.webp"
                 srcSet="/parker-v3/web/480px/ParkShare_Parker_16_Reading_A_Map-480.webp 480w, /parker-v3/web/768px/ParkShare_Parker_16_Reading_A_Map-768.webp 768w, /parker-v3/web/1122px/ParkShare_Parker_16_Reading_A_Map-1122.webp 1122w"
                 sizes="(max-width: 819px) 38vw, 224px"
-                alt="Parker holding a map to help ParkShare Drivers find parking"
+                alt="Parker holding a map to help MyParkShare Drivers find parking"
                 loading="lazy"
                 decoding="async"
                 draggable={false}
@@ -9529,7 +9529,7 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
               srcSet="/william-parker-v2/web/480px/ParkShare_William_Parker_04_App_Phone_Showcase-480.webp 480w, /william-parker-v2/web/768px/ParkShare_William_Parker_04_App_Phone_Showcase-768.webp 768w, /william-parker-v2/web/1122px/ParkShare_William_Parker_04_App_Phone_Showcase-1122.webp 1122w"
               sizes="(max-width: 819px) 70vw, 310px"
               style={{ aspectRatio: "4 / 5" }}
-              alt="William and Parker together, with Parker holding the ParkShare app on a phone"
+              alt="William and Parker together, with Parker holding the MyParkShare app on a phone"
               loading="lazy"
               decoding="async"
               draggable={false}
@@ -9539,8 +9539,8 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
             <div className="ps-about-eyebrow">MEET WILLIAM &amp; PARKER</div>
             <h2>Your friendly guides to sharing and parking.</h2>
             <P><strong>William supports our Hosts.</strong> He&apos;s here to help you get started, list your driveway and feel confident offering your available parking space for rent.</P>
-            <P><strong>Parker is ParkShare&apos;s friendly valet parker.</strong> He helps Drivers find the right space, understand their booking and go from searching to parked with confidence.</P>
-            <P>Together, William and Parker bring a friendly, helpful face to both sides of ParkShare—making it easier to share your space and find your place.</P>
+            <P><strong>Parker is MyParkShare&apos;s friendly valet parker.</strong> He helps Drivers find the right space, understand their booking and go from searching to parked with confidence.</P>
+            <P>Together, William and Parker bring a friendly, helpful face to both sides of MyParkShare—making it easier to share your space and find your place.</P>
             <P style={{ fontWeight: 800, color: C.navy, marginBottom: 0 }}>Helping Hosts share. Helping Drivers park.</P>
           </div>
         </section>
@@ -9549,14 +9549,14 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
           <div className="ps-about-canadian-copy">
             <h2>Built in Canada. Designed around a simple idea.</h2>
             <P style={{ color: C.navy }}>Communities already have an enormous amount of parking infrastructure. Much of it simply isn&apos;t being used all the time.</P>
-            <P style={{ color: C.navy }}>ParkShare was created to help make that existing space easier to share — creating more parking choices for Drivers and new opportunities for Hosts.</P>
+            <P style={{ color: C.navy }}>MyParkShare was created to help make that existing space easier to share — creating more parking choices for Drivers and new opportunities for Hosts.</P>
             <P style={{ color: C.navy, fontWeight: 800, marginBottom: 0 }}>One driveway may seem small. Thousands of them can change how a community parks.</P>
           </div>
           <img
             src="/william-parker-v2/web/768px/ParkShare_William_Parker_27_Celebratory_Duo-768.webp"
             srcSet="/william-parker-v2/web/480px/ParkShare_William_Parker_27_Celebratory_Duo-480.webp 480w, /william-parker-v2/web/768px/ParkShare_William_Parker_27_Celebratory_Duo-768.webp 768w, /william-parker-v2/web/1122px/ParkShare_William_Parker_27_Celebratory_Duo-1122.webp 1122w"
             sizes="225px"
-            alt="William and Parker celebrating ParkShare, built in Canada"
+            alt="William and Parker celebrating MyParkShare, built in Canada"
             loading="lazy"
             decoding="async"
             draggable={false}
@@ -9566,7 +9566,7 @@ function AboutPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
         <section className="ps-about-closing">
           <div className="ps-about-eyebrow">THE IDEA IS SIMPLE</div>
           <h2>The space is already there.</h2>
-          <p>ParkShare helps put it to better use.</p>
+          <p>MyParkShare helps put it to better use.</p>
           <div className="ps-about-closing-actions">
             <button className="ps-about-closing-primary" onClick={onDriverClick}>Find Parking</button>
             <button className="ps-about-closing-secondary" onClick={onHostClick}>Become a Host</button>
@@ -9612,7 +9612,7 @@ function HostCalculatorPage({tab, onTabChange, user, onShowAuth, onSignOut, onLo
             <p className="ps-calculator-description">A little unused space. A little extra income. Move the sliders to explore what's possible for your driveway.</p>
             <p className="ps-calculator-no-signup">Try it now. No sign-up needed.</p>
             <div className="ps-calculator-william">
-              <p>“Your space is already there. Let's see what it could do for you.”<span>William · Your ParkShare guide</span></p>
+              <p>“Your space is already there. Let's see what it could do for you.”<span>William · Your MyParkShare guide</span></p>
               <ResponsiveMascot family="william-v3" name="ParkShare_William_22_Presenting_Gold_Coin" alt="William presenting a gold dollar coin" sizes="220px" />
             </div>
           </div>
@@ -9621,9 +9621,9 @@ function HostCalculatorPage({tab, onTabChange, user, onShowAuth, onSignOut, onLo
         <section className="ps-calculator-next" aria-labelledby="ps-calculator-next-title">
           <h2 id="ps-calculator-next-title">Like the possibilities? Here's your next step.</h2>
           <ol>
-            <li><span className="ps-calculator-step-number" aria-hidden="true">1</span><strong>Create your Host account.</strong><span>Start your application with ParkShare.</span></li>
+            <li><span className="ps-calculator-step-number" aria-hidden="true">1</span><strong>Create your Host account.</strong><span>Start your application with MyParkShare.</span></li>
             <li><span className="ps-calculator-step-number" aria-hidden="true">2</span><strong>Prepare your listing.</strong><span>Add your space, photos, price and availability.</span></li>
-            <li><span className="ps-calculator-step-number" aria-hidden="true">3</span><strong>Complete payment setup.</strong><span>Your listing can go live after ParkShare approval and Stripe readiness.</span></li>
+            <li><span className="ps-calculator-step-number" aria-hidden="true">3</span><strong>Complete payment setup.</strong><span>Your listing can go live after MyParkShare approval and Stripe readiness.</span></li>
           </ol>
           <div className="ps-calculator-next-actions">
             <button type="button" onClick={onGetStarted}>Become a Host</button>
@@ -9646,14 +9646,14 @@ const HOST_SECTIONS = [
 
 const HOST_FAQS = [
   { group: "Your Space", q: "Do I decide when my driveway is available?", a: "Yes. You choose when your parking space is available for Drivers to reserve. Keep your availability current so your space is only bookable when it works for you." },
-  { group: "Your Space", q: "Do I set my own price?", a: "Yes. You can choose the hourly rate for your space using ParkShare's available pricing options. Your location, availability and nearby parking demand can help you decide what makes sense." },
-  { group: "Your Space", q: "What if I need my driveway for myself?", a: "Update your availability whenever you know you'll need the space. Existing confirmed reservations should be handled according to ParkShare's applicable booking and cancellation policies." },
-  { group: "Your Space", q: "What type of parking space can I list?", a: "Eligible private parking spaces must meet ParkShare's listing requirements and any applicable property, municipal, condominium, lease or other requirements. You must have the authority to offer the space." },
-  { group: "Bookings & Earnings", q: "What happens after a Driver books my space?", a: "You'll have the reservation information available through ParkShare. Make sure the reserved space is available during the confirmed time and that your parking instructions are clear and up to date." },
-  { group: "Bookings & Earnings", q: "How do I get paid?", a: "Eligible Host earnings are distributed through ParkShare's applicable payout process. You'll need to complete any required payment-account setup before receiving payouts." },
-  { group: "Bookings & Earnings", q: "What fees does ParkShare charge?", a: "Any applicable ParkShare fees should be disclosed before they apply. Review ParkShare's current pricing and Host terms for the details that apply to your listing and bookings." },
-  { group: "Support & Safety", q: "What if something goes wrong with a reservation?", a: "Review the reservation details and use ParkShare's available communication or support options when appropriate. Provide the relevant reservation information and a clear description of what happened if you need assistance." },
-  { group: "Support & Safety", q: "Where can I learn more about Trust & Safety?", a: "Visit ParkShare's Trust & Safety page for information about listings, responsible parking, payments, community expectations and support.", trustLink: true },
+  { group: "Your Space", q: "Do I set my own price?", a: "Yes. You can choose the hourly rate for your space using MyParkShare's available pricing options. Your location, availability and nearby parking demand can help you decide what makes sense." },
+  { group: "Your Space", q: "What if I need my driveway for myself?", a: "Update your availability whenever you know you'll need the space. Existing confirmed reservations should be handled according to MyParkShare's applicable booking and cancellation policies." },
+  { group: "Your Space", q: "What type of parking space can I list?", a: "Eligible private parking spaces must meet MyParkShare's listing requirements and any applicable property, municipal, condominium, lease or other requirements. You must have the authority to offer the space." },
+  { group: "Bookings & Earnings", q: "What happens after a Driver books my space?", a: "You'll have the reservation information available through MyParkShare. Make sure the reserved space is available during the confirmed time and that your parking instructions are clear and up to date." },
+  { group: "Bookings & Earnings", q: "How do I get paid?", a: "Eligible Host earnings are distributed through MyParkShare's applicable payout process. You'll need to complete any required payment-account setup before receiving payouts." },
+  { group: "Bookings & Earnings", q: "What fees does MyParkShare charge?", a: "Any applicable MyParkShare fees should be disclosed before they apply. Review MyParkShare's current pricing and Host terms for the details that apply to your listing and bookings." },
+  { group: "Support & Safety", q: "What if something goes wrong with a reservation?", a: "Review the reservation details and use MyParkShare's available communication or support options when appropriate. Provide the relevant reservation information and a clear description of what happened if you need assistance." },
+  { group: "Support & Safety", q: "Where can I learn more about Trust & Safety?", a: "Visit MyParkShare's Trust & Safety page for information about listings, responsible parking, payments, community expectations and support.", trustLink: true },
 ];
 
 // ─── Host page — dedicated landing spot for the "For hosts" homepage card.
@@ -9687,7 +9687,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
       {/* Hero */}
       <div className="ps-host-hero" style={{ maxWidth: 460, margin: "0 auto", background: C.navy, padding: "32px 24px 26px", textAlign: "center" }}>
         <div className="ps-host-hero-copy">
-          <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 11, color: C.amber, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8, opacity: 0.75 }}>Become a ParkShare Host</div>
+          <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 11, color: C.amber, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8, opacity: 0.75 }}>Become a MyParkShare Host</div>
           <h1 style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 800, fontSize: 25, color: C.white, lineHeight: 1.3, margin: "0 0 16px" }}>Your driveway could be earning while you're not using it.</h1>
           <button onClick={onGetStarted} style={{ background: C.amber, color: C.navy, border: "none", borderRadius: 12, padding: "13px 28px", fontFamily: "'Poppins', sans-serif", fontSize: 14, fontWeight: 700, cursor: "pointer", width: "100%" }}>List Your Space</button>
         </div>
@@ -9724,7 +9724,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
           <P style={{ margin: "0 0 4px" }}>While you're away.</P>
           <P style={{ margin: "0 0 4px" }}>During events nearby.</P>
           <P>Or simply because you have more parking space than you need.</P>
-          <P>ParkShare helps turn that unused space into an opportunity.</P>
+          <P>MyParkShare helps turn that unused space into an opportunity.</P>
           <P>List your available parking space, choose when it's available and connect with Drivers looking for convenient parking nearby.</P>
           <P style={{ fontWeight: 700, color: C.navy, margin: 0 }}>Your space. Your schedule. Your opportunity.</P>
         </section>
@@ -9736,7 +9736,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
           <p style={{ fontSize: 13.5, lineHeight: 1.75, color: "rgba(255,255,255,0.8)", margin: "0 0 6px" }}>You don't need to build anything.</p>
           <p style={{ fontSize: 13.5, lineHeight: 1.75, color: "rgba(255,255,255,0.8)", margin: "0 0 6px" }}>You don't need another property.</p>
           <p style={{ fontSize: 13.5, lineHeight: 1.75, color: "rgba(255,255,255,0.8)", margin: "0 0 10px" }}>You already have the space.</p>
-          <p style={{ fontSize: 13.5, lineHeight: 1.75, color: "rgba(255,255,255,0.8)", margin: "0 0 10px" }}>ParkShare gives homeowners and property owners a way to make better use of parking that might otherwise sit empty.</p>
+          <p style={{ fontSize: 13.5, lineHeight: 1.75, color: "rgba(255,255,255,0.8)", margin: "0 0 10px" }}>MyParkShare gives homeowners and property owners a way to make better use of parking that might otherwise sit empty.</p>
           <p style={{ fontSize: 13.5, lineHeight: 1.75, color: "rgba(255,255,255,0.8)", margin: "0 0 10px" }}>Whether your space is available every weekday or only occasionally, you decide when sharing makes sense for you.</p>
           <p style={{ fontSize: 13.5, fontWeight: 700, color: C.amber, margin: 0 }}>Empty driveway? Put it to work.</p>
         </section>
@@ -9775,11 +9775,11 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
         <section id="control" className="ps-host-control" style={{ scrollMarginTop: 20, marginBottom: 28 }}>
           <div style={{ color: C.amber, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>You're Always in Control</div>
           <p style={{ fontWeight: 700, fontSize: 15, color: C.navy, margin: "0 0 12px" }}>Your driveway. Your rules. Your schedule.</p>
-          <P>It's your property. ParkShare gives you control over the important details of your listing.</P>
+          <P>It's your property. MyParkShare gives you control over the important details of your listing.</P>
           <div className="ps-host-control-grid" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
             {[
               { icon: "🕐", t: "Choose your availability", d: "Decide when your parking space is available for Drivers to reserve." },
-              { icon: "💵", t: "Set your price", d: "Choose the hourly rate for your space using ParkShare's available pricing options." },
+              { icon: "💵", t: "Set your price", d: "Choose the hourly rate for your space using MyParkShare's available pricing options." },
               { icon: "📍", t: "Set your parking instructions", d: "Show Drivers where to park and provide the information they need before arriving." },
               { icon: "📋", t: "Manage your listing", d: "Keep your photos, space details, restrictions and other important information up to date." },
             ].map((row, i) => (
@@ -9795,13 +9795,13 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
 
         {/* Hosting Made Simple */}
         <section id="steps" className="ps-host-steps" style={{ scrollMarginTop: 20, marginBottom: 28 }}>
-          <div style={{ color: C.amber, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>How ParkShare Works</div>
+          <div style={{ color: C.amber, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>How MyParkShare Works</div>
           <p style={{ fontWeight: 700, fontSize: 15, color: C.navy, margin: "0 0 14px" }}>List. Set. Earn. Your space stays yours.</p>
           <div className="ps-host-steps-grid" style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 16 }}>
             {[
               { n: 1, icon: "🏠", word: "List", t: "Create your parking listing.", d: "Add your space, photos, parking details and instructions so Drivers know what you're offering." },
               { n: 2, icon: "🎛️", word: "Set", t: "Choose when it's available and what it costs.", d: "Set your availability and hourly rate, and keep your listing information current." },
-              { n: 3, icon: "💰", word: "Earn", t: "Get paid when Drivers book your space.", d: "When your available space is reserved, eligible Host earnings are paid according to ParkShare's applicable payout process and terms." },
+              { n: 3, icon: "💰", word: "Earn", t: "Get paid when Drivers book your space.", d: "When your available space is reserved, eligible Host earnings are paid according to MyParkShare's applicable payout process and terms." },
             ].map(step => (
               <div className="ps-host-step-card" key={step.n} style={{ display: "flex", gap: 12, background: C.white, border: "1.5px solid " + C.concrete, borderRadius: 14, padding: "14px 16px" }}>
                 <div style={{ width: 28, height: 28, borderRadius: "50%", background: C.navy, color: C.amber, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 13, flexShrink: 0 }}>{step.n}</div>
@@ -9818,13 +9818,13 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
               <div className="ps-host-video-eyebrow">Your Host listing guide</div>
               <h3>Prepare your driveway listing in eight steps.</h3>
               <p>The listing wizard covers Location, Verify, Photos, Spots, Details, Availability, Pricing and Preview.</p>
-              <p>Create your Host account and complete Stripe payment setup as well. Your listing goes live after ParkShare staff approves your application and Stripe is ready.</p>
+              <p>Create your Host account and complete Stripe payment setup as well. Your listing goes live after MyParkShare staff approves your application and Stripe is ready.</p>
               <p>Watch the short Host overview below.</p>
             </div>
             <div className="ps-host-video-frame">
               <iframe
                 src="https://www.youtube-nocookie.com/embed/yT3ZIq2OeIo?rel=0&playsinline=1"
-                title="ParkShare Host overview"
+                title="MyParkShare Host overview"
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -9832,7 +9832,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
               />
             </div>
           </div>
-          <P style={{ fontWeight: 700, color: C.navy, margin: "0 0 16px" }}>List. Set. Earn. That's ParkShare.</P>
+          <P style={{ fontWeight: 700, color: C.navy, margin: "0 0 16px" }}>List. Set. Earn. That's MyParkShare.</P>
           <button onClick={onGetStarted} style={{ background: C.amber, color: C.navy, border: "none", borderRadius: 12, padding: "13px 28px", fontFamily: "'Poppins', sans-serif", fontSize: 13.5, fontWeight: 700, cursor: "pointer", width: "100%" }}>List Your Space →</button>
         </section>
 
@@ -9840,7 +9840,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
         <section id="flexible" className="ps-host-flexible" style={{ scrollMarginTop: 20, marginBottom: 28, background: C.amber, borderRadius: 16, padding: "20px 20px" }}>
           <div style={{ color: C.navy, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6, opacity: 0.75 }}>Hosting That Fits Your Life</div>
           <p style={{ fontWeight: 800, fontSize: 15, color: C.navy, margin: "0 0 12px" }}>You don't have to become a full-time Host.</p>
-          <p style={{ fontSize: 13.5, lineHeight: 1.75, color: C.navy, margin: "0 0 12px" }}>ParkShare is designed to work around your schedule. Make your space available regularly, occasionally, or only when you know you won't need it.</p>
+          <p style={{ fontSize: 13.5, lineHeight: 1.75, color: C.navy, margin: "0 0 12px" }}>MyParkShare is designed to work around your schedule. Make your space available regularly, occasionally, or only when you know you won't need it.</p>
           <div className="ps-host-flexible-grid" style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
             {[
               { icon: "💼", t: "While you're at work", d: "Make your driveway available during the hours you're normally away." },
@@ -9855,7 +9855,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
               </div>
             ))}
           </div>
-          <p style={{ fontWeight: 700, fontSize: 13.5, color: C.navy, margin: 0 }}>There is no single way to ParkShare.</p>
+          <p style={{ fontWeight: 700, fontSize: 13.5, color: C.navy, margin: 0 }}>There is no single way to MyParkShare.</p>
         </section>
 
         {/* Location Creates Opportunity */}
@@ -9878,10 +9878,10 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
           <P className="ps-host-location-close" style={{ fontWeight: 700, color: C.navy, margin: 0 }}>Sometimes a driveway that seems ordinary to you could be exactly where someone else needs to park.</P>
         </section>
 
-        {/* Why Host With ParkShare */}
+        {/* Why Host With MyParkShare */}
         <section id="why" className="ps-host-why" style={{ scrollMarginTop: 20, marginBottom: 16 }}>
           <div style={{ textAlign: "center", marginBottom: 4 }}>
-            <div style={{ color: C.amber, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>Why Host With ParkShare?</div>
+            <div style={{ color: C.amber, fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>Why Host With MyParkShare?</div>
             <p style={{ fontWeight: 800, fontSize: 18, color: C.navy, margin: "0 0 10px" }}>Your driveway can do more than sit empty.</p>
             <P style={{ maxWidth: 820, margin: "0 auto 18px" }}>When you make an available parking space bookable, you're not only creating an opportunity for yourself. You're giving a Driver another place to park near somewhere they need to be.</P>
           </div>
@@ -9889,7 +9889,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
             {[
               { icon: "💰", t: "Create value from unused space", d: "Turn available parking into an opportunity to earn additional income when Drivers book." },
               { icon: "🚗", t: "Give Drivers another option", d: "Your space could help someone park closer to work, transit, an appointment, an event or another destination nearby." },
-              { icon: "🌎", t: "Make better use of the space we already have", d: "ParkShare helps turn underused private parking into part of a more flexible parking network." },
+              { icon: "🌎", t: "Make better use of the space we already have", d: "MyParkShare helps turn underused private parking into part of a more flexible parking network." },
             ].map((row, i) => (
               <div className="ps-host-why-card" key={i} style={{ display: "flex", gap: 12, background: C.white, border: "1.5px solid " + C.concrete, borderRadius: 14, padding: "14px 16px" }}>
                 <div style={{ width: 36, height: 36, borderRadius: "50%", background: C.amberLight, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, flexShrink: 0 }}>{row.icon}</div>
@@ -9912,7 +9912,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
               ["📋", "Keep your listing accurate", "Keep your photos, parking details, restrictions and availability up to date."],
               ["📍", "Make the space easy to understand", "Give Drivers clear instructions about where to enter and exactly where to park."],
               ["🕐", "Honour the reservation", "Keep the reserved space available and accessible during the confirmed parking time."],
-              ["💬", "Communicate when needed", "Use ParkShare's available communication options to share relevant reservation information or help resolve questions."],
+              ["💬", "Communicate when needed", "Use MyParkShare's available communication options to share relevant reservation information or help resolve questions."],
             ].map(([icon, title, description]) => (
               <div key={title}><span>{icon}</span><strong>{title}</strong><small>{description}</small></div>
             ))}
@@ -9956,7 +9956,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
               src="/william-v3/web/768px/ParkShare_William_18_Lightbulb_Moment-768.webp"
               srcSet="/william-v3/web/480px/ParkShare_William_18_Lightbulb_Moment-480.webp 480w, /william-v3/web/768px/ParkShare_William_18_Lightbulb_Moment-768.webp 768w, /william-v3/web/1122px/ParkShare_William_18_Lightbulb_Moment-1122.webp 1122w"
               sizes="(max-width: 600px) 92px, 130px"
-              alt="William, the ParkShare Guide, sharing a helpful Host tip"
+              alt="William, the MyParkShare Guide, sharing a helpful Host tip"
               loading="lazy"
               decoding="async"
               draggable={false}
@@ -10037,7 +10037,7 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
   ];
 
   const confidenceCards = [
-    { icon: "🔒", title: "Secure Payments", text: "Complete your booking and payment through ParkShare's checkout." },
+    { icon: "🔒", title: "Secure Payments", text: "Complete your booking and payment through MyParkShare's checkout." },
     { icon: "📋", title: "Clear Listings", text: "Review photos, parking details, restrictions and Host instructions before reserving." },
     { icon: "💬", title: "Community Feedback", text: "Ratings and reviews can help Drivers make more informed decisions as the community grows." },
     { icon: "🛡️", title: "Trust & Safety", text: "Community expectations and marketplace guidance help create a more responsible experience." },
@@ -10047,7 +10047,7 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
     { icon: "🕐", title: "Respect the reservation", text: "Arrive and leave within your confirmed parking time." },
     { icon: "📍", title: "Park where you're expected", text: "Follow the Host's instructions and use only the space you've reserved." },
     { icon: "🏠", title: "Respect the property", text: "Keep driveways, garages, sidewalks, and access points clear." },
-    { icon: "💬", title: "Communicate when needed", text: "If something changes or you're unsure about the space, use ParkShare's available communication options." },
+    { icon: "💬", title: "Communicate when needed", text: "If something changes or you're unsure about the space, use MyParkShare's available communication options." },
   ];
 
   const faqGroups = [
@@ -10085,7 +10085,7 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
         },
         {
           q: "What if the parking space isn't what I expected?",
-          a: "Review the listing details and parking instructions first. If the space is significantly different from the listing or you can't use it as expected, contact ParkShare Support for help.",
+          a: "Review the listing details and parking instructions first. If the space is significantly different from the listing or you can't use it as expected, contact MyParkShare Support for help.",
         },
       ],
     },
@@ -10094,11 +10094,11 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
       items: [
         {
           q: "How do payments work?",
-          a: "Complete your booking and payment through ParkShare's checkout. You'll see the applicable parking price and fees before confirming your reservation.",
+          a: "Complete your booking and payment through MyParkShare's checkout. You'll see the applicable parking price and fees before confirming your reservation.",
         },
         {
           q: "Where can I learn more about Trust & Safety?",
-          a: "Visit ParkShare's Trust & Safety page to learn about listing expectations, responsible parking, payments, community standards, and support.",
+          a: "Visit MyParkShare's Trust & Safety page to learn about listing expectations, responsible parking, payments, community standards, and support.",
           trustLink: true,
         },
       ],
@@ -10126,7 +10126,7 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
       {/* 1 — Hero */}
       <section className="ps-driver-v2-hero">
         <div className="ps-driver-v2-hero-copy">
-          <div className="ps-driver-v2-eyebrow">FOR PARKSHARE DRIVERS</div>
+          <div className="ps-driver-v2-eyebrow">FOR MYPARKSHARE DRIVERS</div>
           <h1>Parking shouldn't be the hardest part of getting there.</h1>
           <p>Search for private parking near where you're going, book your space and arrive knowing where you're going to park.</p>
           <button className="ps-driver-v2-primary" onClick={onFindParking}>Find Parking →</button>
@@ -10136,7 +10136,7 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
             <ResponsiveMascot
               family="parker-v3"
               name="ParkShare_Parker_04_ParkShare_App"
-              alt="Parker showing Drivers the ParkShare parking app on his phone"
+              alt="Parker showing Drivers the MyParkShare parking app on his phone"
               className="ps-mascot-driver-hero"
               hero
               sizes="(max-width: 600px) 58vw, 245px"
@@ -10161,7 +10161,7 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
         {/* 2 — Find Parking That Fits Your Plans */}
         <section id="find" className="ps-driver-v2-find">
           <div className="ps-driver-v2-intro">
-            <p>You already know where you're going. ParkShare helps with what comes next.</p>
+            <p>You already know where you're going. MyParkShare helps with what comes next.</p>
             <p>Search the area, compare your options and book the parking space that works for your plans.</p>
             <strong>Spend less time looking for parking and more time getting where you're going.</strong>
           </div>
@@ -10192,10 +10192,10 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
           <strong className="ps-driver-v2-section-close">The more you know before you arrive, the easier parking becomes.</strong>
         </section>
 
-        {/* 4 — How ParkShare Works */}
+        {/* 4 — How MyParkShare Works */}
         <section id="how" className="ps-driver-v2-section">
           <div className="ps-driver-v2-section-heading">
-            <div className="ps-driver-v2-eyebrow">HOW PARKSHARE WORKS</div>
+            <div className="ps-driver-v2-eyebrow">HOW MYPARKSHARE WORKS</div>
             <h2>From search to parked in three simple steps.</h2>
           </div>
           <div className="ps-driver-v2-steps-grid">
@@ -10279,7 +10279,7 @@ function DriverPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut
             <ResponsiveMascot
               family="parker-v3"
               name="ParkShare_Parker_06_Parking_Pin"
-              alt="Parker leaning on the ParkShare parking pin and sharing a Driver tip"
+              alt="Parker leaning on the MyParkShare parking pin and sharing a Driver tip"
               sizes="(max-width: 600px) 28vw, 145px"
             />
             <div className="ps-driver-v2-parker-tip-bubble">
@@ -10364,23 +10364,23 @@ const HELP_DATA = [
     id: "drivers", icon: "🚗", title: "Drivers",
     groups: [
       { sub: "Finding & Booking Parking", items: [
-        { q: "How do I find parking?", a: "Enter the location where you need parking and browse available ParkShare spaces nearby. Review the listing details, price, availability and parking instructions before making your reservation." },
+        { q: "How do I find parking?", a: "Enter the location where you need parking and browse available MyParkShare spaces nearby. Review the listing details, price, availability and parking instructions before making your reservation." },
         { q: "What should I check before booking?", a: "Review the location, photographs, available times, price, vehicle restrictions and any instructions provided by the Host. Make sure the parking space is suitable for your vehicle before confirming your reservation." },
         { q: "How do I know where to park?", a: "Your reservation and listing information should provide the details you need to identify the correct parking space. Always review the Host's parking instructions before arriving." },
-        { q: "Can I book parking in advance?", a: "Where availability allows, ParkShare lets you reserve parking ahead of your arrival so you can plan your trip knowing where you're going to park." },
-        { q: "What if there are no spaces near my destination?", a: "Try adjusting your search area, dates or times. ParkShare availability will continue to grow as more Hosts join the community." },
+        { q: "Can I book parking in advance?", a: "Where availability allows, MyParkShare lets you reserve parking ahead of your arrival so you can plan your trip knowing where you're going to park." },
+        { q: "What if there are no spaces near my destination?", a: "Try adjusting your search area, dates or times. MyParkShare availability will continue to grow as more Hosts join the community." },
       ]},
       { sub: "Managing Your Reservation", items: [
-        { q: "Where can I find my reservation?", a: "Your ParkShare account provides access to your booking information and relevant reservation details." },
-        { q: "How do I contact a Host?", a: "Open the relevant listing or reservation and use the available messaging option to contact the Host. You can return to the conversation through the Messages area of your ParkShare account." },
-        { q: "Can I change my reservation?", a: "Available modification options depend on the reservation and ParkShare's applicable booking policies. Check your reservation details for the options currently available." },
-        { q: "Can I extend my parking time?", a: "If additional time is available for the space, ParkShare may provide an option to extend your reservation. Always extend your booking before your existing reservation ends." },
+        { q: "Where can I find my reservation?", a: "Your MyParkShare account provides access to your booking information and relevant reservation details." },
+        { q: "How do I contact a Host?", a: "Open the relevant listing or reservation and use the available messaging option to contact the Host. You can return to the conversation through the Messages area of your MyParkShare account." },
+        { q: "Can I change my reservation?", a: "Available modification options depend on the reservation and MyParkShare's applicable booking policies. Check your reservation details for the options currently available." },
+        { q: "Can I extend my parking time?", a: "If additional time is available for the space, MyParkShare may provide an option to extend your reservation. Always extend your booking before your existing reservation ends." },
         { q: "What happens if I'm late?", a: "Your reservation only covers the confirmed booking period. If you expect to remain longer, check whether additional time is available and extend your reservation when possible." },
-        { q: "What if I can't find the parking space?", a: "Review the listing photographs, address and Host instructions first. If you still cannot identify the correct space, use the available ParkShare communication or support options rather than parking somewhere you're unsure about." },
+        { q: "What if I can't find the parking space?", a: "Review the listing photographs, address and Host instructions first. If you still cannot identify the correct space, use the available MyParkShare communication or support options rather than parking somewhere you're unsure about." },
       ]},
       { sub: "Cancellations", items: [
         { q: "Can I cancel a reservation?", a: "Cancellation options are governed by the cancellation terms applicable to your booking. Review the cancellation information shown during booking and within your reservation." },
-        { q: "What if the parking space isn't available when I arrive?", a: "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use ParkShare's available support options so the situation can be reviewed." },
+        { q: "What if the parking space isn't available when I arrive?", a: "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
       ]},
     ],
   },
@@ -10388,23 +10388,23 @@ const HELP_DATA = [
     id: "hosts", icon: "🏠", title: "Hosts",
     groups: [
       { sub: "Getting Started", items: [
-        { q: "Who can become a ParkShare Host?", a: "People who have the authority to offer an eligible parking space may be able to list it through ParkShare, subject to ParkShare's applicable terms and policies. Hosts are responsible for ensuring they're permitted to offer the space." },
+        { q: "Who can become a MyParkShare Host?", a: "People who have the authority to offer an eligible parking space may be able to list it through MyParkShare, subject to MyParkShare's applicable terms and policies. Hosts are responsible for ensuring they're permitted to offer the space." },
         { q: "What types of parking spaces can I list?", a: "Eligible spaces may include residential driveways and other suitable private parking spaces where the Host has the authority to offer parking. Listings should accurately describe the space and any relevant restrictions." },
         { q: "How do I create a listing?", a: "Provide the requested information about your parking space, including its location, photographs, availability, pricing, vehicle restrictions and parking instructions. Clear information makes it easier for Drivers to book confidently." },
-        { q: "How much should I charge?", a: "Consider your location, nearby destinations, local parking options, availability and demand when choosing your price. As the ParkShare marketplace develops, additional pricing tools may become available to help Hosts make informed decisions." },
+        { q: "How much should I charge?", a: "Consider your location, nearby destinations, local parking options, availability and demand when choosing your price. As the MyParkShare marketplace develops, additional pricing tools may become available to help Hosts make informed decisions." },
       ]},
       { sub: "Availability & Bookings", items: [
         { q: "Do I have to make my space available every day?", a: "No. You decide when your parking space is available." },
         { q: "Can I change my availability?", a: "Yes. Keep your availability current so Drivers can only reserve your space when it's genuinely available." },
-        { q: "What if I need my driveway for myself?", a: "Your property remains yours. Update your availability whenever you need the parking space for yourself, household members or guests. Existing confirmed reservations should be respected in accordance with ParkShare's applicable booking policies." },
+        { q: "What if I need my driveway for myself?", a: "Your property remains yours. Update your availability whenever you need the parking space for yourself, household members or guests. Existing confirmed reservations should be respected in accordance with MyParkShare's applicable booking policies." },
         { q: "What should I do before a Driver arrives?", a: "Make sure the reserved space is available and reasonably easy to identify. Check that your listing photographs and instructions accurately reflect what the Driver will encounter." },
-        { q: "What makes a great ParkShare Host?", a: "Accurate information, clear photographs, reliable availability, straightforward instructions and respectful communication can all contribute to a better Driver experience." },
+        { q: "What makes a great MyParkShare Host?", a: "Accurate information, clear photographs, reliable availability, straightforward instructions and respectful communication can all contribute to a better Driver experience." },
       ]},
       { sub: "Host Earnings & Payouts", items: [
-        { q: "How do Hosts earn money?", a: "When Drivers book eligible parking spaces through ParkShare, Hosts can earn income from those reservations according to ParkShare's applicable pricing, fee and payout terms." },
-        { q: "When do I get paid?", a: "Payout timing depends on ParkShare's current payment and payout process. Your account and applicable ParkShare payment information should provide the most current details." },
-        { q: "Does ParkShare charge Hosts a fee?", a: "Any applicable ParkShare fees should be clearly disclosed before they apply. Review ParkShare's current pricing and Host terms for details." },
-        { q: "Are ParkShare earnings taxable?", a: "Income earned through sharing a parking space may have tax implications. Hosts are responsible for understanding and complying with their own tax obligations. Consider consulting a qualified tax professional if you're unsure how the rules apply to you." },
+        { q: "How do Hosts earn money?", a: "When Drivers book eligible parking spaces through MyParkShare, Hosts can earn income from those reservations according to MyParkShare's applicable pricing, fee and payout terms." },
+        { q: "When do I get paid?", a: "Payout timing depends on MyParkShare's current payment and payout process. Your account and applicable MyParkShare payment information should provide the most current details." },
+        { q: "Does MyParkShare charge Hosts a fee?", a: "Any applicable MyParkShare fees should be clearly disclosed before they apply. Review MyParkShare's current pricing and Host terms for details." },
+        { q: "Are MyParkShare earnings taxable?", a: "Income earned through sharing a parking space may have tax implications. Hosts are responsible for understanding and complying with their own tax obligations. Consider consulting a qualified tax professional if you're unsure how the rules apply to you." },
       ]},
     ],
   },
@@ -10412,14 +10412,14 @@ const HELP_DATA = [
     id: "payments", icon: "💳", title: "Payments & Accounts",
     groups: [
       { sub: "Payments", items: [
-        { q: "How do Drivers pay?", a: "Available payment methods are presented through the ParkShare booking process. Payments should be completed through ParkShare rather than arranging separate cash payments with a Host." },
-        { q: "Is my payment information secure?", a: "ParkShare uses payment infrastructure designed to facilitate transactions without requiring Hosts and Drivers to exchange payment information directly. For more information, review ParkShare's Privacy Policy and applicable payment terms." },
+        { q: "How do Drivers pay?", a: "Available payment methods are presented through the MyParkShare booking process. Payments should be completed through MyParkShare rather than arranging separate cash payments with a Host." },
+        { q: "Is my payment information secure?", a: "MyParkShare uses payment infrastructure designed to facilitate transactions without requiring Hosts and Drivers to exchange payment information directly. For more information, review MyParkShare's Privacy Policy and applicable payment terms." },
         { q: "Will I receive a booking confirmation?", a: "After a successful reservation, Drivers should receive confirmation containing relevant booking information. Always verify that your reservation has been successfully confirmed before relying on the parking space." },
       ]},
       { sub: "Your Account", items: [
-        { q: "Do I need a ParkShare account?", a: "Certain ParkShare features, including making reservations and managing listings, may require an account." },
+        { q: "Do I need a MyParkShare account?", a: "Certain MyParkShare features, including making reservations and managing listings, may require an account." },
         { q: "What if I forget my password?", a: "Use the password recovery option on the sign-in screen and follow the instructions provided." },
-        { q: "How do I update my information?", a: "Account information can be managed through the options available within your ParkShare account." },
+        { q: "How do I update my information?", a: "Account information can be managed through the options available within your MyParkShare account." },
       ]},
     ],
   },
@@ -10427,10 +10427,10 @@ const HELP_DATA = [
     id: "trust", icon: "🛡️", title: "Trust & Safety",
     groups: [
       { sub: "A Community Built on Trust", items: [
-        { q: "How does ParkShare promote safe, reliable experiences?", a: "ParkShare is building its marketplace around transparency, accurate listings, accountability and respect between Hosts and Drivers. Everyone using ParkShare is expected to follow applicable ParkShare policies and treat people and property respectfully." },
+        { q: "How does MyParkShare promote safe, reliable experiences?", a: "MyParkShare is building its marketplace around transparency, accurate listings, accountability and respect between Hosts and Drivers. Everyone using MyParkShare is expected to follow applicable MyParkShare policies and treat people and property respectfully." },
         { q: "What information should Hosts provide?", a: "Hosts should provide accurate photographs, parking instructions, availability, restrictions and other information Drivers reasonably need to understand the space they're booking." },
         { q: "What are Drivers responsible for?", a: "Drivers should park only in their reserved space, follow applicable instructions, respect the property and leave within their confirmed reservation period." },
-        { q: "What should I do if something goes wrong?", a: "Use ParkShare's available support options and provide the relevant reservation information along with a clear description of what happened. For emergencies or situations involving immediate personal safety, contact the appropriate local emergency or public safety service first." },
+        { q: "What should I do if something goes wrong?", a: "Use MyParkShare's available support options and provide the relevant reservation information along with a clear description of what happened. For emergencies or situations involving immediate personal safety, contact the appropriate local emergency or public safety service first." },
       ]},
     ],
   },
@@ -10993,7 +10993,7 @@ function HelpPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
 
       <section className="ps-help-hero">
         <div className="ps-help-hero-copy">
-          <div className="ps-help-eyebrow">ParkShare Help Centre</div>
+          <div className="ps-help-eyebrow">MyParkShare Help Centre</div>
           <h1>How can we help?</h1>
           <p>Find quick answers for Drivers and Hosts, understand payments and accounts, or get guidance on Trust &amp; Safety.</p>
           <div className="ps-help-search">
@@ -11001,8 +11001,8 @@ function HelpPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search ParkShare Help..."
-              aria-label="Search ParkShare Help"
+              placeholder="Search MyParkShare Help..."
+              aria-label="Search MyParkShare Help"
             />
           </div>
         </div>
@@ -11013,14 +11013,14 @@ function HelpPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
               <ResponsiveMascot
                 family="william-v3"
                 name="ParkShare_William_09_Hand_On_Heart"
-                alt="William, the ParkShare Guide, with his hand on his chest"
+                alt="William, the MyParkShare Guide, with his hand on his chest"
                 className="ps-mascot-help-hero"
                 hero
                 sizes="(max-width: 600px) 62vw, 240px"
               />
             </div>
             <h2>Support when you need it.</h2>
-            <p>Clear answers, helpful guidance and a direct path to ParkShare Support when you need a person.</p>
+            <p>Clear answers, helpful guidance and a direct path to MyParkShare Support when you need a person.</p>
           </div>
         </div>
       </section>
@@ -11064,7 +11064,7 @@ function HelpPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
                 <ResponsiveMascot
                   family="william-v3"
                   name="ParkShare_William_16_Need_A_Hand"
-                  alt="William, the ParkShare Guide, ready to help"
+                  alt="William, the MyParkShare Guide, ready to help"
                   className="ps-mascot-help-card"
                   sizes="(max-width: 600px) 34vw, 170px"
                 />
@@ -11111,8 +11111,8 @@ function HelpPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
         <div className="ps-help-bottom-grid">
           <section className="ps-help-contact-card">
             <h3>Still need help?</h3>
-            <p>Tell us what happened and include your account information or reservation number where applicable. ParkShare Support can help you work through the next step.</p>
-            <button onClick={onContactClick}>Contact ParkShare Support</button>
+            <p>Tell us what happened and include your account information or reservation number where applicable. MyParkShare Support can help you work through the next step.</p>
+            <button onClick={onContactClick}>Contact MyParkShare Support</button>
           </section>
 
           <section className="ps-help-cta-card">
@@ -11189,12 +11189,12 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
       if (!current()) return;
       if (!response.ok) throw new Error(result?.error || "We couldn't send your message right now. Please try again.");
       if (result?.ok !== true) {
-        throw new Error("We couldn't confirm whether your message was sent. Please check with ParkShare Support before sending it again.");
+        throw new Error("We couldn't confirm whether your message was sent. Please check with MyParkShare Support before sending it again.");
       }
       context.complete = true;
       setSent(true);
     } catch (error) {
-      if (current()) setSubmissionError(error?.message || "We couldn't confirm whether your message was sent. Please check with ParkShare Support before sending it again.");
+      if (current()) setSubmissionError(error?.message || "We couldn't confirm whether your message was sent. Please check with MyParkShare Support before sending it again.");
     } finally {
       context.busy = false;
       if (current()) setIsSubmitting(false);
@@ -11258,7 +11258,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
 
       <section className="ps-contact-hero">
         <div className="ps-contact-hero-copy">
-          <div className="ps-contact-eyebrow">Contact ParkShare</div>
+          <div className="ps-contact-eyebrow">Contact MyParkShare</div>
           <h1>Questions? We’re here to help.</h1>
           <p>Whether you have a question about parking, hosting, your account or an existing reservation, send us a message and we’ll help point you in the right direction.</p>
         </div>
@@ -11266,7 +11266,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
           <ResponsiveMascot
             family="william-v3"
             name="ParkShare_William_15_Customer_Service"
-            alt="William, the ParkShare Guide, ready to help with support questions"
+            alt="William, the MyParkShare Guide, ready to help with support questions"
             className="ps-mascot-contact-hero"
             hero
             sizes="(max-width: 600px) 68vw, 370px"
@@ -11277,7 +11277,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
       <div className="ps-contact-shell">
         <section className="ps-contact-details">
           <div>
-            <h2>Reach ParkShare Support</h2>
+            <h2>Reach MyParkShare Support</h2>
             <p>For questions about parking, hosting, accounts, payments or reservations.</p>
           </div>
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
@@ -11287,7 +11287,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
           <h2>Send us a message</h2>
           {sent ? (
             <div className="ps-contact-status success" role="status">
-              <strong>Thanks, {form.name}.</strong><br />Your message has been sent to ParkShare Support. We’ll get back to you as soon as we can.
+              <strong>Thanks, {form.name}.</strong><br />Your message has been sent to MyParkShare Support. We’ll get back to you as soon as we can.
             </div>
           ) : (
             <form ref={formElement} onSubmit={handleSubmit} noValidate>
@@ -12232,7 +12232,7 @@ export default function App() {
           {tab === "List Your Driveway" && requireHost(<ListDrivewayView key={user?.id} user={user} />)}
           {tab === "My Bookings" && requireAuth(<MyBookingsView key={user?.id} onMessage={setMessageThread} onExtend={setExtendBookingId} onNavigateToParking={navigateToParking} onChangeNavigationApp={changeNavigationApp} user={user} highlightBookingId={viewBookingId} />, "Sign in to view your bookings.")}
           {tab === "Host Dashboard" && requireHost(<HostDashboard key={user?.id} user={user} setTab={changeTab} />)}
-          {tab === "Host approvals" && requireAuth(user?.canReviewHostApplications ? <HostApplicationsView key={user.id} client={supabase} user={user} review /> : <p role="alert">Sign in with the ParkShare approval account to review Host applications.</p>, "Sign in to review Host applications.")}
+          {tab === "Host approvals" && requireAuth(user?.canReviewHostApplications ? <HostApplicationsView key={user.id} client={supabase} user={user} review /> : <p role="alert">Sign in with the MyParkShare approval account to review Host applications.</p>, "Sign in to review Host applications.")}
           {tab === "Transactions" && requireAuth(user?.role === "driver"
             ? <TransactionsView key={"driver:" + user?.id} user={user} />
             : requireHost(<TransactionsView key={"host:" + user?.id} user={user} />), "Sign in to view your transactions.")}

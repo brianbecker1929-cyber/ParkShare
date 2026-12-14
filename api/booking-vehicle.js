@@ -10,7 +10,7 @@ export default async function handler(req,res) {
     if (!user) return;
     const {data:profile,error:roleError} = await supabaseAdmin.from('profiles').select('role').eq('id',user.id).maybeSingle();
     if (roleError) throw roleError;
-    if (!['host','driver'].includes(profile?.role)) return res.status(403).json({error:'A ParkShare account is required to save a booking vehicle.'});
+    if (!['host','driver'].includes(profile?.role)) return res.status(403).json({error:'A MyParkShare account is required to save a booking vehicle.'});
     const {vehicle,errors,valid} = validateBookingVehicle(req.body);
     if (!valid) return res.status(400).json({error:'Complete the highlighted vehicle fields.',errors});
     // Auth merges only this allowlist. Never replay a stale metadata snapshot

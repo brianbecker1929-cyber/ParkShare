@@ -52,7 +52,7 @@ function harness(load) {
 
 test('the real loading gate withholds account controls, exposes status and preserves Close', async () => {
   const pending = later(), h = harness(() => pending.promise), loading = h.render();
-  assert.equal(loading.type, h.Dialog); assert.equal(loading.props.title, 'Loading ParkShare account');
+  assert.equal(loading.type, h.Dialog); assert.equal(loading.props.title, 'Loading MyParkShare account');
   assert.ok(React.Children.toArray(loading.props.children).some(node => node.props?.role === 'status'));
   assert.ok(h.buttons(loading).every(button => button.props.type === 'button'));
   h.buttons(loading)[0].props.onClick(); assert.equal(h.closed, 1); h.stop();

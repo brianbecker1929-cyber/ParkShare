@@ -16,9 +16,9 @@ test("BUG-005141: an unverified Facebook page cannot receive a clickable footer 
   const src = await readFile(appUrl, "utf8");
   const social = footerSocialSource(src);
   assert.doesNotMatch(social, /<a\b[^>]*\bhref="https?:\/\/(?:www\.)?facebook\.com\//i);
-  assert.doesNotMatch(social, /<a\b[^>]*\baria-label="ParkShare on Facebook"/);
+  assert.doesNotMatch(social, /<a\b[^>]*\baria-label="MyParkShare on Facebook"/);
   assert.doesNotMatch(social, /https:\/\/www\.facebook\.com\/ParkerParksHere\//);
-  assert.match(social, /<span aria-label="ParkShare Facebook link being verified" title="Facebook link being verified" aria-disabled="true" style=\{\{ \.\.\.socialIconStyle, opacity: 0\.45, cursor: "default" \}\}>f<\/span>/);
+  assert.match(social, /<span aria-label="MyParkShare Facebook link being verified" title="Facebook link being verified" aria-disabled="true" style=\{\{ \.\.\.socialIconStyle, opacity: 0\.45, cursor: "default" \}\}>f<\/span>/);
 });
 
 test("BUG-005141: the icon remains present, visually subdued, and not keyboard-focusable", async () => {
@@ -33,9 +33,9 @@ test("BUG-005141: the icon remains present, visually subdued, and not keyboard-f
 test("BUG-005141: retain verified-social-link layout and external-tab security attributes", async () => {
   const src = await readFile(appUrl, "utf8");
   const social = footerSocialSource(src);
-  assert.match(social, /<a href="https:\/\/www\.instagram\.com\/myparkshare\/" target="_blank" rel="noopener noreferrer" aria-label="ParkShare on Instagram"/);
-  assert.match(social, /<a href="https:\/\/www\.youtube\.com\/@ParkerParksHere" target="_blank" rel="noopener noreferrer" aria-label="ParkShare on YouTube"/);
+  assert.match(social, /<a href="https:\/\/www\.instagram\.com\/myparkshare\/" target="_blank" rel="noopener noreferrer" aria-label="MyParkShare on Instagram"/);
+  assert.match(social, /<a href="https:\/\/www\.youtube\.com\/@ParkerParksHere" target="_blank" rel="noopener noreferrer" aria-label="MyParkShare on YouTube"/);
   assert.match(social, /<span aria-label="X link coming soon" title="X link coming soon" aria-disabled="true"/);
   assert.match(social, /<span aria-label="LinkedIn link coming soon" title="LinkedIn link coming soon" aria-disabled="true"/);
-  assert.equal((social.match(/aria-label="ParkShare Facebook link being verified"/g) || []).length, 1);
+  assert.equal((social.match(/aria-label="MyParkShare Facebook link being verified"/g) || []).length, 1);
 });

@@ -14,8 +14,8 @@ export const CANCELLATION_REASONS = Object.freeze({
     {code: 'host_other', label: 'Other', payer: 'host', explanation: true},
   ],
   staff: [
-    {code: 'staff_error', label: 'ParkShare booking or payment error', payer: 'parkshare', explanation: true},
-    {code: 'staff_goodwill', label: 'ParkShare-approved goodwill refund', payer: 'parkshare', explanation: true},
+    {code: 'staff_error', label: 'MyParkShare booking or payment error', payer: 'parkshare', explanation: true},
+    {code: 'staff_goodwill', label: 'MyParkShare-approved goodwill refund', payer: 'parkshare', explanation: true},
     {code: 'staff_exception', label: 'Exceptional circumstances outside both parties’ control', payer: 'parkshare', explanation: true},
     {code: 'staff_host_fault', label: 'Verified Host failure', payer: 'host', explanation: true},
     {code: 'staff_driver_eligible', label: 'Verified eligible Driver cancellation', payer: 'parkshare', explanation: true},

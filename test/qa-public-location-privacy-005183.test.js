@@ -23,7 +23,7 @@ test("public listing shows driveway images and exact location while retaining ac
     address:"123 Main St, Toronto",
     price:12,spaces:2,features:[],description:"",img:"/api/listing-photo?listingId=5",photos:["/api/listing-photo?listingId=5"],
     spots:[],lat:43.824194,lng:-79.418116,rating:0,reviewCount:0,
-    host:"ParkShare Host",bookingStatus:"unknown",locationPrecision:"exact",
+    host:"MyParkShare Host",bookingStatus:"unknown",locationPrecision:"exact",
   });
   const encoded=JSON.stringify(result);
   for(const privateValue of ["host-uuid","reviewer-uuid","The blue door","gps-exif"]) {

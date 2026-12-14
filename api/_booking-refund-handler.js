@@ -51,7 +51,7 @@ export function createRefundHandler({db, payments, authenticate, live = false}) 
         if (!matchesPartial(op)) return conflict();
         const review = op.state === 'review' || ['failed','canceled'].includes(op.refund_status);
         const complete = !review && op.state === 'complete' && op.refund_status === 'succeeded';
-        const message = review ? 'This existing refund request needs ParkShare staff review. Please contact support with your booking number.'
+        const message = review ? 'This existing refund request needs MyParkShare staff review. Please contact support with your booking number.'
           : complete ? 'This partial refund has already been processed.'
           : op.refund_status === 'succeeded' ? 'Stripe has already confirmed this partial refund. Reconciliation or any Host fee reimbursement is still pending.'
           : 'This partial refund request has already been submitted and is still processing. Please refresh shortly.';
@@ -69,15 +69,15 @@ export function createRefundHandler({db, payments, authenticate, live = false}) 
         if (!booking.paid_at || !['confirmed','completed'].includes(booking.status)) return res.status(409).json({error:'Only a paid booking can be reviewed.'});
         const saved = await db.from('booking_cancellation_reviews').upsert({booking_id: booking.id,requested_by: user.id,reason_code: decision.reason.code,explanation: decision.explanation}, {onConflict: 'booking_id,requested_by',ignoreDuplicates: true});
         if (saved.error) throw saved.error;
-        return res.status(202).json({bookingId: booking.id,bookingStatus: booking.status,reviewRequired: true,message: 'Your access problem has been recorded for ParkShare support review. No refund has been issued and your booking remains active. Please contact support with your booking number.'});
+        return res.status(202).json({bookingId: booking.id,bookingStatus: booking.status,reviewRequired: true,message: 'Your access problem has been recorded for MyParkShare support review. No refund has been issued and your booking remains active. Please contact support with your booking number.'});
       }
       if (decision.existing) return res.status(200).json({bookingId: booking.id,bookingStatus: booking.status,refundStatus: booking.refund_status,alreadyProcessed: true,message:'This cancellation has already been submitted.'});
       if (decision.action === 'cancel') {
         const extensions = await db.from('booking_extensions').select('id').eq('booking_id', booking.id).or('application_state.eq.applied,charge_fully_refunded.is.null,charge_fully_refunded.eq.false').limit(1);
         if (extensions.error) throw extensions.error;
-        if (extensions.data?.length) return res.status(409).json({error:'This booking has paid extensions. ParkShare support must review all associated charges together.'});
+        if (extensions.data?.length) return res.status(409).json({error:'This booking has paid extensions. MyParkShare support must review all associated charges together.'});
       }
-      if (!booking.stripe_charge_id || !booking.stripe_connected_account_id || !booking.stripe_payment_intent_id) return res.status(409).json({error:'This payment needs ParkShare support review.'});
+      if (!booking.stripe_charge_id || !booking.stripe_connected_account_id || !booking.stripe_payment_intent_id) return res.status(409).json({error:'This payment needs MyParkShare support review.'});
       const charge = await payments.charges.retrieve(booking.stripe_charge_id, {expand:['balance_transaction']}, {stripeAccount: booking.stripe_connected_account_id,timeout:8000,maxNetworkRetries:0});
       const fee = originalProcessingFee(charge, booking, live);
       if (decision.amount > charge.amount - charge.amount_refunded) {
@@ -95,7 +95,7 @@ export function createRefundHandler({db, payments, authenticate, live = false}) 
       if (reserved.error) {
         const existing = await findExistingPartial();
         if (existing) return acknowledgePartial(existing);
-        return res.status(409).json({error:'Another refund is pending or requires review. Refresh this booking or contact ParkShare support.'});
+        return res.status(409).json({error:'Another refund is pending or requires review. Refresh this booking or contact MyParkShare support.'});
       }
       const op = reserved.data;
       if (intent.action === 'refund') {
@@ -105,11 +105,11 @@ export function createRefundHandler({db, payments, authenticate, live = false}) 
         if (op.state !== 'queued' || op.refund_status) return acknowledgePartial(op);
       }
       const outcome = await processBookingRefund({db,stripe:payments,id:op.id,livemode:live});
-      if (outcome === 'review') return res.status(202).json({bookingId:booking.id,bookingStatus:booking.status,operationId:op.id,reviewRequired:true,message:'This refund request needs ParkShare staff review. Please contact support with your booking number.'});
+      if (outcome === 'review') return res.status(202).json({bookingId:booking.id,bookingStatus:booking.status,operationId:op.id,reviewRequired:true,message:'This refund request needs MyParkShare staff review. Please contact support with your booking number.'});
       return res.status(202).json({bookingId:booking.id,bookingStatus:booking.status,operationId:op.id,feePayer:op.fee_payer,message:'Refund request recorded. Booking status and any Host fee reimbursement update after Stripe confirms processing. Please refresh shortly.'});
     } catch (error) {
       console.error('cancel-booking: request failed', error?.code || 'payment_or_database_unavailable');
-      return res.status(503).json({error:'Unable to process this request right now. Retry the same request or contact ParkShare support.'});
+      return res.status(503).json({error:'Unable to process this request right now. Retry the same request or contact MyParkShare support.'});
     }
   };
 }

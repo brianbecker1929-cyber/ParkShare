@@ -92,7 +92,7 @@ test('section: transport, JSON and malformed summaries fail closed without false
 test('section: explicit retry makes one current GET and replaces the error with loaded summaries',async()=>{
  let count=0;const pending=later(),h=harness('section',{publicRead:async()=>++count===1?{ok:false}:pending.promise});await tick();const retry=h.button('Retry reviews');retry();retry();h.render();await tick();
  assert.equal(h.publicRequests.length,2);assert.match(JSON.stringify(h.render()),/Loading reviews/);assert.doesNotMatch(JSON.stringify(h.render()),/No reviews yet|temporarily unavailable/);
- pending.resolve({ok:true,json:async()=>({reviews:[{user:'ParkShare driver',rating:4,date:'Oct 2026',text:''}]})});await tick();assert.match(JSON.stringify(h.render()),/ParkShare driver/);assert.doesNotMatch(JSON.stringify(h.render()),/Loading reviews|temporarily unavailable|No reviews yet/);
+ pending.resolve({ok:true,json:async()=>({reviews:[{user:'MyParkShare driver',rating:4,date:'Oct 2026',text:''}]})});await tick();assert.match(JSON.stringify(h.render()),/MyParkShare driver/);assert.doesNotMatch(JSON.stringify(h.render()),/Loading reviews|temporarily unavailable|No reviews yet/);
  retry();h.render();assert.equal(h.publicRequests.length,2);assert.equal(h.requests.length,0);assert.equal(h.publicRequests[0].options.signal.aborted,true);assert.equal(h.publicRequests[1].options.cache,'no-store');h.stop();
 });
 test('section: retry failures remain retryable without sending any review POST',async()=>{
@@ -112,7 +112,7 @@ test('section: delayed public failures and unmounted requests cannot write state
 test('section: successful submission refresh shows loading until the new summary arrives',async()=>{
  const pending=later();let count=0;const h=harness('section',{publicRead:()=>++count===1?Promise.resolve({ok:true,json:async()=>({reviews:[]})}):pending.promise});await tick();await h.submit();
  assert.match(JSON.stringify(h.render()),/Loading reviews/);await tick();assert.doesNotMatch(JSON.stringify(h.render()),/No reviews yet/);assert.equal(h.requests.length,1);assert.equal(h.publicRequests.length,2);
- pending.resolve({ok:true,json:async()=>({reviews:[{rating:5,user:'ParkShare driver',text:''}]})});await tick();assert.match(JSON.stringify(h.render()),/Thanks for your review/);assert.doesNotMatch(JSON.stringify(h.render()),/Loading reviews|No reviews yet/);h.stop();
+ pending.resolve({ok:true,json:async()=>({reviews:[{rating:5,user:'MyParkShare driver',text:''}]})});await tick();assert.match(JSON.stringify(h.render()),/Thanks for your review/);assert.doesNotMatch(JSON.stringify(h.render()),/Loading reviews|No reviews yet/);h.stop();
 });
 test('section: explicit demo reviews remain local and do not use the real API',async()=>{
  const h=harness('section');h.render({listing:{id:'demo',title:'Demo',rating:5},user:null});h.button('Write a review')();h.text('Demo experience');await h.submit();assert.equal(h.requests.length,0);assert.equal(h.submitted,1);assert.match(JSON.stringify(h.render()),/Demo experience/);h.stop();
@@ -152,7 +152,7 @@ for(const kind of ['modal','section']){
 
 test('written review text renders as escaped text and private GETs carry the matching account token',async()=>{
  const text='<script>alert("address")</script>\nHelpful parking';
- const h=harness('section',{publicRead:async()=>({ok:true,json:async()=>({textAvailable:true,reviews:[{user:'ParkShare driver',rating:5,text}]})})});await tick();
+ const h=harness('section',{publicRead:async()=>({ok:true,json:async()=>({textAvailable:true,reviews:[{user:'MyParkShare driver',rating:5,text}]})})});await tick();
  const html=renderToStaticMarkup(h.render());assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.ok(html.includes('Helpful parking'));assert.equal(h.publicRequests[0].url,'/api/listing-reviews?listingId=7');assert.equal(h.publicRequests[0].options.headers.Authorization,'Bearer A-token');h.stop();
 });
 test('account changes hide already loaded private reviews immediately and discard an old in-flight response',async()=>{

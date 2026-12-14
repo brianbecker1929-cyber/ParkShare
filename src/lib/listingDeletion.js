@@ -4,7 +4,7 @@ export function listingDeletionFailureMessage(error) {
   const code = String(error?.code || '');
   if (code === '23503') return 'This driveway has bookings or checkout reservations and cannot be deleted. No reservation was removed.';
   if (code === '42501' || code === 'PGRST301') return 'Your account is not authorized to delete this listing. Please sign in as its Host.';
-  return "Couldn't delete listing. Please try again or contact ParkShare support.";
+  return "Couldn't delete listing. Please try again or contact MyParkShare support.";
 }
 
 export async function deleteHostListing(supabase, { listingId, hostId, isContextCurrent = () => false }, request = fetch) {

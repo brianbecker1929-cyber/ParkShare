@@ -101,7 +101,7 @@ test('actual production bootstrap hydrates without replacing the hero, then navi
     const button=label=>[...dom.window.document.querySelectorAll('button')].find(el=>el.textContent.trim()===label);
     await React.act(async()=>{button('Sign in').click();});
     // The deferred account validator is a local dynamic import, never a network request.
-    for(let i=0;i<3&&!dom.window.document.querySelector('dialog[aria-label="Sign in or create a ParkShare account"]');i++)
+    for(let i=0;i<3&&!dom.window.document.querySelector('dialog[aria-label="Sign in or create a MyParkShare account"]');i++)
       await React.act(async()=>{await new Promise(resolve=>setImmediate(resolve));});
     assert.ok(dom.window.document.querySelector('dialog[open]'),'hydration must attach the real account handler');
     const close=[...dom.window.document.querySelectorAll('dialog button')].find(el=>el.textContent.trim()==='×'||el.textContent.trim()==='Close');

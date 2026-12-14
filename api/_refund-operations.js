@@ -58,7 +58,7 @@ export async function processBookingRefund({db, stripe, id, livemode, now = new 
       if (!op.transfer_attempt_at) await patch({transfer_attempt_at: now.toISOString()});
       const transfer = await stripe.transfers.create({
         amount: Number(op.fee_credit_cents), currency: op.currency, destination: op.connected_account_id,
-        description: 'ParkShare refund processing fee reimbursement',
+        description: 'MyParkShare refund processing fee reimbursement',
         metadata: {booking_id: String(op.booking_id), parkshare_operation: op.id, refund_id: refund.id},
       }, {idempotencyKey: `parkshare-fee-credit-${op.id}`, timeout: 8000, maxNetworkRetries: 0});
       if (transfer.amount !== Number(op.fee_credit_cents) || transfer.currency !== op.currency

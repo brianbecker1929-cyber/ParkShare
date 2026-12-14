@@ -41,7 +41,7 @@ export default async function handler(req, res) {
     }));
     return res.status(200).send(`<!doctype html><html lang="en"><head>
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>ParkShare · Approved realistic vehicle asset library</title>
+      <title>MyParkShare · Approved realistic vehicle asset library</title>
       <style>
         *{box-sizing:border-box}
         body{margin:0;background:#faf8f2;color:#0e1b2e;font-family:Arial,Helvetica,sans-serif}
@@ -57,7 +57,7 @@ export default async function handler(req, res) {
         .map{display:block;width:100%;height:auto;max-width:370px;margin:0 auto;padding:14px}
         footer{text-align:center;padding:14px 16px 30px;color:#71695a;font-size:13px}
       </style></head><body>
-      <header><h1>ParkShare · Approved Realistic Vehicle Library</h1><p>SAMPLE VEHICLES ONLY · NO BOOKINGS OR EMAILS SENT</p></header>
+      <header><h1>MyParkShare · Approved Realistic Vehicle Library</h1><p>SAMPLE VEHICLES ONLY · NO BOOKINGS OR EMAILS SENT</p></header>
       <main>${cards.join("")}</main>
       <footer>Actual booked vehicle body style and colour are derived from its saved reservation snapshot. Colours besides the six approved originals are recoloured variants of the same artwork.</footer>
     </body></html>`);

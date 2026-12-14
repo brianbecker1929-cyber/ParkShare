@@ -3,7 +3,7 @@ import { bookingHeaderStyles, bookingHeaderTemplate } from './_booking-header.te
 // Refund receipt uses the approved logo, colours and signature portraits.
 // No reserved-bay illustration: a refund does not imply a new reservation.
 export default `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ParkShare — [REFUND_HEADLINE]</title><style>${bookingHeaderStyles}
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyParkShare — [REFUND_HEADLINE]</title><style>${bookingHeaderStyles}
 @media only screen and (max-width:460px){.refund-body{padding:18px!important;}.refund-portrait{width:90px!important;}.ps-refund-title{font-size:14px!important;}}
 </style></head><body style="margin:0;background:#ffffff;color:#0e1b2e;font-family:Arial,Helvetica,sans-serif;">
 <div style="display:none;max-height:0;overflow:hidden;">[REFUND_HEADLINE] · [REFUND_AMOUNT] CAD · booking [BOOKING_NUMBER].</div>

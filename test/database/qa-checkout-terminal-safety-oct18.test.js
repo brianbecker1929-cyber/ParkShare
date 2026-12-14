@@ -1,5 +1,5 @@
 // Disposable PostgreSQL only; setup deliberately DROPS the public/auth schemas.
-// The CI TEST_DATABASE_URL must never target ParkShare QA or production.
+// The CI TEST_DATABASE_URL must never target MyParkShare QA or production.
 import assert from "node:assert/strict";
 import { before, after, beforeEach, describe, test } from "node:test";
 import { readFile } from "node:fs/promises";

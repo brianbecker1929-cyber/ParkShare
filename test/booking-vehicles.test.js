@@ -47,7 +47,7 @@ test("Driver and Host booking cards use the booked vehicle artwork instead of a 
 
 test("Driver and Host booking cards render the selected navy-and-amber license plate", () => {
   assert.match(app, /className="ps-booking-license-plate"/);
-  assert.match(app, /ps-booking-license-plate-top">PARKSHARE/);
+  assert.match(app, /ps-booking-license-plate-top">MYPARKSHARE/);
   assert.match(app, /ps-booking-license-plate-bottom">RESERVED VEHICLE/);
   assert.match(app, /<strong>\{plate\}<\/strong>/);
 });

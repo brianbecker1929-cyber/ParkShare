@@ -12,7 +12,7 @@ function normaliseLocation(listing = {}) {
   const hasLongitude = listing.lng !== null && listing.lng !== undefined && listing.lng !== "";
   return {
     address: String(listing.address || "").trim(),
-    label: String(listing.title || "ParkShare parking spot").trim(),
+    label: String(listing.title || "MyParkShare parking spot").trim(),
     hasCoordinates: hasLatitude && hasLongitude && Number.isFinite(latitude) && Number.isFinite(longitude),
     latitude,
     longitude,

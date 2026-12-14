@@ -18,13 +18,13 @@ class ErrorBoundary extends React.Component {
     return { error };
   }
   componentDidCatch(error, info) {
-    console.error("ParkShare crashed:", error, info);
+    console.error("MyParkShare crashed:", error, info);
   }
   render() {
     if (this.state.error) {
       return (
         <div style={{ fontFamily: "monospace", padding: 24, color: "#b00020", background: "#fff3f3", minHeight: "100vh", boxSizing: "border-box" }}>
-          <h2 style={{ marginTop: 0 }}>ParkShare crashed</h2>
+          <h2 style={{ marginTop: 0 }}>MyParkShare crashed</h2>
           <p style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{String(this.state.error && this.state.error.message || this.state.error)}</p>
           <p style={{ color: "#555" }}>Screenshot this and send it — this is the real error.</p>
         </div>

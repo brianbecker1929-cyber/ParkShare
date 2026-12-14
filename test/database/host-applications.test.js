@@ -109,7 +109,7 @@ async function apiHarness(){
  const send=async(payload,options)=>{messages.push({payload,options});if(mailFailure)throw Error('synthetic provider failure');return {id:'synthetic_mail_id'};};
  const handler=createHostApplicationsHandler({db:adapter,stripe:{accounts:{retrieve:async()=>({details_submitted:true,charges_enabled:true,payouts_enabled:true})}},
   requireUser:async(req,res)=>{if(!actor){res.status(401).json({error:'Sign in required'});return null;}const user=(await db.query('select * from auth.users where id=$1',[actor])).rows[0];return {...user,app_metadata:user.raw_app_meta_data,user_metadata:user.raw_user_meta_data};},
-  buildEmailPayload:input=>({from:'ParkShare <synthetic@example.invalid>',to:[input.to],subject:input.subject,html:input.html}),sendEmailPayload:send,getOrigin:()=> 'https://www.myparkshare.ca',storageUrl:'https://synthetic.invalid'});
+  buildEmailPayload:input=>({from:'MyParkShare <synthetic@example.invalid>',to:[input.to],subject:input.subject,html:input.html}),sendEmailPayload:send,getOrigin:()=> 'https://www.myparkshare.ca',storageUrl:'https://synthetic.invalid'});
  const call=async(body,query={})=>{const result={statusCode:200,setHeader(){},status(value){this.statusCode=value;return this;},json(value){this.body=value;return this;}};await handler({method:body?'POST':'GET',body,query},result);return result;};
  const upload=async(mime='application/pdf')=>{
   const {propertyApplicationKey}=await import('../../api/_host-applications.js');

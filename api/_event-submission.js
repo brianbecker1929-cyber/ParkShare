@@ -95,9 +95,9 @@ export async function handleEventSubmission(req, res) {
   try {
     await sendEmail({
       to: REVIEW_EMAIL,
-      subject: `ParkShare event submission ${reference}: ${validation.value.event_name}`,
+      subject: `MyParkShare event submission ${reference}: ${validation.value.event_name}`,
       html: `
-        <h2>New ParkShare event submission</h2>
+        <h2>New MyParkShare event submission</h2>
         <p><strong>Reference:</strong> ${reference}</p>
         <p><strong>Organizer:</strong> ${safe.organizer_name} · <a href="mailto:${safe.organizer_email}">${safe.organizer_email}</a>${safe.organizer_phone ? ` · ${safe.organizer_phone}` : ""}</p>
         <p><strong>Event:</strong> ${safe.event_name}</p>
