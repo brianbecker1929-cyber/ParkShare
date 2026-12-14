@@ -4,7 +4,7 @@ Public destination: https://www.myparkshare.ca/host-calculator
 
 The landing page opens directly to an interactive estimate without requiring an account. Its Host CTA uses the existing Host signup, Driver account handoff and listing creation flow. The Host overview shares the estimator so the figures remain consistent.
 
-The three controls are hourly price, available days per week and expected booked hours per day. Monthly parking income is rounded from price × days × booked hours × 4.33 weeks; annual income is that monthly figure × 12. The page explains that this is one space, before fees, processing charges and taxes, and that bookings and earnings are not guaranteed. The initial example is $12/hour, five days/week and three booked hours/day: $779/month and $9,348/year.
+The controls are hourly price per spot, available days per week, expected booked hours per day and a dropdown for 1–10 parking spots, initially set to one. Monthly income per spot is rounded from price × days × booked hours × 4.33 weeks; the displayed monthly total is that amount × the selected number of spots, and annual income is the monthly total × 12. The same pricing and booking estimates apply to each spot. Figures are before fees, processing charges and taxes, and bookings and earnings are not guaranteed. The initial example is $12/hour, five days/week and three booked hours/day: $779/month and $9,348/year for one spot, or $1,558/month and $18,696/year for two.
 
 ## Mailer artwork
 
@@ -16,4 +16,4 @@ The three controls are hourly price, available days per week and expected booked
 
 The QR decoder checks the PNG at 1640, 375, 250 and 180 pixels. Website validation covers the calculation, interactive controls, accessible labels, public route metadata and Host signup continuation. The existing official flyer has not been edited by this change.
 
-Local validation: production build passed; 1,910 regression tests passed, with three skipped database-dependent tests.
+Validation: automated checks cover per-spot rounding, multiple-space totals, the accessible dropdown and its interaction with every slider, zero booked hours, and Host signup continuation. The release also requires the repository's regression and deployment checks.

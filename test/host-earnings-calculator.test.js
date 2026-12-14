@@ -19,7 +19,14 @@ test("Host calculator preserves the existing illustrative monthly and annual cal
   assert.deepEqual(estimate(30, 7, 10), {monthly: 9093, annual: 109116});
 });
 
-test("all three accessible sliders change the displayed income and the CTA starts Host signup", async () => {
+test("multiple parking spots multiply the displayed per-spot income consistently", () => {
+  assert.deepEqual(estimate(12, 5, 3, 2), {monthly: 1558, annual: 18696});
+  assert.deepEqual(estimate(12, 5, 3, 3), {monthly: 2337, annual: 28044});
+  assert.deepEqual(estimate(30, 7, 10, 10), {monthly: 90930, annual: 1091160});
+  assert.deepEqual(estimate(5, 1, 0, 10), {monthly: 0, annual: 0});
+});
+
+test("the accessible parking-spot dropdown and sliders update the total and the CTA starts Host signup", async () => {
   const dom = new JSDOM("<div id='test-root'></div>", {url: "https://www.myparkshare.ca/host-calculator"});
   const saved = new Map(["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries({window: dom.window, document: dom.window.document, navigator: dom.window.navigator, IS_REACT_ACT_ENVIRONMENT: true})) Object.defineProperty(globalThis, key, {value, configurable: true, writable: true});
@@ -28,16 +35,32 @@ test("all three accessible sliders change the displayed income and the CTA start
   try {
     await act(async () => root.render(React.createElement(Estimator, {onGetStarted: () => starts++})));
     const sliders = [...document.querySelectorAll('input[type="range"]')];
-    assert.deepEqual(sliders.map(computeAccessibleName), ["Your hourly price", "Days available per week", "Expected booked hours per day"]);
+    assert.deepEqual(sliders.map(computeAccessibleName), ["Your hourly price per spot", "Days available per week", "Expected booked hours per day"]);
     assert.match(document.querySelector(".ps-income-monthly").textContent, /779/);
+    const spots = document.querySelector("select");
+    assert.equal(computeAccessibleName(spots), "Number of parking spots");
+    assert.equal(spots.value, "1");
+    assert.deepEqual([...spots.options].map(option => option.value), Array.from({length: 10}, (_, index) => String(index + 1)));
+    await act(async () => Simulate.change(spots, {target: {value: "2"}}));
+    assert.match(document.querySelector(".ps-income-monthly").textContent, /1,558/);
+    assert.match(document.querySelector(".ps-income-annual").textContent, /18,696/);
+    assert.match(document.querySelector(".ps-income-basis").textContent, /2 parking spots/);
     for (const [slider, value] of sliders.map((slider, i) => [slider, [10, 2, 4][i]])) {
       await act(async () => Simulate.change(slider, {target: {value: String(value)}}));
     }
+    assert.match(document.querySelector(".ps-income-monthly").textContent, /692/);
+    assert.match(document.querySelector(".ps-income-annual").textContent, /8,304/);
+    await act(async () => Simulate.change(spots, {target: {value: "10"}}));
+    assert.match(document.querySelector(".ps-income-monthly").textContent, /3,460/);
+    assert.match(document.querySelector(".ps-income-annual").textContent, /41,520/);
+    await act(async () => Simulate.change(spots, {target: {value: "1"}}));
     assert.match(document.querySelector(".ps-income-monthly").textContent, /346/);
     assert.match(document.querySelector(".ps-income-annual").textContent, /4,152/);
+    assert.match(document.querySelector(".ps-income-basis").textContent, /1 parking spot$/);
     assert.match(document.querySelector(".ps-income-basis").textContent, /Before fees and taxes/);
     await act(async () => Simulate.change(sliders[2], {target: {value: "0"}}));
     assert.match(document.querySelector(".ps-income-monthly").textContent, /\$0/);
+    assert.match(document.querySelector(".ps-income-annual").textContent, /\$0/);
     assert.equal(sliders[2].getAttribute("aria-valuetext"), "0 hours");
     await act(async () => Simulate.click(document.querySelector(".ps-income-action button")));
     assert.equal(starts, 1);
