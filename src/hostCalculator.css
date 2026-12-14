@@ -31,6 +31,10 @@
 .ps-income-field input[type="range"]::-moz-range-progress { height: 6px; border-radius: 6px; background: #0e1b2e; }
 .ps-income-field input[type="range"]::-moz-range-thumb { width: 19px; height: 19px; border: 3px solid #0e1b2e; border-radius: 50%; background: #ffc107; }
 .ps-income-help { margin: 4px 0 10px; color: #4d596b; font-size: .875rem; line-height: 1.6; }
+.ps-income-spots { margin: 18px 0 10px; padding-top: 18px; border-top: 1px solid #dce1e8; }
+.ps-income-spots label { display: block; margin-bottom: 8px; font-size: .875rem; font-weight: 600; }
+.ps-income-spots select { display: block; box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px 14px; border: 2px solid #0e1b2e; border-radius: 12px; background: #faf7f0; color: #0e1b2e; font: 500 1rem 'Poppins', sans-serif; cursor: pointer; }
+.ps-income-spots p { margin: 8px 0 0; color: #4d596b; font-size: .8125rem; line-height: 1.6; }
 .ps-income-action { padding: 6px 24px 12px; text-align: center; }
 .ps-income-action button { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #ffc107; color: #0e1b2e; font: 700 1rem 'Poppins', sans-serif; cursor: pointer; }
 .ps-income-action button:hover { background: #ffd04b; }
