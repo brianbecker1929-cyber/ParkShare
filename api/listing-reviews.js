@@ -32,7 +32,7 @@ export default async function handler(req, res) {
       .eq("listing_id", listingId).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     return res.status(200).json({ textAvailable, reviews: (data || []).map(row => ({
-      user: "ParkShare driver", rating: row.rating,
+      user: "MyParkShare driver", rating: row.rating,
       date: row.created_at ? new Date(row.created_at).toLocaleDateString("en-CA", { year: "numeric", month: "short", timeZone: "UTC" }) : "",
       text: textAvailable && typeof row.text === "string" ? row.text : "",
     })) });

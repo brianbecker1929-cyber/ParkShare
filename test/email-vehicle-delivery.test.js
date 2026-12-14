@@ -24,7 +24,7 @@ test(`all six delivered emails retain the vehicle and Spot ${chosenLabel} in a $
     STRIPE_SECRET_KEY: "sk_test_sample_only", STRIPE_WEBHOOK_SECRET: "whsec_sample_only",
     SUPABASE_URL: "https://sample.invalid", SUPABASE_ANON_KEY: "sample-anon",
     SUPABASE_SERVICE_ROLE_KEY: "sample-service", RESEND_API_KEY: "sample-resend",
-    CRON_SECRET: "sample-cron", EMAIL_FROM: "ParkShare <test@example.invalid>",
+    CRON_SECRET: "sample-cron", EMAIL_FROM: "MyParkShare <test@example.invalid>",
   };
   const savedEnv = Object.fromEntries(Object.keys(env).map(k => [k, process.env[k]]));
   Object.assign(process.env, env);

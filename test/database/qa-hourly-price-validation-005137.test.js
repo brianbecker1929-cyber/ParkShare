@@ -1,4 +1,4 @@
-// Disposable Postgres only. NEVER run against ParkShare-QA or production;
+// Disposable Postgres only. NEVER run against MyParkShare-QA or production;
 // the fixture intentionally resets public/auth test schemas.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

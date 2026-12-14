@@ -107,7 +107,7 @@ export default async function handler(req, res) {
       customer_email: user.email || undefined,
       line_items: [
         { price_data: { currency: "cad", unit_amount: subtotalCents, product_data: { name: `Additional time — ${listing.title}`, description: `${addedHours} additional hour${addedHours === 1 ? "" : "s"}` } }, quantity: 1 },
-        ...(serviceFeeCents > 0 ? [{ price_data: { currency: "cad", unit_amount: serviceFeeCents, product_data: { name: "ParkShare service fee" } }, quantity: 1 }] : []),
+        ...(serviceFeeCents > 0 ? [{ price_data: { currency: "cad", unit_amount: serviceFeeCents, product_data: { name: "MyParkShare service fee" } }, quantity: 1 }] : []),
       ],
       payment_intent_data: { application_fee_amount: serviceFeeCents, metadata },
       metadata,

@@ -1,6 +1,6 @@
 {
-  "name": "ParkShare",
-  "short_name": "ParkShare",
+  "name": "MyParkShare",
+  "short_name": "MyParkShare",
   "description": "Canada's driveway rental marketplace",
   "start_url": "/",
   "scope": "/",

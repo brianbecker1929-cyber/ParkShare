@@ -7,7 +7,7 @@ import { validateEventSubmission } from "../api/_event-submission.js";
 const valid = {
   organizerName: "Vaughan Festival Group",
   organizerEmail: "events@example.com",
-  eventName: "ParkShare Community Festival",
+  eventName: "MyParkShare Community Festival",
   category: "festival",
   venueName: "Community Square",
   address: "1 Test Street, Vaughan, ON",

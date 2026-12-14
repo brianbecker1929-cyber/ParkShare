@@ -59,7 +59,7 @@ export default function HostEarningsEstimator({onGetStarted}) {
         <p>Hourly price × expected booked hours per day × available days per week × 4.33 weeks. The monthly estimate is rounded to the nearest dollar; the annual estimate is 12 times that amount.</p>
         <p>This example assumes one parking space and the same booking pattern throughout the year. Fees, payment processing charges and taxes are not deducted.</p>
       </details>
-      <p className="ps-income-disclaimer">Illustrative estimate only. Actual bookings and earnings depend on location, pricing, availability and demand. ParkShare does not guarantee bookings or earnings.</p>
+      <p className="ps-income-disclaimer">Illustrative estimate only. Actual bookings and earnings depend on location, pricing, availability and demand. MyParkShare does not guarantee bookings or earnings.</p>
     </section>
   );
 }

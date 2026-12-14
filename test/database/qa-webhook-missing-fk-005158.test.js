@@ -1,5 +1,5 @@
 // Disposable CI PostgreSQL only. Fixture DROPS public/auth schemas.
-// Never point TEST_DATABASE_URL at ParkShare QA or production.
+// Never point TEST_DATABASE_URL at MyParkShare QA or production.
 import test, { describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

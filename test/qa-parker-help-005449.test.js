@@ -44,13 +44,13 @@ function harness() {
 test('BUG-005449 collapsed and expanded Parker help reserve document space instead of covering map/list/review actions', () => {
   const h = harness();
   for (const open of [false, true]) {
-    if (open) h.click('ParkShare help');
+    if (open) h.click('MyParkShare help');
     const root = h.render();
     assert.ok(!['fixed', 'absolute', 'sticky'].includes(root.props.style.position));
     assert.equal(root.props.style.width, '100%');
     assert.equal(root.props.style.boxSizing, 'border-box');
     assert.equal(root.props.style.gridTemplateColumns, 'minmax(0, 1fr) 60px');
-    const trigger = h.button('ParkShare help');
+    const trigger = h.button('MyParkShare help');
     assert.equal(trigger.props.onPointerDown, undefined, 'no drag offset can move help back over page actions');
     assert.equal(trigger.props.style.touchAction, 'manipulation');
     if (open) {
@@ -64,13 +64,13 @@ test('BUG-005449 collapsed and expanded Parker help reserve document space inste
 });
 
 test('Parker remains a named disclosure with its approved artwork and ordinary keyboard order', () => {
-  const h = harness(), closed = h.button('ParkShare help');
+  const h = harness(), closed = h.button('MyParkShare help');
   assert.equal(closed.props['aria-expanded'], false);
   assert.equal(closed.props.type, 'button');
   assert.equal(nodes(h.render(), n => n.props.role === 'region').length, 0);
-  assert.ok(React.Children.toArray(h.render().props.children).some(n => n.props?.['aria-label'] === 'ParkShare help'), 'preserves direct-child branding selector');
-  h.click('ParkShare help');
-  assert.equal(h.button('ParkShare help').props['aria-expanded'], true);
+  assert.ok(React.Children.toArray(h.render().props.children).some(n => n.props?.['aria-label'] === 'MyParkShare help'), 'preserves direct-child branding selector');
+  h.click('MyParkShare help');
+  assert.equal(h.button('MyParkShare help').props['aria-expanded'], true);
   assert.equal(h.find(n => n.props.role === 'region').props.id, closed.props['aria-controls']);
   assert.equal(h.find(n => n.type === 'img' && n.props.alt === 'Parker').props.src, '/parker/parker-icon.png');
   let prevented = false; h.render().props.onKeyDown({key: 'Tab', preventDefault() { prevented = true; }});
@@ -78,7 +78,7 @@ test('Parker remains a named disclosure with its approved artwork and ordinary k
 });
 
 test('all FAQ answers and return-to-topic focus survive the change from floating overlay to page section', () => {
-  const h = harness(); h.click('ParkShare help');
+  const h = harness(); h.click('MyParkShare help');
   for (const topic of topics) {
     h.click(topic.q);
     assert.ok(text(h.render()).includes(topic.a));
@@ -90,19 +90,19 @@ test('all FAQ answers and return-to-topic focus survive the change from floating
 });
 
 test('Help and Contact retain their original page callbacks', () => {
-  const h = harness(); h.click('ParkShare help'); h.click('View all Help & FAQ →');
+  const h = harness(); h.click('MyParkShare help'); h.click('View all Help & FAQ →');
   h.click(topics[0].q); h.click('Still need help? Contact Us →'); h.click('View all Help & FAQ →');
   assert.equal(h.help, 2); assert.equal(h.contact, 1);
 });
 
 test('close, toggle and Escape reset the answer and return focus to Parker', () => {
   for (const mode of ['close', 'toggle', 'Escape']) {
-    const h = harness(); h.click('ParkShare help'); h.click(topics[1].q);
+    const h = harness(); h.click('MyParkShare help'); h.click(topics[1].q);
     if (mode === 'Escape') { let prevented = false; h.render().props.onKeyDown({key: 'Escape', preventDefault() { prevented = true; }}); assert.equal(prevented, true); h.render(); }
-    else h.click(mode === 'close' ? 'Close Parker help' : 'ParkShare help');
-    assert.equal(h.button('ParkShare help').props['aria-expanded'], false);
-    assert.equal(h.active, 'ParkShare help');
-    h.click('ParkShare help'); assert.ok(text(h.render()).includes(topics[0].q)); assert.ok(!text(h.render()).includes(topics[1].a));
+    else h.click(mode === 'close' ? 'Close Parker help' : 'MyParkShare help');
+    assert.equal(h.button('MyParkShare help').props['aria-expanded'], false);
+    assert.equal(h.active, 'MyParkShare help');
+    h.click('MyParkShare help'); assert.ok(text(h.render()).includes(topics[0].q)); assert.ok(!text(h.render()).includes(topics[1].a));
   }
 });
 

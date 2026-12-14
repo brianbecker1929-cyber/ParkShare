@@ -14,7 +14,7 @@ const listing = {
   lng: -79.3832,
 };
 
-test("Uber ride links prefill the confirmed ParkShare location", () => {
+test("Uber ride links prefill the confirmed MyParkShare location", () => {
   const url = new URL(buildRideshareUrl("uber", listing, { uberClientId: "parkshare-client" }));
   const pickup = JSON.parse(url.searchParams.get("pickup"));
 
@@ -25,7 +25,7 @@ test("Uber ride links prefill the confirmed ParkShare location", () => {
   assert.equal(pickup.addressLine2, listing.address);
 });
 
-test("Lyft ride links prefill the confirmed ParkShare coordinates", () => {
+test("Lyft ride links prefill the confirmed MyParkShare coordinates", () => {
   const url = new URL(buildRideshareUrl("lyft", listing, { lyftClientId: "parkshare-client" }));
 
   assert.equal(url.origin + url.pathname, "https://ride.lyft.com/u");

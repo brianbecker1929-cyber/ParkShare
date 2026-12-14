@@ -15,18 +15,18 @@ test("offers an all-cuisines choice and common cuisine filters", () => {
   assert.ok(RESTAURANT_CUISINES.some(option => option.value === "vegetarian_restaurant"));
 });
 
-test("normalizes Google Place restaurant fields for ParkShare", () => {
+test("normalizes Google Place restaurant fields for MyParkShare", () => {
   assert.deepEqual(
     normalizeRestaurantPlace({
       id: "place-123",
-      displayName: "ParkShare Bistro",
+      displayName: "MyParkShare Bistro",
       formattedAddress: "18 Centre Street, Vaughan, ON",
       primaryTypeDisplayName: "Italian restaurant",
       location: { lat: () => 43.8, lng: () => -79.5 },
     }),
     {
       id: "place-123",
-      name: "ParkShare Bistro",
+      name: "MyParkShare Bistro",
       address: "18 Centre Street, Vaughan, ON",
       cuisine: "Italian restaurant",
       lat: 43.8,

@@ -35,7 +35,7 @@ export function publicDiscoveryListing(listing, reviews = []) {
     rating: listing.review_count == null ? (ratings.length ? ratings.reduce((a,b) => a+b,0) / ratings.length : 0) : Number(listing.rating),
     reviewCount: listing.review_count == null ? ratings.length : Number(listing.review_count),
     ...(listing.time_zone ? { timeZone: listing.time_zone } : {}),
-    host: "ParkShare Host",
+    host: "MyParkShare Host",
     bookingStatus: normalizeBookingStatus(listing.bookingStatus),
     locationPrecision: "exact",
   };

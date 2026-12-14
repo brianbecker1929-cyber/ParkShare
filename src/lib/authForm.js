@@ -10,7 +10,7 @@ export { MIN_NEW_PASSWORD_LENGTH, emptyAuthForm, isUnconfirmedEmailError, signup
 export function validateNewPassword(password) {
   if (typeof password !== "string" || password.length < MIN_NEW_PASSWORD_LENGTH) return `Use at least ${MIN_NEW_PASSWORD_LENGTH} characters`;
   // Bound estimator work for pasted secrets. The full secret remains unchanged.
-  if (zxcvbn(password.slice(0, 100), ["ParkShare", "parkshare"]).score < 3) return "Choose a less predictable password. Avoid common passwords, sequences and repeated words; try several unrelated words.";
+  if (zxcvbn(password.slice(0, 100), ["MyParkShare", "parkshare"]).score < 3) return "Choose a less predictable password. Avoid common passwords, sequences and repeated words; try several unrelated words.";
   return null;
 }
 

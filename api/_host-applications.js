@@ -47,7 +47,7 @@ export function createHostApplicationsHandler({db,requireUser,stripe,buildEmailP
       const user=await requireUser(req,res);if(!user)return;
       const reviewer=canReviewHostApplications(user),query=req.query||{},input=req.body||{};
       if(req.method==='GET'){
-        const reviewing=query.review==='1';if(reviewing&&!reviewer)throw new ApplicationError(403,'Sign in with your ParkShare approval account.');
+        const reviewing=query.review==='1';if(reviewing&&!reviewer)throw new ApplicationError(403,'Sign in with your MyParkShare approval account.');
         if(!query.id){const rows=await applicationRpc(db,'list',user.id,null,{review:reviewing,status:['submitted','approved','rejected','all'].includes(query.status)?query.status:'submitted'});return res.status(200).json({applications:rows||[]});}
         const a=await applicationRpc(db,'get',user.id,applicationId(query.id));
         if(query.document==='1'){
@@ -65,7 +65,7 @@ export function createHostApplicationsHandler({db,requireUser,stripe,buildEmailP
         return res.status(200).json({application:{...view(a),listing:a.listing_payload,photos,host_name:reviewer?a.host_name:undefined,host_email:reviewer?a.host_email:undefined}});
       }
       if(input.action==='review'){
-        if(!reviewer)throw new ApplicationError(403,'Sign in with your ParkShare approval account.');
+        if(!reviewer)throw new ApplicationError(403,'Sign in with your MyParkShare approval account.');
         const id=applicationId(input.id),a=await applicationRpc(db,'get',user.id,id);
         if(!['approved','rejected'].includes(input.decision))throw new ApplicationError(400,'Choose approve or reject.');
         const note=typeof input.note==='string'?input.note.trim():'';
@@ -120,8 +120,8 @@ export function createHostApplicationsHandler({db,requireUser,stripe,buildEmailP
         return res.status(200).json({application:view(result)});
       }
       const origin=getOrigin(req);
-      const notification=buildEmailPayload({to:HOST_APPLICATION_REVIEW_EMAIL,subject:`ParkShare Host application ${id.slice(0,8)} — approval required`,
-        html:`<h2>New ParkShare Host application</h2><p>A completed driveway application is awaiting ParkShare staff review. No listing is live yet.</p><p><a href="${origin}/host-applications?application=${id}">Sign in to review the application</a></p><p>Review the listing and privately stored ownership document, then choose Approve and publish or Request corrections. Documents are not attached to this email.</p>`});
+      const notification=buildEmailPayload({to:HOST_APPLICATION_REVIEW_EMAIL,subject:`MyParkShare Host application ${id.slice(0,8)} — approval required`,
+        html:`<h2>New MyParkShare Host application</h2><p>A completed driveway application is awaiting MyParkShare staff review. No listing is live yet.</p><p><a href="${origin}/host-applications?application=${id}">Sign in to review the application</a></p><p>Review the listing and privately stored ownership document, then choose Approve and publish or Request corrections. Documents are not attached to this email.</p>`});
       const submitted=await applicationRpc(db,'submit',user.id,id,{requestId:identity.requestId,hash:identity.hash,propertyKey:key,listing,notification});
       if(submitted.rejected)return res.status(400).json({error:submitted.error,safeToDiscard:true});
       try{await deliverHostApplicationNotifications(db,sendEmailPayload,{id,limit:1});}catch{/* The durable queue retries without creating another application. */}

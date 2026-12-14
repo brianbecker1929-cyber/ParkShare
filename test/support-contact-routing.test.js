@@ -14,12 +14,12 @@ test("contact-form customer replies go to the submitted customer address", () =>
   const payload = buildEmailPayload({
     to: SUPPORT_EMAIL,
     replyTo: "customer@example.com",
-    subject: "ParkShare Support: Booking — PK-123",
+    subject: "MyParkShare Support: Booking — PK-123",
     html: "<p>Booking support request</p>",
   });
   assert.deepEqual(payload.to, [SUPPORT_EMAIL]);
   assert.equal(payload.reply_to, "customer@example.com");
-  assert.equal(payload.subject, "ParkShare Support: Booking — PK-123");
+  assert.equal(payload.subject, "MyParkShare Support: Booking — PK-123");
   assert.equal(payload.html, "<p>Booking support request</p>");
 });
 

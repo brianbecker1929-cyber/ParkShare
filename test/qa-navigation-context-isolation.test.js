@@ -11,7 +11,7 @@ const currentStart=source.indexOf('function navigationDestination(');
 let code;
 if(currentStart>=0)code=source.slice(currentStart,source.indexOf('// ─── App ─',currentStart));
 else{
- const a=source.indexOf('  const previewParkingRoute = (listing) => {',source.indexOf('export default function App(')),b=source.indexOf('  // Restore the selected ParkShare page',a);
+ const a=source.indexOf('  const previewParkingRoute = (listing) => {',source.indexOf('export default function App(')),b=source.indexOf('  // Restore the selected MyParkShare page',a);
  // Execute the old root's actual state and callbacks to reproduce its races.
  code='function useParkingNavigation(user,preferredNavigationProvider,setPreferredNavigationProvider){const [navigationRequest,setNavigationRequest]=useState(null);'+source.slice(a,b)+';return {request:navigationRequest,preview:previewParkingRoute,navigate:navigateToParking,changeApp:changeNavigationApp,choose:chooseNavigationProvider,close:()=>setNavigationRequest(null),clear:()=>setNavigationRequest(null)};}';
 }

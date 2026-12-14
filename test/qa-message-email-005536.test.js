@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-process.env.EMAIL_FROM = 'ParkShare <qa@example.invalid>';
+process.env.EMAIL_FROM = 'MyParkShare <qa@example.invalid>';
 process.env.SUPABASE_URL = 'https://message-fixture.invalid';
 process.env.APP_URL = 'https://qa.example.invalid';
 const {processMessageEmail, processMessageNotifications} = await import('../api/_message-email-delivery.js');

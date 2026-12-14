@@ -102,7 +102,7 @@ test('rebuilding replaces public markup/JSON-LD and preserves the hydrated home,
 
 test('llms.txt is a concise public Markdown overview with one H1 and canonical links, referenced from robots', async () => {
   const text = await readFile(new URL('public/llms.txt', root), 'utf8');
-  assert.equal([...text.matchAll(/^# /gm)].length, 1); assert.match(text, /^# ParkShare\n\n>/);
+  assert.equal([...text.matchAll(/^# /gm)].length, 1); assert.match(text, /^# MyParkShare\n\n>/);
   for (const path of ['/parking', '/hosts', '/drivers', '/help', '/terms', '/privacy']) assert.ok(text.includes('https://www.myparkshare.ca' + path));
   assert.match(text, /final price.*checkout/); assert.doesNotMatch(text, /<html|sk_live_|Bearer |guaranteed income/);
   assert.match(await readFile(new URL('public/robots.txt', root), 'utf8'), /https:\/\/www\.myparkshare\.ca\/llms\.txt/);

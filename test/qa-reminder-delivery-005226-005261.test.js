@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 process.env.RESEND_API_KEY = 'sample-reminder-key';
-process.env.EMAIL_FROM = 'ParkShare <test@example.invalid>';
+process.env.EMAIL_FROM = 'MyParkShare <test@example.invalid>';
 const { deliverReminder } = await import('../api/_reminder-delivery.js');
 const originalFetch = globalThis.fetch;
 const now = Date.now();

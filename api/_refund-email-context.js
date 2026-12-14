@@ -21,7 +21,7 @@ export function refundEmailContext({booking, refund, extension}) {
     partial = Number(refund.amount_cents) < moneyCents(extensionPayment ? extension?.added_amount : booking.total);
   } catch { /* Legacy missing totals retain neutral wording, never "full refund". */ }
   const kind = `${partial ? 'partial ' : ''}${extensionPayment ? 'extension refund' : 'refund'}`;
-  const actors = {driver:'Driver', host:'Host', support:'ParkShare Support', system:'ParkShare system'};
+  const actors = {driver:'Driver', host:'Host', support:'MyParkShare Support', system:'MyParkShare system'};
   const actor = Object.hasOwn(actors, booking.cancelled_by) ? actors[booking.cancelled_by] : 'Not recorded';
   const reason = typeof booking.cancellation_reason === 'string' ? booking.cancellation_reason.trim().slice(0,500) : '';
   return {

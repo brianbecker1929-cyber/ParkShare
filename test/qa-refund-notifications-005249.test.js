@@ -7,7 +7,7 @@ process.env.SUPABASE_ANON_KEY='synthetic';
 process.env.SUPABASE_SERVICE_ROLE_KEY='synthetic';
 process.env.STRIPE_SECRET_KEY='sk_test_synthetic';
 process.env.RESEND_API_KEY='synthetic';
-process.env.EMAIL_FROM='ParkShare <test@example.invalid>';
+process.env.EMAIL_FROM='MyParkShare <test@example.invalid>';
 process.env.CRON_SECRET='synthetic-cron';
 const {processRefundEmail}=await import('../api/_refund-email-delivery.js');
 const {refundConfirmedHtml}=await import('../api/_email.js');
@@ -97,11 +97,11 @@ for (const audience of ['driver','host']) test(`${audience} rejected-checkout re
   if(audience==='driver'){assert.ok(!html.includes(state.listing.address));assert.ok(html.includes('address withheld'));}
   else assert.ok(html.includes(state.listing.address));
 });
-for(const audience of ['driver','host']) for(const [cancelledBy,label] of [['driver','Driver'],['host','Host'],['support','ParkShare Support'],['system','ParkShare system'],[null,'Not recorded']]) test(`${audience} receipt identifies recorded ${label} canceller without guessing from the recipient`,async()=>{
+for(const audience of ['driver','host']) for(const [cancelledBy,label] of [['driver','Driver'],['host','Host'],['support','MyParkShare Support'],['system','MyParkShare system'],[null,'Not recorded']]) test(`${audience} receipt identifies recorded ${label} canceller without guessing from the recipient`,async()=>{
   const {db,state}=fixture({audience,cancelledBy,reason:'Event was rescheduled'});await processRefundEmail(db,state.job);
   const {html,subject}=state.calls[0].payload;
   assert.ok(html.includes(`Cancelled by: ${label}.`));assert.ok(html.includes('Cancellation reason: Event was rescheduled'));
-  assert.equal(subject,'Booking PK-42 cancelled — refund confirmed');assert.match(html,/<title>ParkShare — Booking cancelled — refund confirmed<\/title>/);
+  assert.equal(subject,'Booking PK-42 cancelled — refund confirmed');assert.match(html,/<title>MyParkShare — Booking cancelled — refund confirmed<\/title>/);
 });
 test('missing attribution and reason are stated honestly; recorded HTML and placeholder-looking text remain literal',async()=>{
   for(const reason of [null,'','   ']){

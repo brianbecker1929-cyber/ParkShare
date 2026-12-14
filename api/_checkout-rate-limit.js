@@ -7,7 +7,7 @@ const limits = {
 // Only accept the small, versioned refusal produced by our hold RPC. Never
 // display arbitrary database errors, details, account IDs or provider text.
 export function checkoutRateLimit(error, now = Date.now()) {
-  const fallback = { error: "You've reached a temporary parking checkout limit. Please try again later or contact ParkShare support.", code: "checkout_rate_limited" };
+  const fallback = { error: "You've reached a temporary parking checkout limit. Please try again later or contact MyParkShare support.", code: "checkout_rate_limited" };
   if (error?.code !== "P0058" || typeof error.details !== "string" || error.details.length > 1024) return fallback;
   let detail;
   try { detail = JSON.parse(error.details); } catch { return fallback; }

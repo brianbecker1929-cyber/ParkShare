@@ -30,7 +30,7 @@ export default async function handler(req,res){
       :res.status(listing.replayed?200:201).json({listing});
     const existing=await publish(null);
     if(existing)return respond(existing);
-    return res.status(409).json({error:'New listings require a completed application and ParkShare staff approval. Refresh the page to submit your application.',code:'host_application_required'});
+    return res.status(409).json({error:'New listings require a completed application and MyParkShare staff approval. Refresh the page to submit your application.',code:'host_application_required'});
 
   }catch(error){
     if(error?.code==='P0061')return res.status(409).json({error:'This publication request belongs to different listing details. Check your Host Dashboard before continuing.'});

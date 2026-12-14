@@ -12,7 +12,7 @@ import {
 
 const festival = {
   id: 42,
-  source: "ParkShare organizer submission",
+  source: "MyParkShare organizer submission",
   name: "Vaughan Food Festival",
   category: "festival",
   venue_name: "Vaughan Civic Centre",
@@ -25,7 +25,7 @@ const festival = {
   status: "published",
 };
 
-test("normalizes a licensed event row for ParkShare discovery", () => {
+test("normalizes a licensed event row for MyParkShare discovery", () => {
   const event = normalizeEventRow(festival);
   assert.equal(event.id, 42);
   assert.equal(event.venueName, "Vaughan Civic Centre");
@@ -38,7 +38,7 @@ test("offers the approved event filters", () => {
 });
 
 test("filters events by name, venue, category, and local event date", () => {
-  const concert = { ...festival, id: 43, name: "ParkShare Live", category: "concert", venue_name: "Toronto Music Hall" };
+  const concert = { ...festival, id: 43, name: "MyParkShare Live", category: "concert", venue_name: "Toronto Music Hall" };
   assert.deepEqual(filterEvents([concert, festival], { query: "Vaughan", category: "festival" }).map(event => event.id), [42]);
   assert.deepEqual(filterEvents([concert, festival], { query: "Music Hall", category: "concert" }).map(event => event.id), [43]);
   assert.deepEqual(filterEvents([festival], { date: "2026-09-12" }).map(event => event.id), [42]);

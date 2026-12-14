@@ -173,7 +173,7 @@ export default async function handler(req, res) {
       });
       // Roles belong to this listing relationship, not a profile's global role.
       const partyRole = listingResult.data?.host_id === otherId ? "Host"
-        : listingResult.data?.host_id === user.id ? "Driver" : "ParkShare user";
+        : listingResult.data?.host_id === user.id ? "Driver" : "MyParkShare user";
       conversations.push({
         id: `${row.listing_id}-${row.booking_id || "listing"}-${otherId}`,
         listingId: row.listing_id,

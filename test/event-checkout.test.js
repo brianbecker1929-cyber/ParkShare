@@ -6,7 +6,7 @@ const checkout = readFileSync(new URL("../api/create-checkout-session.js", impor
 const webhook = readFileSync(new URL("../api/stripe-webhook.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase-migration-008-events.sql", import.meta.url), "utf8");
 
-test("checkout validates an event against ParkShare data instead of trusting browser details", () => {
+test("checkout validates an event against MyParkShare data instead of trusting browser details", () => {
   assert.match(checkout, /const eventId =/);
   assert.match(checkout, /from\("events"\)/);
   assert.match(checkout, /eq\("status", "published"\)/);

@@ -5,7 +5,7 @@ export default bookingTicketTemplate({
   name: "[HOST_NAME]", message: "[DRIVER_NAME] has paid for extra time in your driveway.",
   status: "Parking extension confirmed", reference: "Reservation #[CONFIRMATION_NUMBER]",
   addressLabel: "Your property",
-  portrait: "[HOST_PORTRAIT_URL]", portraitAlt: "William supporting ParkShare Hosts",
+  portrait: "[HOST_PORTRAIT_URL]", portraitAlt: "William supporting MyParkShare Hosts",
   leftLabel: "Time added", leftValue: "+[ADDED_TIME]", leftDate: "Same space · [SPOT_LABEL]",
   rightLabel: "New departure", rightValue: "[NEW_END_TIME]", rightDate: "[NEW_END_DATE_FULL]",
   partyLabel: "Driver", partyName: "[DRIVER_NAME]", location: false,

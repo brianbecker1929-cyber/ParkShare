@@ -5,7 +5,7 @@ import {buildPaymentAlert, createPaymentAlertReporter, paymentAlertConfiguration
 import {drainPaymentAlerts, processPaymentAlert} from '../api/_payment-alert-worker.js';
 
 const qa = () => ({PAYMENT_ALERTS_ENABLED:'true',PAYMENT_ALERTS_ENVIRONMENT:'qa',PAYMENT_ALERT_EMAIL_TO:'operator@example.invalid',
-  EMAIL_FROM:'ParkShare <alerts@myparkshare.ca>',RESEND_API_KEY:'re_synthetic_only',SUPABASE_SERVICE_ROLE_KEY:'synthetic_service_only',
+  EMAIL_FROM:'MyParkShare <alerts@myparkshare.ca>',RESEND_API_KEY:'re_synthetic_only',SUPABASE_SERVICE_ROLE_KEY:'synthetic_service_only',
   STRIPE_SECRET_KEY:'sk_test_synthetic_only',VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC',
   SUPABASE_URL:'https://heqxirlsorcztsawaldg.supabase.co'});
 const incident = () => ({eventId:'evt_synthetic',sessionId:'cs_test_synthetic',connectedAccountId:'acct_synthetic',livemode:false});
@@ -76,7 +76,7 @@ test('one approved recipient, explicit verified-domain sender and service-only q
   for(const patch of [{PAYMENT_ALERT_EMAIL_TO:''},{PAYMENT_ALERT_EMAIL_TO:'one@example.invalid,two@example.invalid'},
     {PAYMENT_ALERT_EMAIL_TO:'one@example.invalid\r\nBcc: two@example.invalid'},{EMAIL_FROM:'alerts@example.invalid'},
     {RESEND_API_KEY:''},{SUPABASE_SERVICE_ROLE_KEY:''},{EMAIL_FROM:'alerts@myparkshare.ca>'},
-    {EMAIL_FROM:'<alerts@myparkshare.ca'},{EMAIL_FROM:'ParkShare <alerts@myparkshare.ca>\nBcc: hidden@example.invalid'}]){
+    {EMAIL_FROM:'<alerts@myparkshare.ca'},{EMAIL_FROM:'MyParkShare <alerts@myparkshare.ca>\nBcc: hidden@example.invalid'}]){
     const f=transport({...qa(),...patch});assert.equal((await f.reporter('webhook_processing_failed',incident())).status,'configuration_missing');assert.equal(f.rpcCalls.length,0);}
 });
 test('enqueue is durable before delivery and completed jobs do not resend after the provider cache expires',async()=>{

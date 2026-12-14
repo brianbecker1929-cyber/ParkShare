@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { PARKSHARE_ROUTES, getRouteForState, getRouteFromPath, normalizePathname } from "../src/lib/routes.js";
 
-test("every ParkShare screen has a unique durable path", () => {
+test("every MyParkShare screen has a unique durable path", () => {
   const paths = PARKSHARE_ROUTES.map(route => route.path);
   assert.equal(new Set(paths).size, paths.length);
   assert.equal(getRouteForState("app", "Browse").path, "/parking");

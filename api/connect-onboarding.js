@@ -31,7 +31,7 @@ export default async function handler(req, res) {
         country: "CA",
         email: profile.email || user.email,
         business_profile: {
-          product_description: "Short-term parking spaces offered through the ParkShare marketplace",
+          product_description: "Short-term parking spaces offered through the MyParkShare marketplace",
           url: process.env.APP_URL || undefined,
         },
         metadata: {

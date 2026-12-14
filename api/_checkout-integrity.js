@@ -21,7 +21,7 @@ export function verifyPaidCheckout({
   must(eventAccount === expectedConnectedAccountId && eventAccount === actualHostAccountId,
     "Payment was submitted through an unrelated connected account");
   must(session?.id === expectedSessionId && session?.mode === "payment",
-    "Checkout Session is not one ParkShare registered");
+    "Checkout Session is not one MyParkShare registered");
   must(session.payment_status === "paid", "Checkout Session is not paid");
   must(session.currency === "cad", "Unexpected Checkout Session currency");
   must(Number.isSafeInteger(expectedTotalCents) && expectedTotalCents >= 50,
@@ -40,7 +40,7 @@ export function verifyPaidCheckout({
     && paymentIntent.amount_received === expectedTotalCents,
     "PaymentIntent settlement does not match the trusted total");
   must(paymentIntent.application_fee_amount === expectedApplicationFeeCents,
-    "ParkShare application fee is different from the trusted amount");
+    "MyParkShare application fee is different from the trusted amount");
   return { paymentIntentId, chargeId: typeof paymentIntent.latest_charge === "string"
     ? paymentIntent.latest_charge : paymentIntent.latest_charge?.id || null };
 }

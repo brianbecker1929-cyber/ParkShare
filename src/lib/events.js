@@ -50,7 +50,7 @@ export function normalizeEventRow(row) {
     startsAt: start.toISOString(),
     endsAt: end && !Number.isNaN(end.getTime()) && end > start ? end.toISOString() : null,
     timezone: eventTimezone(row.timezone),
-    source: String(row.source || "ParkShare event partner").trim(),
+    source: String(row.source || "MyParkShare event partner").trim(),
     sourceUrl: String(row.source_url || row.sourceUrl || "").trim(),
     imageUrl: String(row.image_url || row.imageUrl || "").trim(),
     accessNotes: String(row.access_notes || row.accessNotes || "").trim(),
