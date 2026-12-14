@@ -2,6 +2,7 @@
 // website header and footer. This runs before Vite's production build so
 // public/email/parkshare-signature-logo.png is served by Vercel as a static
 // asset. Keep the website's approved WebP unchanged.
+import "./prepare-brand-logo.mjs";
 import sharp from "sharp";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
