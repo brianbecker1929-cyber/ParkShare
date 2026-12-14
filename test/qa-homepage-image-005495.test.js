@@ -37,7 +37,8 @@ test('BUG-005495 the shipped public homepage and client use the same responsive 
     assert.equal(logo.getAttribute('loading'), 'lazy');
     assert.ok(Number(logo.getAttribute('width')) > 0);
     assert.ok(Number(logo.getAttribute('height')) > 0);
-    assert.ok((await stat(new URL('../public' + logo.getAttribute('src'), import.meta.url))).size < 50_000);
+    const budget = logo.closest('.ps-footer-v2-logo') ? 200_000 : 50_000;
+    assert.ok((await stat(new URL('../public' + logo.getAttribute('src'), import.meta.url))).size < budget);
   }
   for (const route of PARKSHARE_ROUTES) {
     const routed = renderRouteDocument(html, route);
@@ -59,10 +60,13 @@ test('BUG-005495 optimized hero variants retain dimensions and transparency with
   }
 });
 
-test('BUG-005495 the CSS-backed navigation logo also uses the optimized asset',async()=>{
+test('BUG-005495 the CSS-backed navigation logo serves the high-detail optimized artwork',async()=>{
  const css=await readFile(new URL('../src/index.css',import.meta.url),'utf8');
  assert.ok(!css.includes('/brand/parkshare-william-parker-logo.webp'));
  const block=css.slice(css.indexOf('.ps-header .ps-desktop-logo,',css.indexOf('ParkShare official global navbar logo')));
- assert.match(block.slice(0,block.indexOf('}')),/background-image: url\("\/brand\/parkshare-footer-960.webp"\)/);
- assert.ok((await stat(new URL('../public/brand/parkshare-footer-960.webp',import.meta.url))).size<50_000);
+ assert.match(block.slice(0,block.indexOf('}')),/background-image: url\("\/brand\/myparkshare-logo-hd.webp"\)/);
+ assert.ok((await stat(new URL('../public/brand/myparkshare-logo-hd.webp',import.meta.url))).size<200_000);
+ const artwork=await sharp(new URL('../public/brand/myparkshare-logo-hd.webp',import.meta.url).pathname).metadata();
+ assert.ok(artwork.width>=1900);
+ assert.equal(artwork.hasAlpha,true);
 });

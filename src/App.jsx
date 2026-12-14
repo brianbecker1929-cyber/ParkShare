@@ -7694,7 +7694,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
         {/* Modal header */}
         <div style={{ background: "linear-gradient(135deg, "+C.navy+", #33465A)", padding: "24px 24px 18px", textAlign: "center", position: "relative" }}>
           <div style={{ fontFamily: "'Poppins', sans-serif", fontSize: 26, fontWeight: 700, color: C.white, marginBottom: 4 }}>
-            <img src="/brand/parkshare-footer-480.webp" width="1440" height="615" alt="MyParkShare" style={{ display: "block", width: "100%", maxWidth: 240, height: "auto", margin: "0 auto 8px" }} />
+            <img src="/brand/myparkshare-logo-hd.webp" width="1919" height="820" alt="MyParkShare" style={{ display: "block", width: "100%", maxWidth: 240, height: "auto", margin: "0 auto 8px" }} />
           </div>
           <div style={{ fontSize: 13, color: "rgba(255,255,255,0.65)" }}>
             {screen === "landing" && "Welcome — sign in or create an account"}
@@ -8048,7 +8048,7 @@ function HomeFooter({ onLegalClick, onContactClick, onTrustClick, onAboutClick, 
       <div className="ps-footer-v2-inner">
         <div className="ps-footer-v2-brand">
           <button className="ps-footer-v2-logo" onClick={onAboutClick} aria-label="About MyParkShare">
-            <img src="/brand/parkshare-footer-480.webp" srcSet="/brand/parkshare-footer-480.webp 480w, /brand/parkshare-footer-960.webp 960w" sizes="(max-width: 820px) 180px, 220px" width="1440" height="615" alt="MyParkShare" loading="lazy" decoding="async" />
+            <img src="/brand/myparkshare-logo-hd.webp" width="1919" height="820" alt="MyParkShare" loading="lazy" decoding="async" />
           </button>
           <p>Share your space. Find your place.</p>
           <div className="ps-footer-v2-social" aria-label="MyParkShare social channels">
@@ -8307,7 +8307,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
       {dashboardMobileHeader && (
         <div className="ps-dashboard-mobile-header-row">
           <button onClick={onLogoClick} aria-label="MyParkShare home" style={{ width: 190, maxWidth: "62vw", minHeight: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "flex-start" }}>
-            <img src="/brand/parkshare-william-parker-logo.webp" alt="MyParkShare" style={{ display: "block", width: "100%", height: 80, objectFit: "contain", objectPosition: "left center" }} />
+            <img src="/brand/myparkshare-logo-hd.webp" alt="MyParkShare" style={{ display: "block", width: "100%", height: 80, objectFit: "contain", objectPosition: "left center" }} />
           </button>
           <button onClick={() => setDashboardMenuOpen(v => !v)} aria-label="Open account and navigation menu" aria-expanded={dashboardMenuOpen} style={{ width: 44, height: 44, borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardMenuOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 22, lineHeight: 1, cursor: "pointer" }}>{dashboardMenuOpen ? "×" : "☰"}</button>
         </div>
@@ -8654,7 +8654,7 @@ function NotFoundPage() {
   return (
     <div style={{minHeight: "100vh", background: C.warmWhite, color: C.navy, fontFamily: "'Poppins', sans-serif"}}>
       <header style={{background: C.navy, padding: 24, textAlign: "center"}}>
-        <a href="/" aria-label="MyParkShare home"><img src="/brand/parkshare-william-parker-logo.webp" alt="MyParkShare" style={{width: "100%", maxWidth: 300, height: "auto"}} /></a>
+        <a href="/" aria-label="MyParkShare home"><img src="/brand/myparkshare-logo-hd.webp" alt="MyParkShare" style={{width: "100%", maxWidth: 300, height: "auto"}} /></a>
       </header>
       <main id="main-content" tabIndex={-1} style={{maxWidth: 640, margin: "0 auto", padding: "56px 24px"}}>
         <p style={{fontWeight: 800}}>404</p>

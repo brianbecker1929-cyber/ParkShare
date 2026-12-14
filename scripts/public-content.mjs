@@ -83,7 +83,7 @@ export async function createPublicRenderer() {
         finally { globalThis.fetch = oldFetch; }
         if (route.screen === 'app') {
           const guide = questions.slice(0, 4).map(({q,a}) => `<h2>${escapeHtml(q)}</h2><p>${escapeHtml(a)}</p>`).join('');
-          html = `<header data-public-header=""><a href="/" aria-label="MyParkShare home"><img src="/brand/parkshare-william-parker-logo.webp" alt="MyParkShare" width="300"></a></header><main id="main-content">${route.tab === 'Browse' ? '<h1>Find Parking</h1>' : ''}<p>${escapeHtml(route.description)}</p>${html}<section aria-label="Parking guide">${guide}</section><p>Enable JavaScript to search current listings and check live availability. Hosts set their rates; review the final price at checkout.</p></main>`;
+          html = `<header data-public-header=""><a href="/" aria-label="MyParkShare home"><img src="/brand/myparkshare-logo-hd.webp" alt="MyParkShare" width="300"></a></header><main id="main-content">${route.tab === 'Browse' ? '<h1>Find Parking</h1>' : ''}<p>${escapeHtml(route.description)}</p>${html}<section aria-label="Parking guide">${guide}</section><p>Enable JavaScript to search current listings and check live availability. Hosts set their rates; review the final price at checkout.</p></main>`;
         }
         if (route.path === '/help') {
           const answers = '<section data-public-faq=""><h2>Questions and answers</h2>' + questions.map(({q,a}) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join('') + '</section>';
