@@ -97,7 +97,7 @@ button, input { font: inherit; }
 .ps-pricing-date-grid input { display: block; min-width: 0; width: 100%; max-width: 100%; min-height: 43px; margin-bottom: 7px; padding: 8px 9px; border: 1px solid #B8C3CC; border-radius: 9px; background: #FFF; color: #0E1B2E; font-size: 11px; line-height: 1.5; }
 .ps-pricing-time-zone { font-size: 10px; margin: 5px 0 15px; color: #627080; }
 .ps-pricing-duration-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
-.ps-pricing-duration-choices button { min-height: 40px; padding: 8px 3px; background: #FFF; color: #0E1B2E; border: 1.5px solid #CBD2D8; border-radius: 9px; font-size: 10px; font-weight: 600; }
+.ps-pricing-duration-choices button { min-height: 44px; padding: 8px 3px; background: #FFF; color: #0E1B2E; border: 1.5px solid #CBD2D8; border-radius: 9px; font-size: 10px; font-weight: 600; }
 .ps-pricing-duration-choices button[aria-pressed="true"] { background: #FFF0BB; border-color: #0E1B2E; }
 .ps-pricing-duration-choices button:enabled:hover { border-color: #0E1B2E; background: #FFF7DF; }
 .ps-pricing-duration-choices button:disabled { opacity: .4; }
@@ -177,6 +177,7 @@ button, input { font: inherit; }
   .ps-pricing-money-input input { font-size: 18px; }
   .ps-pricing-money-input > span:first-child { font-size: 14px; }
   .ps-pricing-rate-unit { font-size: 8px; }
+  .ps-pricing-date-grid input { font-size: 16px; min-height: 44px; }
   .ps-pricing-total { padding: 16px; gap: 10px; }
   .ps-pricing-total strong { font-size: 30px; }
   .ps-pricing-access-explainer { padding: 18px; align-items: flex-start; }
@@ -186,6 +187,7 @@ button, input { font: inherit; }
   .ps-pricing-rates { grid-template-columns: minmax(0, 1fr); }
   .ps-pricing-rate-description { min-height: 0; }
   .ps-pricing-sample-label { display: none; }
+  .ps-pricing-date-grid { grid-template-columns: minmax(0, 1fr); }
   .ps-pricing-total { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
