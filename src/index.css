@@ -9862,3 +9862,21 @@ div:has(> button[aria-label="ParkShare help"])
 .ps-browse-bookability-note { display: block; color: #0E1B2E; font-size: 12px; font-weight: 700; margin-top: 6px; }
 .ps-listing-bookability-notice { padding: 14px; margin-bottom: 14px; border: 1px solid #A77D00; border-radius: 10px; background: #FFF8E1; color: #0E1B2E; }
 .ps-listing-bookability-notice p { margin: 6px 0; font-size: 13px; line-height: 1.5; }
+
+/* Saved-listing pricing controls. */
+.ps-host-pricing-fields {border:0;padding:0;margin:0;min-width:0;color:#0E1B2E;font-family:'Poppins',sans-serif}
+.ps-host-pricing-fields legend {font-size:15px;font-weight:800;margin-bottom:6px}
+.ps-host-pricing-fields p {font-size:11px;line-height:1.65;margin:6px 0 12px}
+.ps-host-pricing-fields .ps-pricing-rates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ps-host-pricing-fields .ps-pricing-rate {padding:12px;background:#FAF7F0;border:1.5px solid #E3DDC9;border-radius:12px;min-width:0}
+.ps-host-pricing-fields .ps-pricing-rate.is-enabled {border-color:#0E1B2E;background:#FFF8E1}
+.ps-host-pricing-fields .ps-pricing-rate-toggle {display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:13px;font-weight:700;gap:6px;cursor:pointer}
+.ps-host-pricing-fields .ps-pricing-rate-toggle input {width:21px;height:21px;accent-color:#0E1B2E}
+.ps-host-pricing-fields .ps-pricing-switch {display:none}
+.ps-host-pricing-fields .ps-pricing-field-label {display:block;font-size:10px;font-weight:600;margin:8px 0 4px}
+.ps-host-pricing-fields .ps-pricing-money-input {display:flex;align-items:center;gap:5px;background:white;border:1px solid #0E1B2E;border-radius:8px;padding:0 8px;min-width:0}
+.ps-host-pricing-fields .ps-pricing-money-input input {font:700 17px 'Poppins',sans-serif;min-width:0;width:100%;min-height:44px;border:0;background:transparent;color:#0E1B2E}
+.ps-host-pricing-fields .ps-pricing-rate-unit,.ps-host-pricing-fields .ps-pricing-off-label {font-size:10px;color:#71695A}
+.ps-host-pricing-fields .ps-pricing-field-error {color:#C53030;font-size:11px}
+.ps-host-pricing-fields input:focus-visible {outline:3px solid #FFC107;outline-offset:2px}
+@media(max-width:360px){.ps-host-pricing-fields .ps-pricing-rates{grid-template-columns:minmax(0,1fr)}}

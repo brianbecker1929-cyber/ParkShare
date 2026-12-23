@@ -1,3 +1,4 @@
+import {listingTariff,quoteListing,sameTariff} from '../src/lib/listingPricing.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -11,7 +12,7 @@ const source=(await readFile(process.env.QA_SCHEDULED_CHECKOUT_SOURCE||new URL('
 
 test('BUG-005463 a mismatched schedule explains the time error before any conflict lookup, hold or Stripe call',async()=>{
   const effects=[];
-  const deps={
+  const deps={listingTariff,quoteListing,sameTariff,
     jsonMethod:()=>true,
     requireUser:async()=>({id:'driver-fixture',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'FIXTURE'}}),
     getOrigin:()=> 'https://fixture.invalid',

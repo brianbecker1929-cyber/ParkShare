@@ -5,8 +5,8 @@ import { checkoutRateLimit } from "./_checkout-rate-limit.js";
 
 import { checkAvailability, checkSpotAvailability, getOrigin, getSessionWindow, jsonMethod, requireUser, stripe, supabaseAdmin } from "./_lib.js";
 import { validExtensionHours } from "./_extension-safety.js";
-
-const SERVICE_FEE_RATE = 0.15;
+import { quoteBookingExtension, quoteLegacyExtension } from "../src/lib/listingPricing.js";
+import { isListingAvailableForWindow } from "../src/lib/listingAvailability.js";
 
 export default async function handler(req, res) {
   if (!jsonMethod(req, res)) return;
@@ -18,12 +18,21 @@ export default async function handler(req, res) {
     if (!Number.isInteger(bookingId) || !validExtensionHours(addedHours)) {
       return res.status(400).json({ error: "Invalid booking or extension duration." });
     }
+    if (req.body?.preview !== true && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(req.body?.requestId || '')) {
+      const prior = await supabaseAdmin.from('zero_cost_booking_extensions').select('booking_id,added_hours,resulting_hours')
+        .eq('renter_id',user.id).eq('request_id',req.body.requestId).maybeSingle();
+      if (prior.error) throw prior.error;
+      if (prior.data) {
+        if (Number(prior.data.booking_id)!==bookingId || Number(prior.data.added_hours)!==addedHours) return res.status(409).json({error:'Reopen additional time to start a new request.'});
+        return res.status(200).json({extended:true,free:true,bookingId,hours:Number(prior.data.resulting_hours),applied:false});
+      }
+    }
 
     const { data: booking, error: bookingError } = await supabaseAdmin
       .from("bookings")
       // The active-session and availability checks must use the saved instant,
       // exactly as the database extension hold and booking dashboards do.
-      .select("id, listing_id, renter_id, hours, status, paid_at, booking_date, start_hour, scheduled_starts_at, property_time_zone, spot_label")
+      .select("id, listing_id, renter_id, hours, subtotal, status, paid_at, booking_date, start_hour, scheduled_starts_at, property_time_zone, spot_label, pricing_quote")
       .eq("id", bookingId)
       .single();
     if (bookingError || !booking) return res.status(404).json({ error: "Booking not found." });
@@ -38,12 +47,42 @@ export default async function handler(req, res) {
 
     const { data: listing, error: listingError } = await supabaseAdmin
       .from("listings")
-      .select("id, host_id, title, price, spaces, is_paused")
+      .select("id, host_id, title, price, spaces, is_paused, availability, time_zone")
       .eq("id", booking.listing_id)
       .single();
     if (listingError || !listing) return res.status(404).json({ error: "Listing not found." });
     if (listing.is_paused === true) return res.status(409).json({error:"The Host has paused this listing. It is not accepting new bookings or additional time.",code:"listing_paused"});
     const extendedEnd = new Date(current.end.getTime() + addedHours * 3600 * 1000);
+    if (!isListingAvailableForWindow(listing.availability, current.end, extendedEnd, listing.time_zone)) {
+      return res.status(409).json({error:'The Host is not available throughout that additional time.'});
+    }
+    let extensionQuote;
+    try {
+      extensionQuote = quoteBookingExtension(booking, listing, current, extendedEnd);
+      if (!extensionQuote) {
+        const history = await supabaseAdmin.from('booking_extensions').select('added_hours,application_state,status').eq('booking_id',booking.id);
+        if (history.error) throw history.error;
+        extensionQuote = quoteLegacyExtension(booking,history.data || [],addedHours);
+      }
+    } catch (error) { return res.status(409).json({error:error.message || 'The saved booking price needs support review.'}); }
+    const {subtotalCents,serviceFeeCents,totalCents} = extensionQuote;
+    if (!Number.isSafeInteger(totalCents) || totalCents<0 || totalCents>99999999 || totalCents>0 && totalCents<50) {
+      return res.status(400).json({error:'A paid extension must be at least $0.50 CAD and within the supported payment range. Choose more additional time.'});
+    }
+    if (req.body?.preview === true) return res.status(200).json({subtotalCents,serviceFeeCents,totalCents,endsAt:extendedEnd.toISOString(),timeZone:booking.property_time_zone || listing.time_zone || 'UTC'});
+    if (req.body?.expectedTotalCents !== undefined && req.body.expectedTotalCents !== totalCents) {
+      return res.status(409).json({error:'The booking changed. Review the additional time and its price again.'});
+    }
+    if (totalCents === 0 && extensionQuote.quote) {
+      const requestId = req.body?.requestId;
+      if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId || '')) return res.status(400).json({error:'Reopen additional time before confirming.'});
+      const result = await supabaseAdmin.rpc('apply_zero_cost_booking_extension',{
+        p_booking_id:booking.id,p_renter_id:user.id,p_request_id:requestId,
+        p_previous_quote:booking.pricing_quote,p_quote:extensionQuote.quote,
+      });
+      if (result.error) return res.status(409).json({error:'The booking or availability changed. Refresh My Bookings before adding time.'});
+      return res.status(200).json({extended:true,free:true,bookingId:booking.id,...result.data});
+    }
     const capacity = await checkAvailability(listing.id, listing.spaces || 1, current.end, extendedEnd);
     if (!capacity.available) return res.status(409).json({ error: "The space is not available for that additional time." });
     if (booking.spot_label) {
@@ -61,10 +100,6 @@ export default async function handler(req, res) {
       });
     }
 
-    const subtotalCents = Math.round(Number(listing.price) * 100 * addedHours);
-    const serviceFeeCents = Math.round(subtotalCents * SERVICE_FEE_RATE);
-    const totalCents = subtotalCents + serviceFeeCents;
-    if (subtotalCents < 50) return res.status(400).json({ error: "Extension amount is too small." });
     const metadata = { type: "extension", booking_id: String(booking.id), added_hours: String(addedHours), total_cents: String(totalCents) };
     // Reserve the exact additional interval AT CHECKOUT, not only after
     // payment. Postgres reads the canonical booking end with full timestamp
@@ -103,7 +138,6 @@ export default async function handler(req, res) {
       session = await stripe.checkout.sessions.create({
       mode: "payment",
         adaptive_pricing: { enabled: false },
-      payment_method_types: ["card"],
       customer_email: user.email || undefined,
       line_items: [
         { price_data: { currency: "cad", unit_amount: subtotalCents, product_data: { name: `Additional time — ${listing.title}`, description: `${addedHours} additional hour${addedHours === 1 ? "" : "s"}` } }, quantity: 1 },
@@ -144,6 +178,8 @@ export default async function handler(req, res) {
           expected_connected_account_id: host.stripe_account_id,
           stripe_checkout_session_id: session.id,
           hold_id: holdId,
+          pricing_quote: extensionQuote.quote || null,
+          previous_pricing_quote: booking.pricing_quote || null,
         })
         .select("id")
         .maybeSingle();

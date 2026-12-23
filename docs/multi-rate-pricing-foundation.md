@@ -1,9 +1,11 @@
 # Multi-rate parking: pricing foundation
 
 This implements the pricing foundation and Host/Driver preview for optional
-hourly, daily, weekly and monthly Host prices. Both remain independent of the
-active listing, booking and payment flows. Database and payment integration
-are the next stage.
+hourly, daily, weekly and monthly Host prices. Step 3 now integrates these
+rules into listing storage, real Host/Driver forms, checkout and extensions
+on the feature branch. See [the integration and QA gate](multi-rate-pricing-integration.md)
+for matching migrations, preservation rules and outstanding hosted testing.
+The standalone preview below remains independent of backend writes.
 
 ## Interactive preview
 

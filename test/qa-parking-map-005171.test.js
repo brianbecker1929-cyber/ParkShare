@@ -1,3 +1,4 @@
+import {displayListingRate} from '../src/lib/listingPricing.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {before,test} from 'node:test';
@@ -9,7 +10,7 @@ before(async()=>{
   const start=source.indexOf('function ListingsMap(');
   const code=source.slice(start,source.indexOf('// ─── Messaging Panel',start)).replaceAll('import.meta.env.VITE_GOOGLE_MAPS_API_KEY','"synthetic"');
   const compiled=await transform(code,{loader:'jsx',jsx:'transform'});
-  factory=new Function('deps',`const {React,useState,useRef,useEffect,useJsApiLoader,GOOGLE_MAPS_LIBRARIES,GoogleMap,OverlayView,ParkingMapPin,ListingThumb,WalkingTimeLabel,C,MAP_STYLE,money,window}=deps;${compiled.code};return ListingsMap;`);
+  factory=new Function('deps',`const {displayListingRate,React,useState,useRef,useEffect,useJsApiLoader,GOOGLE_MAPS_LIBRARIES,GoogleMap,OverlayView,ParkingMapPin,ListingThumb,WalkingTimeLabel,C,MAP_STYLE,money,window}=deps;${compiled.code};return ListingsMap;`);
 });
 const first={id:'db-1',lat:43.7,lng:-79.4,title:'Private parking available',price:10};
 const second={...first,id:'db-2',lat:43.71,lng:-79.41};
@@ -19,7 +20,7 @@ function harness({mobile=false,loaded=true,selected=null,listings=[first,second]
   let props={listings,selected,userLoc,onSelect:()=>{},onViewListing:()=>{},onPreviewRoute:()=>{}};
   const GoogleMap=()=>null,OverlayView=()=>null,ParkingMapPin=()=>null;
   const map={panTo:p=>calls.push(['panTo',p]),panBy:(...p)=>calls.push(['panBy',...p]),setZoom:z=>calls.push(['zoom',z]),fitBounds:b=>calls.push(['bounds',b.points])};
-  const deps={React,GoogleMap,OverlayView,ParkingMapPin,ListingThumb:()=>null,WalkingTimeLabel:()=>null,C:{},MAP_STYLE:[],money:x=>`$${x}`,GOOGLE_MAPS_LIBRARIES:[],
+  const deps={displayListingRate,React,GoogleMap,OverlayView,ParkingMapPin,ListingThumb:()=>null,WalkingTimeLabel:()=>null,C:{},MAP_STYLE:[],money:x=>`$${x}`,GOOGLE_MAPS_LIBRARIES:[],
     useState(initial){const i=si++;if(!(i in states))states[i]=initial;return [states[i],v=>{states[i]=v;dirty=true;}];},
     useRef(initial){const i=ri++;return refs[i] ||= {current:initial};},
     useEffect(fn,dependencies){const i=ei++,old=effects[i];if(!old||dependencies.some((d,j)=>!Object.is(d,old.dependencies[j])))effects[i]={fn,dependencies,pending:true,cleanup:old?.cleanup};},

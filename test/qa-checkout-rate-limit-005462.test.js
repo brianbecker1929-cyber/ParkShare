@@ -1,3 +1,4 @@
+import {listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension} from '../src/lib/listingPricing.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -44,14 +45,14 @@ for (const kind of ['booking','extension']) {
     const calls=[];
     let blocked=true;
     const listing={id:7,host_id:'host',price:15,spaces:1,spots:[{forRent:true}],availability:null,time_zone:'America/Toronto'};
-    const booking={id:42,listing_id:7,renter_id:'driver',hours:2,status:'confirmed',paid_at:new Date(Date.now()-600000).toISOString(),spot_label:'A'};
+    const booking={id:42,listing_id:7,renter_id:'driver',hours:2,subtotal:30,status:'confirmed',paid_at:new Date(Date.now()-600000).toISOString(),spot_label:'A'};
     const user={id:'driver',email:'fixture@example.invalid',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'TEST 123'}};
     const db={from(table){const q={select(){return q;},eq(){return q;},is(){return q;},update(){return q;},insert(){return q;},delete(){return q;},then(resolve){resolve({data:null,error:null});},single:async()=>({data:table==='listings'?listing:table==='bookings'?booking:{stripe_account_id:'acct_host'}}),maybeSingle:async()=>({data:{id:'hold'}})};return q;},rpc:async(name)=>{
       calls.push(name);
       if(blocked) return {error:refusal('two_hour_limit',new Date(Date.now()+34*60000).toISOString())};
-      return {data:name==='create_booking_hold'?'hold':[{hold_id:'hold',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+3600000).toISOString()}]};
+      return {data:['create_booking_hold','reserve_priced_booking_hold'].includes(name)?'hold':[{hold_id:'hold',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+3600000).toISOString()}]};
     }};
-    const values={checkoutRateLimit,calculateBookingAmounts,getBookableVehicles,validateHourlyRate,validExtensionHours,
+    const values={listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,checkoutRateLimit,calculateBookingAmounts,getBookableVehicles,validateHourlyRate,validExtensionHours,
       jsonMethod:()=>true,requireUser:async()=>user,supabaseAdmin:db,getOrigin:()=>'https://example.invalid',
       stripe:{accounts:{retrieve:async()=>({details_submitted:true,charges_enabled:true,payouts_enabled:true})},checkout:{sessions:{create:async()=>{calls.push('stripe-create');return{id:'cs_test_fixture',url:'https://checkout.stripe.com/test'};}}}},
       getSessionWindow:b=>({start:new Date(b.paid_at),end:new Date(Date.parse(b.paid_at)+b.hours*3600000)}),

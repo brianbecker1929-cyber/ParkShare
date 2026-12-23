@@ -25,7 +25,7 @@ export default async function handler(req, res) {
   if (!Number.isSafeInteger(listingId) || listingId <= 0) {
     return res.status(400).json({ error: "Missing or invalid listingId." });
   }
-  if (!isValidBookingDuration(hours, { scheduled: !!bookingDate })) {
+  if (!isValidBookingDuration(hours, { scheduled: !!bookingDate, maximumHours:745 })) {
     return res.status(400).json({ code: "invalid_booking_duration", error: "Choose a booking length from 1 to 744 hours (31 days), in 15-minute increments." });
   }
 
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
       try {
         if (endHour !== null) {
           const window = resolveLocalBookingWindow({bookingDate, startHour, endHour, timeZone: listing.time_zone});
-          if (!isValidBookingDuration(window.hours, {scheduled: true}) || Math.abs(window.hours - hours) > 1e-9) {
+          if (!isValidBookingDuration(window.hours, {scheduled: true, maximumHours:745}) || Math.abs(window.hours - hours) > 1e-9) {
             return res.status(400).json({code: "invalid_scheduled_window", error: "Refresh the page and review the selected times and parking duration."});
           }
           scheduledStartsAt = window.start.toISOString();

@@ -3,6 +3,7 @@
 // events from connected accounts. Direct-charge events include event.account.
 
 import { SUPPORT_EMAIL } from "../src/lib/supportContact.js";
+import {quoteParking} from '../src/lib/parkingPricing.js';
 import { stripe, supabaseAdmin, getSessionWindow } from "./_lib.js";
 import { disputeReconciliation } from "./_refund-rules.js";
 import {settleInitialBooking,finishRejectedInitialBooking} from "./_initial-booking-payment.js";
@@ -222,6 +223,17 @@ async function confirmBooking(session, connectedAccountId, hold, event) {
     paid_at: new Date().toISOString(),
   };
 
+  if (hold.pricing_quote) {
+    // Preserve Book Now's payment-time start. Reproduce the frozen tariff at
+    // that instant; never grant a different month or silently alter the bill.
+    try {
+      const start=row.scheduled_starts_at || row.paid_at;
+      const quote=quoteParking({...hold.pricing_quote,startsAt:start,endsAt:new Date(new Date(start).getTime()+hours*3600_000)});
+      if (quote.totalCents!==totalCents || quote.subtotalCents!==Math.round(row.subtotal*100)
+          || quote.serviceFeeCents!==Math.round(row.service_fee*100)) throw new Error('Parking price changed at settlement');
+      row.pricing_quote=quote;
+    } catch { throw new CheckoutIntegrityError('The paid parking interval no longer matches the accepted price'); }
+  }
   let settlement;
   try {
     settlement=await settleInitialBooking({event,hold,row,stripe,db:supabaseAdmin,reconcile:reconcilePaymentRefund});
@@ -663,7 +675,7 @@ async function processPaidCheckout(session, connectedAccountId, event) {
   if (existingExtension) throw new Error("Rejected extension registration missing; requires reconciliation");
   const { data: hold, error: holdError } = await readCheckoutDb(
     () => supabaseAdmin.from("booking_holds")
-      .select("id, listing_id, renter_id, spot_label, starts_at, ends_at, expected_total_cents, expected_connected_account_id, checkout_metadata, stripe_checkout_session_id")
+      .select("id, listing_id, renter_id, spot_label, starts_at, ends_at, expected_total_cents, expected_connected_account_id, checkout_metadata, stripe_checkout_session_id, pricing_quote")
       .eq("stripe_checkout_session_id", session.id).maybeSingle(),
     "registered_hold_lookup"
   );

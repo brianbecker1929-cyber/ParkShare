@@ -88,6 +88,8 @@ function readTariff(input) {
   return freezeTariff(rates);
 }
 
+export { readTariff as readParkingTariff };
+
 function instant(value, label) {
   if (value instanceof Date) {
     if (Number.isFinite(value.getTime())) return new Date(value.getTime());

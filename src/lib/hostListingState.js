@@ -30,6 +30,7 @@ export function createHostListingJournal(accountId, storage = browserStorage()) 
       const id = rowId(value); if (!key || id === null || removed.has(id)) return;
       const {price, description, features, spots, spaces} = changes;
       const settings = {...(typeof changes.title === 'string' ? {title:changes.title} : {}),
+        ...(changes.pricing_tariff ? {pricing_tariff:changes.pricing_tariff,pricingTariff:changes.pricing_tariff} : {}),
         ...(typeof changes.is_paused === 'boolean' ? {is_paused:changes.is_paused,active:!changes.is_paused} : {}),
         ...(changes.availability ? {availability:changes.availability} : {})};
       saved.set(id, {version: ++version, changes: structuredClone({price, description, features, spots, spaces,...settings})});
@@ -46,6 +47,7 @@ export function createHostListingJournal(accountId, storage = browserStorage()) 
 const sorted = value => Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object'
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value;
 export function listingSettingsMatch(row, changes) {
+  if (changes.pricing_tariff && JSON.stringify(sorted(row.pricing_tariff)) !== JSON.stringify(sorted(changes.pricing_tariff))) return false;
   if (typeof changes.title === 'string' && row.title !== changes.title || typeof changes.is_paused === 'boolean' && row.is_paused !== changes.is_paused) return false;
   return !changes.availability || JSON.stringify(sorted(row.availability)) === JSON.stringify(sorted(changes.availability));
 }
