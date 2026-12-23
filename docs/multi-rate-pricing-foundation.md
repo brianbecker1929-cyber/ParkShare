@@ -1,9 +1,38 @@
 # Multi-rate parking: pricing foundation
 
-This is the first implementation stage of optional hourly, daily, weekly and
-monthly Host prices. The quotation module is deliberately independent of the
-active listing, booking and payment flows. The next stage is the Host/Driver
-preview, followed by database and payment integration.
+This implements the pricing foundation and Host/Driver preview for optional
+hourly, daily, weekly and monthly Host prices. Both remain independent of the
+active listing, booking and payment flows. Database and payment integration
+are the next stage.
+
+## Interactive preview
+
+Open `/pricing-preview.html` in a development or Vercel Preview build. The
+standalone entry has its own stylesheet and does not load the marketplace's
+authentication, database or payment clients. It is excluded from builds with
+`VERCEL_ENV=production`, marked noindex and omitted from the public sitemap.
+
+The Host controls enable individual rates and validate CAD prices. The Driver
+panel immediately shows the lowest total for selected dates, with explicit
+minimum-stay guidance, 15-minute time fields, quick duration choices and a
+sample booking review. All dates use the sample driveway's Toronto time zone.
+
+The page labels its prices and driveway as examples. Editing it makes no API
+calls or persistent changes. The review dialog cannot create a reservation or
+take a payment. The first release still concerns continuous parking; commuter
+passes and recurring renewal remain future work.
+
+For a manual review:
+
+1. With the initial eight-hour stay, confirm the $15 daily cap and $17.25 total.
+2. Change the daily price to $12 and confirm the total changes to $13.80.
+3. Disable daily pricing and confirm eight hours at $3 totals $27.60.
+4. Reset the example. Choose one week and confirm $86.25 including the fee.
+5. Disable hourly, daily and weekly pricing. Confirm a shorter stay is blocked,
+   then use the minimum-stay action to see the exact calendar-month dates.
+6. Open and close the sample booking review with both keyboard and pointer.
+7. Check the page on a narrow phone screen; use the section links to move
+   between Host controls and Driver pricing.
 
 ## Contract
 
@@ -65,9 +94,9 @@ The server must load or reproduce the accepted tariff from trusted storage.
 This module is a calculator, not proof of payment or a source of authority.
 The next stages must:
 
-1. Add optional rates and enabled options to listing storage and the Host UI,
-   preserving legacy hourly listings. Remove hourly-only assumptions from
-   search, map labels and booking date controls.
+1. Connect the reusable Host pricing controls to listing storage and the real
+   onboarding/editing screens, preserving legacy hourly listings. Remove
+   hourly-only assumptions from search, map labels and booking date controls.
 2. Check continuous Host availability, date exceptions and selected-spot
    capacity separately, then reserve the exact interval atomically.
 3. Persist the server-authorized quote and tariff with registered checkout.
@@ -84,12 +113,18 @@ remain separate future work.
 
 ## Validation
 
-Run `node --test test/parking-pricing.test.js` for this module. The cases cover
+Run `node --test test/parking-pricing.test.js test/parking-pricing-preview.test.js`.
+The cases cover
 the agreed example totals, an independent exhaustive package-price oracle,
 existing hourly results, fractional-cent rounding, monthly-only minimums,
 month-end and leap-year dates, multiple time zones and clock changes, invalid
-snapshots, immutable quotes, mixed calendar stays and extension deltas.
+snapshots, immutable quotes, mixed calendar stays, extension deltas, accessible
+Host controls, immediate Driver totals, invalid-state clearing, exact review
+dates and focus restoration. UI interactions also assert that no backend or
+local-storage writes occur.
 
 Run `npm test` and `npm run build` for repository regression and build checks.
+Check a separate `VERCEL_ENV=production` build to confirm the preview HTML and
+entry assets are excluded.
 Database, Stripe test-mode, concurrency and end-to-end availability checks
 are required when the new calculator is integrated into those flows.
