@@ -1,6 +1,16 @@
 // This review shares an existing TEST custom environment. Its private URL
 // setting must never change the accepted review's APP_URL or production.
 export function deploymentAppUrl(env) {
+  if (env.VERCEL_GIT_COMMIT_REF === 'feat/long-stay-pricing-foundation-20261223') {
+    if (env.VERCEL_ENV !== 'preview'
+      || env.VERCEL_PROJECT_ID !== 'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC'
+      || env.SUPABASE_URL !== 'https://heqxirlsorcztsawaldg.supabase.co'
+      || env.VITE_SUPABASE_URL !== env.SUPABASE_URL
+      || !/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY || '')) {
+      throw new Error('Pricing review requires the isolated QA Recovery database and Stripe Test mode.');
+    }
+    return 'https://parkshare-qa-pricing-review-eska-technologies.vercel.app';
+  }
   const clockReview = env.VERCEL_ENV === 'preview'
     && env.VERCEL_PROJECT_ID === 'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC'
     && env.VERCEL_GIT_COMMIT_REF === 'fix/bug-005823-clock-change-nov18';

@@ -16,7 +16,7 @@ The feature branch connects the Host pricing controls to onboarding and editing,
 
 ## Database rollout order
 
-The QA Recovery database lacks the Host application schema required by the current application. Apply the following exact files, in order, only after the QA prerequisite approval is received. The first two files are existing main-branch migrations; they add ownership-document storage, staff approval and its service identity access. Their effect includes revoking direct listing inserts.
+The QA Recovery database lacks the Host application schema required by the current application. Brian approved the following exact files on December 23, 2026. All three were applied, in order, to ParkShare-QA-Recovery only. The first two files are existing main-branch migrations; they add ownership-document storage, staff approval and its service identity access. Their effect includes revoking direct listing inserts.
 
 | Migration | SHA-256 |
 | --- | --- |
@@ -24,9 +24,15 @@ The QA Recovery database lacks the Host application schema required by the curre
 | 20261122164153_host_application_service_identity_access.sql | 188f6e474de4f70c320bff8aacf1de2c2ad4191a096bf28ad05efbf8e5295cfa |
 | 20261223153658_multi_rate_listing_and_booking_snapshots.sql | 5ddc1a4cfc852a8a089cffffe540d223a6ab1b374d21999805d56fd7b0088035 |
 
-Automatic approval review rejected the first hosted QA application because these staff-approval and access-control prerequisites exceeded the pricing-only authorization. **No hosted migration from this release has been applied.** Do not retry by indirect SQL or an alternate tool. Obtain explicit approval for these exact QA prerequisites before continuing.
+The initial automatic approval block was resolved by Brian's explicit approval. Hosted migration history records:
 
-The pre-migration Recovery QA inventory is 173 bookings, 10 booking extensions and 36 listings. After the automatic rejection, the same counts and original-field digests were verified unchanged. Preservation checks compare the original JSON fields, excluding only the additive pricing/approval columns. The local database rehearsal restores an isolated schema fixture and exercises the actual migration and RPCs with synthetic data.
+| File purpose | QA database version |
+| --- | --- |
+| Host documents and staff approval | 20261223161357 |
+| Host application service identity access | 20261223161405 |
+| Multi-rate listing and booking snapshots | 20261223161504 |
+
+The pre-migration Recovery QA inventory is 173 bookings, 10 booking extensions and 36 listings. After application, the same counts and original-field digests were verified unchanged. All 36 listing tariffs were backfilled as hourly-only; no legacy booking was repriced. The document bucket is private, and browser roles cannot approve applications or execute priced-hold/free-extension operations. Post-migration issue checks show no new warnings. Preservation checks compare the original JSON fields, excluding only the additive pricing/approval columns. The local database rehearsal restores an isolated schema fixture and exercises the actual migration and RPCs with synthetic data.
 
 ## Validation
 
@@ -43,9 +49,9 @@ Local verification: the full regression run passed 1,969 tests and reported 3 in
 
 ## Remaining QA gate
 
-1. Approve the exact QA prerequisite migrations above, apply them to `ParkShare-QA-Recovery` only, and verify the preservation digests.
-2. Configure this branch's QA Preview to use that Recovery database and the appropriate test-only credentials. The current generic QA Preview lacks current schema columns and reports incomplete email/Maps configuration.
-3. Add ParkShare **Test mode** to the ChatGPT Stripe connection. The confirmed ChatGPT connection is currently the live account with read-only access.
+1. **Complete:** apply the approved migrations to `ParkShare-QA-Recovery` only and verify preservation and permissions.
+2. Configure this branch's QA Preview to use that Recovery database and the appropriate test-only credentials. The generic Preview uses the legacy configuration; the pricing review reuses the existing isolated `refund-review` custom environment, with its own fixed return alias. The pricing branch rejects live keys, other project IDs and other client/server databases before generating payment redirects. Readiness also probes the pricing columns using empty HEAD requests.
+3. **Complete:** ParkShare Test mode is connected with read-only access. Test-mode connected-account and enabled QA webhook reads succeed.
 4. Complete application-driven test-card checkout, webhook settlement, paid/free extension, conflict and refund checks in QA, with Stripe read access for independent verification. No third-party testing is required.
 
 Keep the PR draft until these QA checks and the later search/dashboard/communications work are complete. Publishing requires a separate reviewed release with matching migrations; this change does not authorize a production rollout.

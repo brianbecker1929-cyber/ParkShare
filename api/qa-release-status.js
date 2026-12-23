@@ -11,13 +11,16 @@ const REVIEW_BRANCH = "fix/bug-005672-005673-recovery-nov12";
 const REVIEW_APP_URL = "https://parkshare-qa-git-fix-bug-005672-005673-60a133-eska-technologies.vercel.app";
 const CLOCK_CHANGE_REVIEW_BRANCH = "fix/bug-005823-clock-change-nov18";
 const CLOCK_CHANGE_REVIEW_APP_URL = "https://parkshare-qa-clock-change-review-eska-technologies.vercel.app";
+const PRICING_REVIEW_BRANCH = "feat/long-stay-pricing-foundation-20261223";
+const PRICING_REVIEW_APP_URL = "https://parkshare-qa-pricing-review-eska-technologies.vercel.app";
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   if (!QA_URLS.has(process.env.SUPABASE_URL) || (process.env.VERCEL_PROJECT_ID && process.env.VERCEL_PROJECT_ID !== "prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC")) return res.status(404).json({ error: "Not found" });
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   let appUrl;
   try { appUrl = deploymentAppUrl(process.env)?.replace(/\/$/, ""); } catch { appUrl = null; }
-  const expectedReviewAppUrl = process.env.VERCEL_GIT_COMMIT_REF === CLOCK_CHANGE_REVIEW_BRANCH
+  const expectedReviewAppUrl = process.env.VERCEL_GIT_COMMIT_REF === PRICING_REVIEW_BRANCH
+    ? PRICING_REVIEW_APP_URL : process.env.VERCEL_GIT_COMMIT_REF === CLOCK_CHANGE_REVIEW_BRANCH
     ? CLOCK_CHANGE_REVIEW_APP_URL
     : process.env.VERCEL_GIT_COMMIT_REF === REVIEW_BRANCH ? REVIEW_APP_URL : null;
   const reviewBranch = expectedReviewAppUrl !== null;
@@ -40,6 +43,15 @@ export default async function handler(req, res) {
   };
   const {error} = await supabaseAdmin.from("listings").select("id,time_zone,is_paused", {count:"exact",head:true});
   checks.schemaReady = !error;
+  if (process.env.VERCEL_GIT_COMMIT_REF === PRICING_REVIEW_BRANCH) {
+    const probes = await Promise.all([
+      ['listings','pricing_tariff'],
+      ['bookings','pricing_quote,accepted_pricing_quote,cancellation_policy_version'],
+      ['pending_booking_extensions','pricing_quote,previous_pricing_quote'],
+      ['zero_cost_booking_extensions','request_id'],
+    ].map(([table,fields])=>supabaseAdmin.from(table).select(fields,{head:true}).limit(0)));
+    checks.multiRatePricingReady = probes.every(probe=>!probe.error && [200,206].includes(probe.status));
+  }
   const cleanupSchema = await supabaseAdmin.from("listing_photo_cleanup").select("object_path", {head:true});
   checks.photoCleanupReady = !cleanupSchema.error && Boolean(process.env.CRON_SECRET);
   // Probe schema/permissions without aggregating archived HTML/CID payloads.
