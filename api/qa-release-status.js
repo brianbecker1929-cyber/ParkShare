@@ -12,7 +12,7 @@ const REVIEW_APP_URL = "https://parkshare-qa-git-fix-bug-005672-005673-60a133-es
 const CLOCK_CHANGE_REVIEW_BRANCH = "fix/bug-005823-clock-change-nov18";
 const CLOCK_CHANGE_REVIEW_APP_URL = "https://parkshare-qa-clock-change-review-eska-technologies.vercel.app";
 const PRICING_REVIEW_BRANCH = "feat/long-stay-pricing-foundation-20261223";
-const PRICING_REVIEW_APP_URL = "https://parkshare-qa-pricing-review-eska-technologies.vercel.app";
+const PRICING_REVIEW_APP_URL = "https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app";
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   if (!QA_URLS.has(process.env.SUPABASE_URL) || (process.env.VERCEL_PROJECT_ID && process.env.VERCEL_PROJECT_ID !== "prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC")) return res.status(404).json({ error: "Not found" });

@@ -1,6 +1,17 @@
 {
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "^parkshare-qa-pricing-review-eska-technologies\\.vercel\\.app$"
+        }
+      ],
+      "destination": "https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app/:path*",
+      "permanent": false
+    },
+    {
       "source": "/discover/events",
       "destination": "/discover/festivals",
       "permanent": true

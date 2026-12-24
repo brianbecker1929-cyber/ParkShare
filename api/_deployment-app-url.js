@@ -9,7 +9,8 @@ export function deploymentAppUrl(env) {
       || !/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY || '')) {
       throw new Error('Pricing review requires the isolated QA Recovery database and Stripe Test mode.');
     }
-    return 'https://parkshare-qa-pricing-review-eska-technologies.vercel.app';
+    // Keep payment returns on the signed-in Recovery QA entrypoint.
+    return 'https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app';
   }
   const clockReview = env.VERCEL_ENV === 'preview'
     && env.VERCEL_PROJECT_ID === 'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC'

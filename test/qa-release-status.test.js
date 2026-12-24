@@ -110,8 +110,8 @@ test('new preview support keeps credential and schema failures blocking readines
 });
 
 const pricingEnv={...reviewEnv,VERCEL_GIT_COMMIT_REF:'feat/long-stay-pricing-foundation-20261223'};
-test('pricing review uses its own return origin and requires the matching pricing schema',async()=>{
- assert.equal(deploymentAppUrl({...qa,...pricingEnv}),'https://parkshare-qa-pricing-review-eska-technologies.vercel.app');
+test('pricing review returns to the promoted Recovery QA origin and requires its pricing schema',async()=>{
+ assert.equal(deploymentAppUrl({...qa,...pricingEnv}),'https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app');
  const result=await run(pricingEnv);assert.equal(result.code,200);assert.equal(result.value.checks.multiRatePricingReady,true);
  const missing=await run(pricingEnv,null,{code:'42703'});assert.equal(missing.code,503);assert.equal(missing.value.checks.multiRatePricingReady,false);
  assert.equal((await run(reviewEnv)).code,200);
