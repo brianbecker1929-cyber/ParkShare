@@ -13,6 +13,7 @@ import OwnershipDocumentStep from "./components/OwnershipDocumentStep.jsx";
 import HostApplicationsView from "./components/HostApplicationsView.jsx";
 import {canReviewHostApplications,submitHostApplication} from "./lib/hostApplication.js";
 import {CANCELLATION_REASONS} from "./lib/cancellationReasons.js";
+import {newScheduledCancellationPolicy,SHORT_STAY_CANCELLATION_POLICY,bookingCancellationNoticeMs,cancellationNoticeLabel,scheduledCancellationText} from "./lib/bookingCancellation.js";
 import {createHostListingJournal, listingEditMatches, listingSettingsMatch} from "./lib/hostListingState.js";
 import ListingAvailabilityEditor from "./components/ListingAvailabilityEditor.jsx";
 import {HOME_HERO_IMAGE, HOME_HERO_AVIF_SRC_SET} from "./lib/homeHeroImage.js";
@@ -1156,6 +1157,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
   const subtotal = subtotalCents / 100;
   const serviceFee = serviceFeeCents / 100;
   const total = totalCents / 100;
+  const cancellationPolicyVersion = date ? newScheduledCancellationPolicy(hours) : SHORT_STAY_CANCELLATION_POLICY;
   const dateLabel = pricingQuote && date ? new Intl.DateTimeFormat('en-CA',{timeZone:pricingQuote.timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(pricingQuote.startsAt))+' – '+new Intl.DateTimeFormat('en-CA',{timeZone:pricingQuote.timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(pricingQuote.endsAt)) : date ? date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : null;
   const timeLabel = !pricingQuote && (typeof startHour === "number" && typeof endHour === "number") ? formatHour(startHour) + " – " + formatHour(endHour) : null;
   const propertyTimeZoneLabel = listing.timeZone
@@ -1194,6 +1196,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
       const body = JSON.stringify({
         listingId: numericId, hours, total, listingTitle: listing.title,
         expectedTariff:pricingQuote?.tariff, expectedTotalCents:totalCents,
+        expectedCancellationPolicyVersion: cancellationPolicyVersion,
         spotLabel: chosenSpot !== null && chosenSpot !== undefined ? spotLabel(chosenSpot) : undefined,
         bookingDate: date instanceof Date ? localCalendarDate(date) : undefined,
         startHour, endHour, vehicleId: selectedVehicle.id, eventId: selectedEvent?.id || undefined,
@@ -1319,7 +1322,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
               </div>
             )}
             <p role="note" style={{ fontSize: 12, color: C.navy, margin: "0 0 14px" }}>{propertyTimeZoneLabel}</p>
-            {date && <p role="note" style={{fontSize:12,color:C.navy,lineHeight:1.6}}>Cancel at least one hour before arrival for a full refund, including the service fee. Later cancellations need MyParkShare support review.</p>}
+            {date && <p role="note" style={{fontSize:12,color:C.navy,lineHeight:1.6}}>{scheduledCancellationText(cancellationPolicyVersion)}</p>}
             {!date && <p role="note" style={{ fontSize: 13, color: C.navy, lineHeight: 1.6 }}>Book Now starts immediately after payment and cannot be cancelled in the app. Contact MyParkShare support to request a refund review.</p>}
             {selectedEvent && <EventDestinationSummary event={selectedEvent} booking />}
             {[
@@ -4350,6 +4353,8 @@ function HostDashboard({ user, setTab }) {
                   duration: row.hours + " hr" + (row.hours === 1 ? "" : "s"),
                   bookingStart: window.start.toISOString(),
                   bookingEnd: window.end.toISOString(),
+                  bookingIsScheduled: scheduled,
+                  cancellationPolicyVersion: row.cancellation_policy_version || null,
                   // Host cancellation is allowed strictly before the start.
                   cancellationDeadline: window.start.getTime() - 1,
                   total: row.charged_total ?? row.total,
@@ -4556,6 +4561,7 @@ function HostDashboard({ user, setTab }) {
                   currentTime={currentTime}
                 />
                 <BookingPricingDetails pricing={b.pricingSummary} host />
+                {b.bookingIsScheduled && <p style={{fontSize:12,color:C.navy,lineHeight:1.6}}>{scheduledCancellationText(b.cancellationPolicyVersion)}</p>}
                 <BookingParkingDetails listing={b.listingDetails} spotLabel={b.spotLabel} vehicle={b.vehicle} />
               </div>
             ))}
@@ -6417,7 +6423,7 @@ function useBookingCancellation(user, reason, onCancelled) {
     if (!mounted.current || latest.current !== current || !accountId || !validId(booking?.rawId) || current.request?.token.pending) return;
     if (current.request) current.request.token.active = false;
     // Retain only immutable confirmation fields, record ID and optional deadline.
-    const target = { rawId: booking.rawId, driver: booking.driver, listing: { title: booking.listing?.title }, cancellationDeadline: booking.cancellationDeadline };
+    const target = { rawId: booking.rawId, driver: booking.driver, listing: { title: booking.listing?.title }, cancellationDeadline: booking.cancellationDeadline, cancellationPolicyVersion: booking.cancellationPolicyVersion };
     replace({ accountId, request: { target, token: { active: true, pending: false }, error: "" }, notice: "", revision: current.revision + 1 });
   };
   const close = () => {
@@ -6453,7 +6459,7 @@ function useBookingCancellation(user, reason, onCancelled) {
     notice: current.notice, requestKey: current.revision, open, close, confirm };
 }
 
-function CancellationModal({ title, actor, busy, error, onClose, onConfirm, cancellationDeadline }) {
+function CancellationModal({ title, actor, busy, error, onClose, onConfirm, cancellationDeadline, cancellationPolicyVersion }) {
   const [reasonCode, setReasonCode] = useState("");
   const [explanation, setExplanation] = useState("");
   const [, refreshDeadline] = useState(0);
@@ -6481,19 +6487,21 @@ function CancellationModal({ title, actor, busy, error, onClose, onConfirm, canc
   const reasons = CANCELLATION_REASONS[actor] || [];
   const selectedReason = reasons.find(reason => reason.code === reasonCode);
   const needsExplanation = selectedReason?.explanation;
-  const deadlineError = busy ? "" : cancellationDeadlineError(cancellationDeadline);
-  const deadlineNotice = !deadlineError ? "" : actor === "host"
+  const noticeLabel = cancellationNoticeLabel(cancellationPolicyVersion);
+  const policyError = actor === "driver" && !noticeLabel ? "This booking's accepted cancellation terms need MyParkShare support review." : "";
+  const deadlineError = busy ? "" : policyError || cancellationDeadlineError(cancellationDeadline);
+  const deadlineNotice = policyError || (!deadlineError ? "" : actor === "host"
     ? "Host cancellations must be requested before the booking starts. Contact support for help with this booking."
     : Number.isFinite(cancellationDeadline)
-      ? "Driver cancellations need at least one hour of notice for an automatic refund. Contact support for help with this booking."
-      : deadlineError;
+      ? `Driver cancellations need at least ${noticeLabel} of notice for an automatic refund. Contact support for help with this booking.`
+      : deadlineError);
   return (
     <Modal title={title} onClose={onClose}>
       {busy ? <p role="status" style={{ color: C.navy, fontSize: 13 }}>Checking your cancellation request. Please wait for confirmation.</p> : deadlineError ? <div role="alert" style={{ color: C.red, fontSize: 13, marginBottom: 12 }}>{deadlineNotice}</div> : <>
       <p style={{ color: C.navy, fontSize: 13, lineHeight: 1.6, marginTop: 0 }}>
         {selectedReason?.payer === "review" ? "Your report will go to MyParkShare support for review. Selecting this reason does not cancel the booking or issue a refund." : actor === "host"
           ? "The Driver will receive a full refund, including the MyParkShare service fee."
-          : "Because this scheduled booking starts at least one hour from now, you'll receive a full refund, including the MyParkShare service fee."}
+          : `Because this scheduled booking starts at least ${noticeLabel} from now, you'll receive a full refund, including the MyParkShare service fee.`}
       </p>
       <label style={{display:"block",fontSize:13}}>Cancellation reason
         <select value={reasonCode} disabled={busy} onChange={event => setReasonCode(event.target.value)} style={{display:"block",width:"100%",minHeight:44,margin:"8px 0"}}>
@@ -6572,6 +6580,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
             const refundReviewRequired = Number(row.refund_total_amount) > 0 && Number(row.refund_total_amount) < Number(row.total) || !row.cancellation_requested_at && refundInFlight;
             const scheduled = Boolean(String(row.booking_date || "").match(/^\d{4}-\d{2}-\d{2}/) && row.start_hour !== null && row.start_hour !== undefined && row.start_hour !== "");
             const display = clientBookingDisplay(window.start, scheduled, window.end, row.property_time_zone);
+            const cancellationNotice = bookingCancellationNoticeMs(row);
             return ({
             id: "db-" + row.id,
             rawId: row.id, // kept unprefixed so it can be matched against
@@ -6604,7 +6613,8 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
             bookingEnd: window.end.toISOString(),
             bookingIsScheduled: scheduled,
             propertyTimeZone: row.property_time_zone || null,
-            cancellationDeadline: window.start.getTime() - 60 * 60 * 1000,
+            cancellationDeadline: cancellationNotice === null ? NaN : window.start.getTime() - cancellationNotice,
+            cancellationPolicyVersion: row.cancellation_policy_version || null,
             spotLabel: row.spot_label || "",
             total: row.charged_total ?? row.total,
             vehicle: {
@@ -6619,7 +6629,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
             active,
             canReview: completed,
             refundReviewRequired,
-            canCancel: !(Number(row.refund_total_amount) > 0) && !refundInFlight && !cancelled && !completed && !active && scheduled && window.start.getTime() - now >= 60 * 60 * 1000,
+            canCancel: cancellationNotice !== null && !(Number(row.refund_total_amount) > 0) && !refundInFlight && !cancelled && !completed && !active && scheduled && window.start.getTime() - now >= cancellationNotice,
           });})
         );
         for (const row of data) {
@@ -6805,6 +6815,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           {isExpanded && (
             <div id={detailsId} className="ps-driver-booking-details">
               <BookingPricingDetails pricing={b.pricingSummary} />
+              {b.bookingIsScheduled && <p style={{fontSize:12,color:C.navy,lineHeight:1.6}}>{scheduledCancellationText(b.cancellationPolicyVersion)}</p>}
               <div className="ps-driver-booking-address">📍 {b.listing.address}</div>
               {b.event && <EventDestinationSummary event={b.event} booking />}
               {displayStatus === "Completed" ? (
@@ -6846,6 +6857,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           title={`Cancel ${cancelTarget.listing.title}?`}
           actor="driver"
           cancellationDeadline={cancelTarget.cancellationDeadline}
+          cancellationPolicyVersion={cancelTarget.cancellationPolicyVersion}
           busy={cancelBusy}
           error={cancelError}
           onClose={closeCancellation}
@@ -9020,6 +9032,7 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
             <LegalP>All bookings are paid for through the Platform via our third-party payment processor (Stripe). See the <LegalLink href="#payments">Payment Processing Agreement</LegalLink> for details. MyParkShare charges a service fee on each booking, shown at checkout. Prices are set by Hosts, subject to any platform minimums or maximums we may establish. Payouts to Hosts are issued after a completed booking, subject to processing times determined by our payment processor.</LegalP>
 
             <LegalH2>7. Cancellations and Refunds</LegalH2>
+            <LegalP>For new scheduled bookings lasting seven days (168 hours) or longer, Drivers must cancel at least 24 hours before arrival for a full automatic refund, including the service fee. Shorter scheduled bookings require at least one hour of notice. Later cancellations require MyParkShare support review. Each reservation keeps the cancellation terms accepted at checkout, including after an extension. Book Now reservations require support review after payment.</LegalP>
             <LegalP>Drivers may cancel a booking in accordance with the cancellation window shown at the time of booking. Refund eligibility depends on how close to the booking start time the cancellation occurs. Hosts who cancel a confirmed booking without cause may be subject to penalties, including reduced visibility on the Platform or account suspension. MyParkShare reserves the right to issue refunds or credits at its discretion in cases of Platform error, fraud, or unresolved disputes.</LegalP>
 
             <LegalH2>8. Reviews</LegalH2>
@@ -10439,7 +10452,7 @@ const HELP_DATA = [
         { q: "What if I can't find the parking space?", a: "Review the listing photographs, address and Host instructions first. If you still cannot identify the correct space, use the available MyParkShare communication or support options rather than parking somewhere you're unsure about." },
       ]},
       { sub: "Cancellations", items: [
-        { q: "Can I cancel a reservation?", a: "Cancellation options are governed by the cancellation terms applicable to your booking. Review the cancellation information shown during booking and within your reservation." },
+        { q: "Can I cancel a reservation?", a: "For new scheduled stays of seven days (168 hours) or longer, cancel at least 24 hours before arrival for a full refund including the service fee. Shorter scheduled stays need one hour of notice. Existing bookings keep their accepted terms. Later cancellations and Book Now reservations need MyParkShare support review. Check the terms shown at checkout and in your reservation." },
         { q: "What if the parking space isn't available when I arrive?", a: "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
       ]},
     ],

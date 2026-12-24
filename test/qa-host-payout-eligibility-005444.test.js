@@ -1,3 +1,4 @@
+import * as bookingCancellation from '../src/lib/bookingCancellation.js';
 import {listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension} from '../src/lib/listingPricing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ function fixture(kind,account=ready,{lookupFails=false,connected=true,paused=fal
     rpc:async name=>{effects.push('hold');if(holdPaused)return {error:{code:'P0063'}};return {data:['create_booking_hold','reserve_priced_booking_hold'].includes(name)?'hold':[{hold_id:'hold',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+3600000).toISOString()}],error:null};}};
   const stripe={accounts:{retrieve:async id=>{assert.equal(id,'acct_fixture');effects.push('account_read');if(lookupFails)throw Error('Provider unavailable');return account;}},
     checkout:{sessions:{create:async()=>{effects.push('checkout');return {id:'cs_fixture',url:'https://checkout.stripe.com/synthetic',currency:'cad',amount_total:1725,adaptive_pricing:{enabled:false}};},expire:async()=>effects.push('expire')}}};
-  const values={listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,stripe,supabaseAdmin:db,jsonMethod:()=>true,requireUser:async()=>({id:'driver',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'TEST 123'}}),getOrigin:()=>'https://qa.example.invalid',
+  const values={...bookingCancellation,listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,stripe,supabaseAdmin:db,jsonMethod:()=>true,requireUser:async()=>({id:'driver',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'TEST 123'}}),getOrigin:()=>'https://qa.example.invalid',
     getSessionWindow:b=>({start:new Date(b.paid_at),end:new Date(new Date(b.paid_at).getTime()+b.hours*3600000)}),
     calculateBookingAmounts,getBookableVehicles,validateHourlyRate,CAD_CHECKOUT_API_VERSION,requireCadCheckout,isRentableSpot:()=>true,isValidBookingDuration:()=>true,isListingAvailableForWindow:()=>true,
     resolveLocalBookingStart:()=>new Date(Date.now()+86400000),validExtensionHours:()=>true,checkAvailability:async()=>({available:true}),checkSpotAvailability:async()=>({available:true}),console:{error(){}}};

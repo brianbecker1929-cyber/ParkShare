@@ -51,6 +51,8 @@ export default async function handler(req, res) {
       ['zero_cost_booking_extensions','request_id'],
     ].map(([table,fields])=>supabaseAdmin.from(table).select(fields,{head:true}).limit(0)));
     checks.multiRatePricingReady = probes.every(probe=>!probe.error && [200,206].includes(probe.status));
+    const cancellationPolicy = await supabaseAdmin.rpc('scheduled_cancellation_policy_version');
+    checks.cancellationPolicyReady = !cancellationPolicy.error && cancellationPolicy.data === 'scheduled-full-refund-24h-7d-v2';
   }
   const cleanupSchema = await supabaseAdmin.from("listing_photo_cleanup").select("object_path", {head:true});
   checks.photoCleanupReady = !cleanupSchema.error && Boolean(process.env.CRON_SECRET);

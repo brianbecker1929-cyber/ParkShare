@@ -18,7 +18,7 @@ export function createRefundHandler({db, payments, authenticate, live = false}) 
         return res.status(200).json({reviews:reviews.data});
       }
       if (!Number.isSafeInteger(bookingId) || bookingId <= 0) return res.status(400).json({error: 'Invalid booking.'});
-      const {data: booking, error} = await db.from('bookings').select('id,listing_id,renter_id,hours,total,status,paid_at,booking_date,start_hour,scheduled_starts_at,property_time_zone,stripe_payment_intent_id,stripe_charge_id,stripe_connected_account_id,cancellation_requested_at,cancelled_at,cancelled_by,stripe_refund_id,refund_status,refund_total_amount,refund_pending_amount,refund_ledger_revision').eq('id', bookingId).single();
+      const {data: booking, error} = await db.from('bookings').select('id,listing_id,renter_id,hours,total,status,paid_at,booking_date,start_hour,scheduled_starts_at,property_time_zone,cancellation_policy_version,stripe_payment_intent_id,stripe_charge_id,stripe_connected_account_id,cancellation_requested_at,cancelled_at,cancelled_by,stripe_refund_id,refund_status,refund_total_amount,refund_pending_amount,refund_ledger_revision').eq('id', bookingId).single();
       if (error || !booking) return res.status(404).json({error: 'Booking not found.'});
       const {data: listing, error: listingError} = await db.from('listings').select('host_id').eq('id', booking.listing_id).single();
       if (listingError || !listing) return res.status(404).json({error: 'Listing not found.'});
@@ -93,6 +93,8 @@ export function createRefundHandler({db, payments, authenticate, live = false}) 
         charge_id:booking.stripe_charge_id,livemode:live,gross_cents:decision.gross,amount_cents:decision.amount,processing_fee_cents:fee,
       }});
       if (reserved.error) {
+        if (reserved.error.code === 'P0079') return res.status(409).json({code:'late',error:'The accepted cancellation deadline has passed. Contact MyParkShare support for review.'});
+        if (reserved.error.code === 'P0080') return res.status(409).json({code:'support_required',error:'These accepted cancellation terms need MyParkShare support review.'});
         const existing = await findExistingPartial();
         if (existing) return acknowledgePartial(existing);
         return res.status(409).json({error:'Another refund is pending or requires review. Refresh this booking or contact MyParkShare support.'});

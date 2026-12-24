@@ -1,9 +1,11 @@
+import * as bookingCancellation from '../src/lib/bookingCancellation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import Stripe from 'stripe';
 import {CAD_CHECKOUT_API_VERSION,requireCadCheckout} from '../api/_checkout-currency.js';
-import {calculateBookingAmounts} from '../api/_booking-rules.js';
+import {calculateBookingAmounts,getSessionWindow as realSessionWindow} from '../api/_booking-rules.js';
+import {resolveLocalBookingWindow} from '../api/_booking-local-time.js';
 import {getBookableVehicles} from '../src/lib/driverProfile.js';
 import {validateHourlyRate} from '../src/lib/listingPrice.js';
 import {validExtensionHours} from '../api/_extension-safety.js';
@@ -11,25 +13,25 @@ import {createParkingTariff,quoteParking} from '../src/lib/parkingPricing.js';
 import {listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension} from '../src/lib/listingPricing.js';
 
 const sources=await Promise.all(['create-checkout-session','create-extend-session'].map(n=>readFile(n==='create-checkout-session' && process.env.QA_BOOKING_FIELDS_CHECKOUT || new URL('../api/'+n+'.js',import.meta.url),'utf8')));
-function fixture(kind,{badSession,providerFailure=false,registrationFailure=false,eventTitle,vehicleMetadata={},vehicleId='primary',rates=null,hours=1,expectedTariff=rates,expectedTotalCents,bookingQuote=null,requestId,addedHours=1}={}){
+function fixture(kind,{badSession,providerFailure=false,registrationFailure=false,eventTitle,vehicleMetadata={},vehicleId='primary',rates=null,hours=1,expectedTariff=rates,expectedTotalCents,bookingQuote=null,requestId,addedHours=1,scheduled=false,expectedCancellationPolicyVersion,policySchema=bookingCancellation.LONG_STAY_CANCELLATION_POLICY}={}){
   const events=[],listing={id:7,host_id:'host',title:'Driveway at 123 Private Fixture Lane',address:'123 Private Fixture Lane',price:15,pricing_tariff:rates,spaces:1,spots:[{forRent:true}],availability:null,time_zone:'Europe/Bucharest'};
   const booking={id:42,listing_id:7,renter_id:'driver',hours:2,subtotal:30,status:'confirmed',paid_at:new Date(Date.now()-600000).toISOString(),spot_label:'A'};
   if(bookingQuote)Object.assign(booking,{pricing_quote:bookingQuote,hours:bookingQuote.hours,paid_at:bookingQuote.startsAt});
   const user={id:'driver',email:'qa+location_RO@example.invalid',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'TEST 123',...vehicleMetadata}};
-  const db={from(table){let action='read';const chain={select(){return chain;},eq(){return chain;},is(){return chain;},update(value){events.push(['write',table,value]);action='write';return chain;},insert(){action='write';return chain;},delete(){events.push(['delete',table]);return chain;},then(resolve){resolve({data:null,error:null});},single:async()=>({data:table==='listings'?listing:table==='bookings'?booking:table==='events'?{id:9,name:eventTitle,source:'MyParkShare',status:'published',lat:43,lng:-79}:{stripe_account_id:'acct_host'}}),maybeSingle:async()=>{if(table==='zero_cost_booking_extensions')return {data:null};if(action==='write')events.push(['register',table]);return registrationFailure&&action==='write'?{error:Error('registration failed')}:{data:{id:'hold'}};}};return chain;},rpc:async name=>{events.push(['hold',name]);if(name==='apply_zero_cost_booking_extension')return {data:{applied:true,hours:booking.hours+addedHours}};return {data:['create_booking_hold','reserve_priced_booking_hold'].includes(name)?'hold':[{hold_id:'hold',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+3600000).toISOString()}]};}};
+  const db={from(table){let action='read';const chain={select(){return chain;},eq(){return chain;},is(){return chain;},update(value){events.push(['write',table,value]);action='write';return chain;},insert(){action='write';return chain;},delete(){events.push(['delete',table]);return chain;},then(resolve){resolve({data:null,error:null});},single:async()=>({data:table==='listings'?listing:table==='bookings'?booking:table==='events'?{id:9,name:eventTitle,source:'MyParkShare',status:'published',lat:43,lng:-79}:{stripe_account_id:'acct_host'}}),maybeSingle:async()=>{if(table==='zero_cost_booking_extensions')return {data:null};if(action==='write')events.push(['register',table]);return registrationFailure&&action==='write'?{error:Error('registration failed')}:{data:{id:'hold'}};}};return chain;},rpc:async name=>{events.push(['hold',name]);if(name==='scheduled_cancellation_policy_version')return {data:policySchema,error:null};if(name==='apply_zero_cost_booking_extension')return {data:{applied:true,hours:booking.hours+addedHours}};return {data:['create_booking_hold','reserve_priced_booking_hold'].includes(name)?'hold':[{hold_id:'hold',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+3600000).toISOString()}]};}};
   const stripe={accounts:{retrieve:async()=>({charges_enabled:true,payouts_enabled:true,details_submitted:true})},checkout:{sessions:{create:async(params,options)=>{
     events.push(['create',params,options]);if(providerFailure)throw Error('unsupported parameter');
     return {id:'cs_fixture',url:'https://checkout.stripe.com/test',currency:'cad',amount_total:params.line_items.reduce((sum,line)=>sum+line.price_data.unit_amount*line.quantity,0),adaptive_pricing:{enabled:false},...badSession};
   },expire:async(...args)=>events.push(['expire',...args])}}};
-  const values={sendExtensionReceipt:async(...args)=>events.push(["email",...args]),jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({});return false;},requireUser:async()=>user,stripe,supabaseAdmin:db,getOrigin:()=>'https://parkshare-qa.vercel.app',
-    getSessionWindow:b=>({start:new Date(b.paid_at||Date.now()),end:new Date(new Date(b.paid_at||Date.now()).getTime()+b.hours*3600000)}),
+  const values={...bookingCancellation,sendExtensionReceipt:async(...args)=>events.push(["email",...args]),jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({});return false;},requireUser:async()=>user,stripe,supabaseAdmin:db,getOrigin:()=>'https://parkshare-qa.vercel.app',
+    getSessionWindow:b=>scheduled?realSessionWindow(b):({start:new Date(b.paid_at||Date.now()),end:new Date(new Date(b.paid_at||Date.now()).getTime()+b.hours*3600000)}),resolveLocalBookingWindow,
     listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,calculateBookingAmounts,isRentableSpot:()=>true,isValidBookingDuration:()=>true,getBookableVehicles,isListingAvailableForWindow:()=>true,validateHourlyRate,
     resolveLocalBookingStart:()=>new Date(Date.now()+86400000),validExtensionHours,checkAvailability:async()=>({available:true}),checkSpotAvailability:async()=>({available:true}),CAD_CHECKOUT_API_VERSION,requireCadCheckout,
     console:{error(){}}};
   const src=sources[kind==='booking'?0:1].replace(/^import .*\n/gm,'').replace('export default async function handler','return async function handler');
   const handler=new Function(...Object.keys(values),src)(...Object.values(values));
   const run=async()=>{const res={status(n){this.code=n;return this;},json(v){this.body=v;return this;}};
-    await handler({method:'POST',body:kind==='booking'?{listingId:7,hours,expectedTariff,expectedTotalCents,spotLabel:'A',vehicleId,vehicleType:'pickup',eventId:eventTitle?9:undefined,currency:'ron',adaptive_pricing:{enabled:true}}:{bookingId:42,addedHours,requestId,currency:'ron',adaptive_pricing:{enabled:true}}},res);return res;};
+    await handler({method:'POST',body:kind==='booking'?{listingId:7,hours,expectedTariff,expectedTotalCents,expectedCancellationPolicyVersion,...(scheduled?{bookingDate:'2030-01-04',startHour:9,endHour:9+hours}:{}),spotLabel:'A',vehicleId,vehicleType:'pickup',eventId:eventTitle?9:undefined,currency:'ron',adaptive_pricing:{enabled:true}}:{bookingId:42,addedHours,requestId,currency:'ron',adaptive_pricing:{enabled:true}}},res);return res;};
   return{run,events};
 }
 for(const kind of ['booking','extension']){
@@ -116,4 +118,35 @@ test('a positive extension below the CAD payment minimum asks for more time befo
   endsAt:new Date(startsAt.getTime()+1.5*3600_000),timeZone:'Europe/Bucharest'});
  const f=fixture('extension',{bookingQuote:q,addedHours:0.25}),r=await f.run();
  assert.equal(r.code,400);assert.match(r.body.error,/at least \$0.50 CAD/);assert.equal(f.events.length,0);
+});
+
+test('scheduled long-stay Checkout requires acceptance of the exact 24-hour terms before any hold or payment',async()=>{
+ for(const expectedCancellationPolicyVersion of [undefined,bookingCancellation.SHORT_STAY_CANCELLATION_POLICY,'forged']){
+  const f=fixture('booking',{scheduled:true,hours:168,expectedCancellationPolicyVersion});
+  const r=await f.run();assert.equal(r.code,409);assert.equal(r.body.code,'stale_cancellation_policy');assert.equal(f.events.length,0);
+ }
+});
+test('new long-stay Checkout refuses payment while its settlement schema is unavailable',async()=>{
+ for(const policySchema of [null,true,bookingCancellation.SHORT_STAY_CANCELLATION_POLICY]){
+  const f=fixture('booking',{scheduled:true,hours:168,expectedCancellationPolicyVersion:bookingCancellation.LONG_STAY_CANCELLATION_POLICY,policySchema});
+  const r=await f.run();assert.equal(r.code,503);assert.equal(r.body.code,'cancellation_policy_unavailable');
+  assert.deepEqual(f.events,[['hold','scheduled_cancellation_policy_version']]);
+ }
+});
+test('new long-stay Checkout registers immutable 24-hour terms and shows them on Stripe',async()=>{
+ const f=fixture('booking',{scheduled:true,hours:168,expectedCancellationPolicyVersion:bookingCancellation.LONG_STAY_CANCELLATION_POLICY});
+ assert.equal((await f.run()).code,200);
+ const [,params]=f.events.find(e=>e[0]==='create'),registration=f.events.find(e=>e[0]==='write'&&e[1]==='booking_holds')[2];
+ assert.equal(params.metadata.cancellation_policy_version,bookingCancellation.LONG_STAY_CANCELLATION_POLICY);
+ assert.equal(registration.checkout_metadata.cancellation_policy_version,params.metadata.cancellation_policy_version);
+ assert.match(params.custom_text.submit.message,/24 hours/);assert.match(params.custom_text.submit.message,/including the service fee/);
+});
+test('short scheduled checkouts keep one-hour terms and Book Now stays on support review',async()=>{
+ for(const scheduled of [false,true]){
+  const f=fixture('booking',{scheduled,hours:scheduled?167.75:168});assert.equal((await f.run()).code,200);
+  const [,params]=f.events.find(e=>e[0]==='create');
+  assert.equal(params.metadata.cancellation_policy_version,bookingCancellation.SHORT_STAY_CANCELLATION_POLICY);
+  assert.match(params.custom_text.submit.message,scheduled?/one hour/:/Book Now starts immediately/);
+  assert.equal(f.events.some(e=>e[1]==='scheduled_cancellation_policy_version'),false);
+ }
 });

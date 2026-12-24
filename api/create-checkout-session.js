@@ -10,6 +10,7 @@ import { getBookableVehicles } from "../src/lib/driverProfile.js";
 import { isListingAvailableForWindow } from "../src/lib/listingAvailability.js";
 import { resolveLocalBookingWindow } from "./_booking-local-time.js";
 import { listingTariff, quoteListing, sameTariff } from "../src/lib/listingPricing.js";
+import {newScheduledCancellationPolicy,SHORT_STAY_CANCELLATION_POLICY,LONG_STAY_CANCELLATION_POLICY,scheduledCancellationText,BOOK_NOW_CANCELLATION_TEXT} from '../src/lib/bookingCancellation.js';
 
 export default async function handler(req, res) {
   if (!jsonMethod(req, res)) return;
@@ -139,6 +140,20 @@ export default async function handler(req, res) {
       return res.status(409).json({error:'The Host changed the parking prices. Refresh the listing and review the new total before paying.',code:'stale_parking_quote'});
     }
 
+    const cancellationPolicyVersion = bookingDate ? newScheduledCancellationPolicy(hours) : SHORT_STAY_CANCELLATION_POLICY;
+    if (bookingDate && (
+      cancellationPolicyVersion === LONG_STAY_CANCELLATION_POLICY && req.body?.expectedCancellationPolicyVersion !== cancellationPolicyVersion
+      || req.body?.expectedCancellationPolicyVersion != null && req.body.expectedCancellationPolicyVersion !== cancellationPolicyVersion
+    )) {
+      return res.status(409).json({error:'Cancellation terms changed. Refresh the booking and review the cancellation notice before paying.',code:'stale_cancellation_policy'});
+    }
+    if (bookingDate && cancellationPolicyVersion === LONG_STAY_CANCELLATION_POLICY) {
+      const ready = await supabaseAdmin.rpc('scheduled_cancellation_policy_version');
+      if (ready.error || ready.data !== LONG_STAY_CANCELLATION_POLICY) return res.status(503).json({
+        error:'Long-stay cancellation terms are temporarily unavailable. Please try again later.',code:'cancellation_policy_unavailable',
+      });
+    }
+
     // Host schedule is checked server-side immediately before any hold or
     // Stripe session is created. Existing confirmed bookings remain intact if
     // a Host later narrows their schedule; this only blocks NEW bookings.
@@ -210,6 +225,7 @@ export default async function handler(req, res) {
       total_cents: String(totalCents),
       spot_label: spotLabel,
       booking_date: bookingDate,
+      cancellation_policy_version: cancellationPolicyVersion,
       // The server-owned Checkout hold stores the authoritative interval.
       // Metadata is a snapshot and MUST NOT override the hold in a webhook.
       scheduled_starts_at: scheduledStartsAt || "",
@@ -248,6 +264,7 @@ export default async function handler(req, res) {
         mode: "payment",
         adaptive_pricing: { enabled: false },
         customer_email: user.email || undefined,
+        custom_text: {submit: {message: bookingDate ? scheduledCancellationText(cancellationPolicyVersion) : BOOK_NOW_CANCELLATION_TEXT}},
         line_items: [
           {
             price_data: {

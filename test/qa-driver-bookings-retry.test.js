@@ -1,3 +1,4 @@
+import * as bookingCancellation from '../src/lib/bookingCancellation.js';
 import {bookingPricingSummary} from '../src/lib/bookingPricingPresentation.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -27,7 +28,7 @@ const text=node=>!React.isValidElement(node)?String(node??''):React.Children.toA
 function harness({fetcher=async()=>success([]),auth=async()=>({data:{session:{access_token:'A-token',user:{id:'A'}}}}),photo=async()=>null,highlightBookingId}={}){
   const state={},requests=[],photos=[],effects=[],refs=[],cleanups=new Map(),dependencies=new Map();let cursor=0,refCursor=0,tree;
   const components=Object.fromEntries([...whole.matchAll(/<([A-Z]\w*)\b/g)].map(m=>[m[1],props=>React.createElement('span',null,props.children)]));
-  const values={bookingPricingSummary,React,...components,...helpers,matchesBookingDateRange,getBookingDisplayStatus,cancellationDeadlineError,
+  const values={...bookingCancellation,bookingPricingSummary,React,...components,...helpers,matchesBookingDateRange,getBookingDisplayStatus,cancellationDeadlineError,
     C:new Proxy({},{get:()=>'#000'}),money:v=>'$'+Number(v).toFixed(2),bookingEventFromRow:()=>null,
     useState:initial=>{const key=names[cursor++];if(!(key in state))state[key]=typeof initial==='function'?initial():initial;return [state[key],v=>{state[key]=typeof v==='function'?v(state[key]):v;}];},
     useRef:initial=>refs[refCursor++]||(refs[refCursor-1]={current:initial}),useEffect:(fn,deps)=>effects.push({fn,deps}),
@@ -167,3 +168,19 @@ test('unhighlighted past bookings stay collapsed and upcoming bookings stay expa
   }
 });
 
+
+
+test('Driver history derives each cancellation deadline from its saved terms, including legacy months',async()=>{
+ const start=Date.parse(row().scheduled_starts_at);
+ const rows=[{...row(),id:42,hours:744,cancellation_policy_version:bookingCancellation.LONG_STAY_CANCELLATION_POLICY},
+  {...row(),id:43,hours:744,cancellation_policy_version:bookingCancellation.SHORT_STAY_CANCELLATION_POLICY},
+  {...row(),id:44,hours:168,cancellation_policy_version:null},{...row(),id:45,cancellation_policy_version:'unknown'}];
+ const h=harness({fetcher:async()=>success(rows)});
+ try{h.commit();await tick();h.render();
+  const [long,legacy,extended,unknown]=h.state.dbBookings;
+  assert.equal(long.cancellationDeadline,start-24*3600000);
+  assert.equal(legacy.cancellationDeadline,start-3600000);assert.equal(extended.cancellationDeadline,start-3600000);
+  assert.ok(Number.isNaN(unknown.cancellationDeadline));assert.equal(unknown.canCancel,false);
+  assert.match(h.html(),/Cancel at least 24 hours before arrival/);
+ }finally{h.stop();}
+});

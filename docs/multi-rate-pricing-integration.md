@@ -12,7 +12,7 @@ The feature branch connects the Host pricing controls to onboarding and editing,
 - Book Now retains its payment-time start. At settlement the frozen tariff is reproduced for that actual interval. An amount mismatch enters the existing integrity-rejection/refund path rather than silently charging or granting different time.
 - Extra time is the difference between the old and extended whole-reservation quotes. A zero difference uses a service-only, atomic reservation with a per-Driver request ID; it creates no Stripe payment. Paid extensions retain the existing registered hold, payment verification and refund protections.
 - Legacy reservations use their recorded original subtotal and original hours, subtracting already-applied extension hours. Ambiguous or incomplete legacy money requires support review. A Host's current prices never reconstruct an older booking's tariff.
-- The existing cancellation terms remain unchanged. The stored policy label is `scheduled-full-refund-1h-v1`. Longer-stay cancellation terms and the corresponding final checkout/communications review remain required before release.
+- Brian selected Option B on December 24: new scheduled stays of at least seven days (168 elapsed hours) require 24 hours' notice for a full refund including the service fee; shorter stays require one hour. Existing bookings and old in-flight checkouts keep their accepted one-hour terms. Extensions never replace an accepted policy. Book Now and Host cancellation eligibility are unchanged; later Driver requests need Support review.
 
 ## Database rollout order
 
@@ -34,11 +34,28 @@ The initial automatic approval block was resolved by Brian's explicit approval. 
 
 The pre-migration Recovery QA inventory is 173 bookings, 10 booking extensions and 36 listings. After application, the same counts and original-field digests were verified unchanged. All 36 listing tariffs were backfilled as hourly-only; no legacy booking was repriced. The document bucket is private, and browser roles cannot approve applications or execute priced-hold/free-extension operations. Post-migration issue checks show no new warnings. Preservation checks compare the original JSON fields, excluding only the additive pricing/approval columns. The local database rehearsal restores an isolated schema fixture and exercises the actual migration and RPCs with synthetic data.
 
+## Option B: prepared cancellation-policy rollout
+
+The policy implementation and the following migration are prepared in the draft PR. They have **not** been applied to a hosted database or promoted to canonical Recovery QA. The live two-mobile-fix build remains `8e06e8a`; its completed monthly provider test used the original one-hour policy.
+
+| New migration, after the three files above | SHA-256 |
+| --- | --- |
+| 20261224150441_long_stay_cancellation_policy.sql | 6722b6968dea8f4bd7e5511f506c84a494cf11ba8ebf0af99c158e613253d13a |
+
+- The shared booking policy module selects `scheduled-full-refund-24h-7d-v2` only for a new scheduled stay of at least 168 hours. Version `scheduled-full-refund-1h-v1`, null and legacy empty versions retain the existing one-hour interpretation. Unknown accepted versions require Support review.
+- Checkout shows the terms before payment, sends the expected policy with its immutable request, rejects a stale long-stay page, and registers the server-selected version in its hold. Stripe Checkout repeats the notice. New long-stay payments fail closed unless the service-only database readiness marker reports v2.
+- Settlement takes accepted policy only from the registered hold. Old in-flight holds without that field retain v1; an untrusted settlement payload cannot replace it. Both dashboards and original Driver/Host confirmations show the saved terms. Extensions retain the immutable version.
+- The authenticated refund handler checks the saved policy. A database trigger also enforces the v2 deadline when a Driver cancellation or staff-verified eligible Driver refund operation is first reserved. The exact deadline is inclusive; a later request fails before a provider refund. Durable operations reserved on time can resume after the cutoff without creating another operation. Existing Host and approved staff exception paths are unchanged.
+- The migration does not update or reprice any existing booking, extension, hold, refund or audit row. It adds a service-only readiness function, replaces the settlement function without changing its existing ACL, and adds a trigger to the existing service-only refund operation table. It grants no browser access and changes no cancellation version on existing data.
+
+After separate approval, the QA sequence is: recheck Recovery project/database/Test-mode guards and record read-only preservation evidence; apply only the exact migration above to Recovery QA; verify existing rows and permissions; publish the matching reviewed build using the existing QA configuration; require all 17 readiness checks; then run the guarded app payment/refund acceptance with arrival at least 24 hours ahead, subject to the existing checkout quota. Keep the draft and all financial/audit history. Production approval remains separate.
+
 ## Validation
 
 - `node --test test/parking-pricing.test.js test/parking-pricing-preview.test.js test/listing-pricing.test.js`
 - `node --test test/database/multi-rate-pricing.test.js`
 - `node --test test/qa-cad-checkout-005156.test.js test/extension-price-preview.test.js`
+- `node --test test/long-stay-cancellation.test.js test/database/long-stay-cancellation.test.js test/qa-upcoming-booking-cancellation-005166.test.js test/qa-cancellation-deadline.test.js`
 - `npm test`
 - `npm run build`
 - `VERCEL_ENV=production npm run build`
@@ -54,7 +71,7 @@ The baseline commit `adc3082` passed 2,143 tests with zero skips, including 27 n
 - Both dashboards carry the saved original and current pricing quotes through the authenticated account endpoint. Receipts reconcile to the recorded charge total. Legacy/malformed snapshots retain the recorded amount without reverse engineering prices. Multi-day cards display the departure date explicitly.
 - Booking emails use the immutable original quote. Extension emails label the new charge separately from the cumulative reservation price. A newly applied free extension sends a zero-charge receipt to the Driver and Host, with wording that no further payment was needed. Replaying the same free request does not resend it.
 - Daily, weekly and monthly amounts are labelled as price caps. Access still ends at the selected departure; buying a cap does not grant unused time automatically. Host displays distinguish Driver charges from payouts. Refund emails retain their original payment-specific ledger amounts.
-- Cancellation remains `scheduled-full-refund-1h-v1`: full automatic refund including the fee for scheduled Driver cancellations at least one hour before arrival; later requests need Support review. Book Now has no automatic in-app cancellation after payment. A potential longer-stay policy change is a separate product decision and must preserve existing accepted terms.
+- The hosted Step 4 payment acceptance below used `scheduled-full-refund-1h-v1`. Option B is a subsequent draft change, described above, and does not rewrite those accepted reservations. Book Now retains its existing Support review path after payment.
 
 ## Hosted QA evidence and remaining gate
 
@@ -76,10 +93,12 @@ Completed application tests on December 23, 2026 (America/Toronto):
 | Independent Stripe reads | Test-mode platform fee records match the initial/extension payments and refunded fee. |
 | Cleanup | Original $5/hour-only listing restored. No active test holds. Financial/audit records retained. |
 
-A fresh **monthly-only Stripe payment/refund** is still pending. Its UI and database checks passed, but checkout admission stopped it before Stripe at the existing four-starts-per-two-hours quota. The read-only audit gives the next eligible time as **December 24, 2026 at 00:15:54 America/Toronto**; resume after 00:16. Do not delete quota audits, reset limits or use another account to bypass this wait.
+The monthly-only provider gate completed on December 24 after a fresh read-only quota check. PK-176 reserved Spot B continuously from December 24, 2026 09:00 to January 24, 2027 09:00 Toronto, 744 hours. It charged CAD $250 parking + $37.50 service fee = $287.50 and retained identical accepted/current monthly quotes with the original one-hour policy. Signed Test-mode settlement applied once and released the hold. The app cancelled it under those accepted terms; signed refund callbacks reconciled one succeeded CAD 28,750-cent refund, zero pending, and booking refund_total_amount=$287.50 in dollars. Independent read-only Stripe application-fee evidence showed 3,750 cents fully refunded. Two concurrent refund callbacks initially returned PT409/refund_snapshot_stale and recovered on signed retry. Exact original listing rates were conditionally restored, no active Driver holds remained, and all financial/quota/audit history was retained. See PR #277 for the detailed acceptance record.
 
-Step 4 still needs hosted browser checks on its final QA deployment and final cancellation-policy review. Keep the PR draft until the monthly provider test and these checks are complete. Production needs a separately reviewed release with matching migrations; this work does not authorize deployment to production.
+The two mobile fixes subsequently passed 2,153 CI tests and were published to canonical Recovery QA at `8e06e8a`, deployment `dpl_3ccqDnBqS88xhZMJhsQhxSysJStM`, with all 16 original readiness checks true. Brian confirmed the updated layout. The broader Driver/Host desktop/mobile branded-header/footer review and hosted Option B acceptance remain open. Keep the PR draft. Production requires its own reviewed release and matching migrations.
 
 ## Rollback
 
 Before the first QA payment, return the QA Preview to its previous deployment if setup fails. The new database columns are additive; retain them and their financial snapshots rather than removing them. Once test payments exist, reconcile their booking and extension ledgers before rolling application code back. Do not delete original bookings or drop accepted pricing snapshots as a rollback shortcut.
+
+For Option B, the migration is compatible with old in-flight v1 checkouts. Before any v2 booking exists, the prior application build can remain active while the additive policy migration is retained. Once v2 terms have been accepted, retain the v2-aware application/refund code or roll forward: an older UI can display an incorrect one-hour deadline, although the database trigger still blocks a late v2 Driver refund reservation. Do not remove the trigger, downgrade accepted versions, or loosen access as a rollback shortcut.

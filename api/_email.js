@@ -1,6 +1,7 @@
 // api/_email.js
 import { deploymentAppUrl } from "./_deployment-app-url.js";
 import {savedPricingReceipt,formatParkingCents} from '../src/lib/bookingPricingPresentation.js';
+import {scheduledCancellationText,BOOK_NOW_CANCELLATION_TEXT} from '../src/lib/bookingCancellation.js';
 //
 // Shared email sending helper, used by stripe-webhook.js (booking
 // confirmation) and send-reminders.js (halfway + ending reminders).
@@ -160,6 +161,11 @@ function pricingReceiptHtml(args) {
   const rows=[...receipt.rows,{label:'Service fee (15%)',amountCents:receipt.serviceFeeCents}];
   return `<div style="margin:10px 0;padding:10px 12px;background:#faf7f0;border:1px solid #e3ddc9;border-radius:6px;"><p style="margin:0 0 6px;font-size:12px;font-weight:bold;">${e(args.pricingHeading || 'Saved booking price')}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.map(row=>`<tr><td style="padding:3px 8px 3px 0;font-size:12px;">${e(row.label)}</td><td align="right" style="padding:3px 0;font-size:12px;white-space:nowrap;">${formatParkingCents(row.amountCents)}</td></tr>`).join('')}<tr><td style="padding-top:6px;font-size:12px;font-weight:bold;">${args.pricingHeading ? 'Reservation total' : 'Total'}</td><td align="right" style="padding-top:6px;font-size:12px;font-weight:bold;">${formatParkingCents(receipt.totalCents)}</td></tr></table><p style="margin:7px 0 0;font-size:11px;line-height:16px;color:#617080;">Price caps affect the price only. Access ends at the reserved departure shown above.</p></div>`;
 }
+function bookingCancellationHtml(args) {
+  if (typeof args.bookingScheduled !== 'boolean') return '';
+  const text = args.bookingScheduled ? scheduledCancellationText(args.cancellationPolicyVersion) : BOOK_NOW_CANCELLATION_TEXT;
+  return `<p style="margin:10px 0;font-size:12px;line-height:18px;color:#0e1b2e;"><strong>Accepted cancellation terms:</strong> ${escapeBookingHtml(text)}</p>`;
+}
 function driverTicketFields(args) {
   const e = escapeBookingHtml;
   const label = spotLabel(args.spotLabel);
@@ -181,7 +187,7 @@ function driverTicketFields(args) {
     TIME_REMAINING: e(args.timeRemaining || "Not provided"),
     ADDED_TIME: e(args.addedTime || "Not provided"),
     AMOUNT_CHARGED: e(args.amountCharged || "Not provided"),
-    PRICING_BREAKDOWN_BLOCK: pricingReceiptHtml(args),
+    PRICING_BREAKDOWN_BLOCK: pricingReceiptHtml(args) + bookingCancellationHtml(args),
     EXTENSION_PAYMENT_MESSAGE: e(args.amountChargedCents === 0 ? 'No additional payment was needed. Your space is reserved longer.' : 'Your extension is paid and your space is reserved longer.'),
     HOST_EXTENSION_PAYMENT_MESSAGE: e(args.amountChargedCents === 0 ? `${args.driverName || 'Your Driver'} added time with no additional payment.` : `${args.driverName || 'Your Driver'} has paid for extra time in your driveway.`),
     NEW_END_TIME: e(args.newEndTime || "Not provided"),
@@ -212,7 +218,7 @@ export function hostBookingNotificationHtml(args) {
     SPOT_LABEL: e(label),
     BOOKING_NUMBER: e(`PK-${args.bookingId}`),
     AMOUNT_CHARGED: e(args.amountCharged || "Not provided"),
-    PRICING_BREAKDOWN_BLOCK: pricingReceiptHtml(args),
+    PRICING_BREAKDOWN_BLOCK: pricingReceiptHtml(args) + bookingCancellationHtml(args),
     // Older callers may pass combined labels; new sends use separate times
     // and dates so both columns stay compact, including overnight bookings.
     TIME_ZONE_LABEL: e(args.timeZoneLabel || "Time zone not provided"),
