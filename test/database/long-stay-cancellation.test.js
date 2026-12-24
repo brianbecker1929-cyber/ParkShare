@@ -101,7 +101,7 @@ test('database refund reservation blocks a late 24-hour Driver cancellation befo
  assert.equal((await first('select cancellation_requested_at from public.bookings where id=$1',[b.id])).cancellation_requested_at,null);
 });
 test('timely long-stay cancellation reserves the full refund once and can safely resume later',async()=>{
- const b=await booking(48),op=operation(b),a=await reserve(op);assert.equal(Number(a.amount_cents),28750);
+ const b=await booking(48),op=operation(b),a=await reserve(op);assert.equal(Number(a.amount_cents),Math.round(b.total*100));
  // Local-only clock simulation: a retry after the original accepted operation
  // must return that operation, rather than creating a second refund.
  await db.query("update public.bookings set scheduled_starts_at=clock_timestamp()+interval '2 hours' where id=$1",[b.id]);
@@ -114,7 +114,7 @@ test('legacy long bookings, Host cancellations and approved staff exceptions ret
   try{
    const b=await booking(2,kind==='legacy'?V1:V2);
    const changes=kind==='host'?{actor:'host',requested_by:HOST,reason_code:'host_unavailable'}:kind==='staff'?{actor:'staff',reason_code:'staff_exception'}:{};
-   assert.equal(Number((await reserve(operation(b,changes))).amount_cents),28750);
+   assert.equal(Number((await reserve(operation(b,changes))).amount_cents),Math.round(b.total*100));
   }finally{await db.exec('rollback to savepoint scenario;release savepoint scenario');}
  }
 });
