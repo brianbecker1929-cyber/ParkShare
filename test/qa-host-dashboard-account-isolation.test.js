@@ -1,3 +1,4 @@
+import {bookingPricingSummary} from '../src/lib/bookingPricingPresentation.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -16,7 +17,7 @@ const payload=id=>({listings:[{id:7,title:id+' PRIVATE LISTING',address:id+' PRI
 const status=(enabled=false)=>({connected:true,chargesEnabled:enabled,payoutsEnabled:enabled});
 function harness({auth=async()=>session('A'),refresh=async()=>session('A'),fetcher=async url=>Response.json(url.includes('connect-status')?status():payload('A')),photo=async()=>null}={}){
  const state={},writes=[],requests=[],photos=[],redirects=[],refs=[],events=new EventTarget(),memos=new Map();let effects=[],cursor=0,refCursor=0,actions,refreshes=0;
- const values={createHostListingJournal:account=>createHostListingJournal(account,null),useMemo:(fn,deps)=>{const key=deps.join();if(!memos.has(key))memos.set(key,fn());return memos.get(key);},useState:initial=>{const name=names[cursor++];if(!(name in state))state[name]=typeof initial==='function'?initial():initial;return [state[name],v=>{writes.push(name);state[name]=typeof v==='function'?v(state[name]):v;}];},useRef:initial=>refs[refCursor++]||(refs[refCursor-1]={current:initial}),useEffect:(fn,deps)=>effects.push({fn,deps}),
+ const values={bookingPricingSummary,createHostListingJournal:account=>createHostListingJournal(account,null),useMemo:(fn,deps)=>{const key=deps.join();if(!memos.has(key))memos.set(key,fn());return memos.get(key);},useState:initial=>{const name=names[cursor++];if(!(name in state))state[name]=typeof initial==='function'?initial():initial;return [state[name],v=>{writes.push(name);state[name]=typeof v==='function'?v(state[name]):v;}];},useRef:initial=>refs[refCursor++]||(refs[refCursor-1]={current:initial}),useEffect:(fn,deps)=>effects.push({fn,deps}),
   supabase:{auth:{getSession:()=>auth(),refreshSession:()=>{refreshes++;return refresh();}}},fetch:(url,init)=>{requests.push({url,...init});return fetcher(url,init);},fetchPrivateCoverDataUrl:(...args)=>{photos.push(args);return photo(...args);},clientBookingWindow:row=>({start:new Date(row.scheduled_starts_at),end:new Date(Date.parse(row.scheduled_starts_at)+3600000)}),clientBookingDisplay:()=>({date:'Dec 1',startTime:'10 AM',endTime:'11 AM'}),bookingEventFromRow:()=>null,setInterval:()=>1,clearInterval:()=>{},window:{addEventListener:events.addEventListener.bind(events),removeEventListener:events.removeEventListener.bind(events),location:{assign:url=>redirects.push(url)}}};
  const Component=new Function(...Object.keys(values),prefix+'return {connectStripe};\n}; return HostDashboard;')(...Object.values(values));
  const cleanups=[];
