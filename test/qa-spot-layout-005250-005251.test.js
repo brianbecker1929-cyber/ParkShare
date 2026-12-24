@@ -1,4 +1,5 @@
-import {quoteListing,pricingLineLabel} from '../src/lib/listingPricing.js';
+import {parkingSearchSelection} from '../src/lib/parkingSearchPricing.js';
+import {quoteListing,pricingLineLabel,listingRateSummary} from '../src/lib/listingPricing.js';
 import {parkingCalendarMonthEnd} from '../src/lib/parkingPricing.js';
 import {departureCalendarDate,endHourForDate,endHourForInstant} from '../src/lib/parkingBookingSelection.js';
 import assert from 'node:assert/strict';
@@ -51,10 +52,10 @@ test('all eight bays require verified availability; held and private bays stay b
  const data=open(8);data.spotStatus.E=false;data.spotState={E:'held'};const bays=walk(picker({availableCount:8,chosen:4,vehicle:{},isRealListing:true,availableData:data})).filter(node=>node.type==='button');assert.equal(bays[4].props.disabled,true);assert.equal(bays[7].props.disabled,false);
 });
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function detailHarness({count=4,flags,fetcher,bookability='ready',clock}={}){
+function detailHarness({count=4,flags,fetcher,bookability='ready',clock,searchPeriod}={}){
  const slots=[],effects=[],requests=[],intervals=new Map();let cursor=0,dirty=false,tree,timerId=0;
- const props={listing:{id:'db-7',spaces:flags?flags.filter(Boolean).length:count,spots:flags?.map(forRent=>({forRent}))||[],title:'Synthetic layout',price:12,features:[],timeZone:'America/Toronto'},user:{id:'driver',vehicleMake:'Honda',vehicleModel:'Accord',vehicleColour:'Blue',licensePlate:'QA 250'}};
- const values={quoteListing,pricingLineLabel,parkingCalendarMonthEnd,departureCalendarDate,endHourForDate,endHourForInstant,React,C,useListingBookability:()=>({status:bookability,retry:()=>{}}),bookingReadinessMessage,getListingSpotLayout,canChooseListingSpot,availabilityRequestKey,listingAvailabilityMessage,formatBookNowTimes:(zone,hours)=>formatBookNowTimes(zone,hours,clock===undefined?Date.now():clock),getBookableVehicles,futureBookingDate,localCalendarDate,calculateBookingAmounts,validateBookingDuration,validateScheduledBooking,invalidScheduledHours,MAX_BOOKING_HOURS,
+ const props={listing:{id:'db-7',spaces:flags?flags.filter(Boolean).length:count,spots:flags?.map(forRent=>({forRent}))||[],title:'Synthetic layout',price:12,features:[],searchPeriod,timeZone:'America/Toronto'},user:{id:'driver',vehicleMake:'Honda',vehicleModel:'Accord',vehicleColour:'Blue',licensePlate:'QA 250'}};
+ const values={parkingSearchSelection,listingRateSummary,quoteListing,pricingLineLabel,parkingCalendarMonthEnd,departureCalendarDate,endHourForDate,endHourForInstant,React,C,useListingBookability:()=>({status:bookability,retry:()=>{}}),bookingReadinessMessage,getListingSpotLayout,canChooseListingSpot,availabilityRequestKey,listingAvailabilityMessage,formatBookNowTimes:(zone,hours)=>formatBookNowTimes(zone,hours,clock===undefined?Date.now():clock),getBookableVehicles,futureBookingDate,localCalendarDate,calculateBookingAmounts,validateBookingDuration,validateScheduledBooking,invalidScheduledHours,MAX_BOOKING_HOURS,
   getEventParkingSuggestion:()=>null,isListingImageUrl:()=>false,formatVehicleVisualSummary:()=>'Saved primary vehicle',formatAvailabilitySummary:()=>'Open',formatHour:value=>String(value),money:value=>`$${value.toFixed(2)}`,bookingCheckoutKey:({chosenSpot,date})=>`${chosenSpot}:${date}`,HOUR_OPTIONS:Array.from({length:96},(_,i)=>i/4),END_HOUR_OPTIONS:Array.from({length:191},(_,i)=>(i+1)/4),
   window:{setInterval:fn=>{intervals.set(++timerId,fn);return timerId;},clearInterval:id=>intervals.delete(id),addEventListener(){},removeEventListener(){}},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},
   fetch:async(url,options)=>{requests.push({url,options});if(fetcher)return fetcher(url,options);const scheduled=new URL(url,'https://fixture.invalid').searchParams.has('bookingDate');const state=open(count);if(!scheduled){state.available=false;state.spacesFree=0;for(const label of Object.keys(state.spotStatus))state.spotStatus[label]=false;}return {ok:true,json:async()=>state};},
@@ -332,5 +333,21 @@ test('BUG-005486 exceeding 744 hours removes the date/quote and cannot start ano
  const h=detailHarness({clock:'2026-10-30T16:15:00Z',fetcher:async()=>({ok:true,json:async()=>open(4)})});
  try{await h.flush();h.find(node=>node.type==='button'&&node.props.children==='Custom').props.onClick();h.render();h.find(node=>node.type==='input'&&node.props.id==='booking-custom-hours').props.onChange({target:{value:'744'}});h.render();await h.flush();const before=h.requests.length;
   h.find(node=>node.type==='input'&&node.props.id==='booking-custom-hours').props.onChange({target:{value:'744.25'}});h.render();await h.flush();assert.equal(h.requests.length,before);assert.equal(h.pay().props.disabled,true);h.pay().props.onClick();assert.equal(hasPayment(h),false);const html=renderToStaticMarkup(h.render());assert.doesNotMatch(html,/Ends around/);assert.match(html,/Enter a valid duration to see the total/);
+ }finally{h.stop();}
+});
+
+test('search comparison initializes the real scheduled checkout with the same dates, quarter hours and total',async()=>{
+ const period={arrival:'2026-12-24T09:15',departure:'2026-12-25T09:15'};
+ const h=detailHarness({searchPeriod:period,fetcher:async()=>({ok:true,json:async()=>open(4)})});
+ try{
+  await h.flush();
+  const query=new URL(h.requests.at(-1).url,'https://fixture.invalid').searchParams;
+  assert.equal(query.get('bookingDate'),'2026-12-24');assert.equal(query.get('startHour'),'9.25');
+  assert.equal(query.get('endHour'),'33.25');assert.equal(query.get('hours'),'24');
+  assert.equal(h.find(node=>node.props?.['aria-label']==='Parking departure date').props.value,'2026-12-25');
+  h.choose(0);h.pay().props.onClick();
+  const payment=h.find(node=>node.type===h.values.PaymentModal);
+  assert.equal(payment.props.startHour,9.25);assert.equal(payment.props.endHour,33.25);
+  assert.equal(payment.props.pricingQuote.totalCents,33120);assert.equal(payment.props.hours,24);
  }finally{h.stop();}
 });
