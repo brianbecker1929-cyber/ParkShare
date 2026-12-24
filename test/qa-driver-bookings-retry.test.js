@@ -1,3 +1,4 @@
+import {bookingPricingSummary} from '../src/lib/bookingPricingPresentation.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -26,7 +27,7 @@ const text=node=>!React.isValidElement(node)?String(node??''):React.Children.toA
 function harness({fetcher=async()=>success([]),auth=async()=>({data:{session:{access_token:'A-token',user:{id:'A'}}}}),photo=async()=>null,highlightBookingId}={}){
   const state={},requests=[],photos=[],effects=[],refs=[],cleanups=new Map(),dependencies=new Map();let cursor=0,refCursor=0,tree;
   const components=Object.fromEntries([...whole.matchAll(/<([A-Z]\w*)\b/g)].map(m=>[m[1],props=>React.createElement('span',null,props.children)]));
-  const values={React,...components,...helpers,matchesBookingDateRange,getBookingDisplayStatus,cancellationDeadlineError,
+  const values={bookingPricingSummary,React,...components,...helpers,matchesBookingDateRange,getBookingDisplayStatus,cancellationDeadlineError,
     C:new Proxy({},{get:()=>'#000'}),money:v=>'$'+Number(v).toFixed(2),bookingEventFromRow:()=>null,
     useState:initial=>{const key=names[cursor++];if(!(key in state))state[key]=typeof initial==='function'?initial():initial;return [state[key],v=>{state[key]=typeof v==='function'?v(state[key]):v;}];},
     useRef:initial=>refs[refCursor++]||(refs[refCursor-1]={current:initial}),useEffect:(fn,deps)=>effects.push({fn,deps}),

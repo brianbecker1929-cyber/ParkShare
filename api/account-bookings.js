@@ -10,6 +10,7 @@ import {normaliseVehicleType} from "../src/lib/vehicleTypes.js";
 
 const bookingColumns = [
   "id","listing_id","renter_id","hours","total","status","paid_at","application_state",
+  "pricing_quote","accepted_pricing_quote","cancellation_policy_version",
   // Keep the canonical instant/zone through the privacy-safe projection:
   // omitting them makes both dashboards reinterpret Toronto local time as UTC.
   "booking_date","start_hour","scheduled_starts_at","property_time_zone",

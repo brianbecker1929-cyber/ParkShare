@@ -1,7 +1,11 @@
 import HostEarningsEstimator from "./components/HostEarningsEstimator.jsx";
 import HostPricingPanel from "./components/HostPricingPanel.jsx";
+import ParkingSearchDates from "./components/ParkingSearchDates.jsx";
+import BookingPricingDetails from "./components/BookingPricingDetails.jsx";
+import {bookingPricingSummary} from "./lib/bookingPricingPresentation.js";
+import {parkingSearchSelection,searchParkingQuote,compareSearchParkingTotals} from "./lib/parkingSearchPricing.js";
 import {useExtensionPrice} from "./lib/useExtensionPrice.js";
-import {listingTariff,listingPricingWrite,listingRateOptions,tariffFromOptions,displayListingRate,quoteListing,pricingLineLabel} from "./lib/listingPricing.js";
+import {listingTariff,listingPricingWrite,listingRateOptions,tariffFromOptions,displayListingRate,quoteListing,pricingLineLabel,listingRateSummary} from "./lib/listingPricing.js";
 import {parkingCalendarMonthEnd} from "./lib/parkingPricing.js";
 import {departureCalendarDate,endHourForDate,endHourForInstant} from "./lib/parkingBookingSelection.js";
 import {validatePreviewRates} from "./lib/parkingPricingPreview.js";
@@ -185,10 +189,10 @@ function BookingVehicleVisual({ vehicle }) {
   );
 }
 
-function BookingSchedule({ date, startTime, endTime, duration, bookingEnd, isActive, currentTime, timeZoneLabel }) {
+function BookingSchedule({ date, endDate, startTime, endTime, duration, bookingEnd, isActive, currentTime, timeZoneLabel }) {
   const timeRemaining = isActive ? formatBookingTimeRemaining(bookingEnd, currentTime) : "";
   return (
-    <div className={`ps-booking-schedule${isActive ? " has-countdown" : ""}`} aria-label={`Reservation date ${date}, starts ${startTime}, ends ${endTime}, duration ${duration}${timeZoneLabel ? `, ${timeZoneLabel}` : ""}${isActive ? `, ${timeRemaining} remaining` : ""}`}>
+    <div className={`ps-booking-schedule${isActive ? " has-countdown" : ""}`} aria-label={`Reservation date ${date}, starts ${startTime}, ends ${endDate ? endDate + " " : ""}${endTime}, duration ${duration}${timeZoneLabel ? `, ${timeZoneLabel}` : ""}${isActive ? `, ${timeRemaining} remaining` : ""}`}>
       <div className="ps-booking-schedule-cell is-date">
         <span>Date</span>
         <strong>{date}</strong>
@@ -199,7 +203,7 @@ function BookingSchedule({ date, startTime, endTime, duration, bookingEnd, isAct
       </div>
       <div className="ps-booking-schedule-cell is-end">
         <span>Ends</span>
-        <strong>{endTime}</strong>
+        <strong>{endTime}{endDate && <small style={{display:"block",fontSize:11,marginTop:3}}>{endDate}</small>}</strong>
       </div>
       <div className="ps-booking-schedule-cell is-duration">
         <span>Duration</span>
@@ -398,8 +402,8 @@ function Badge({ children, color = C.moss }) {
 
 // Signature element: prices read like hand-stenciled curb numbers —
 // a solid border and a slight hand-painted tilt, not a flat pill.
-function PriceTag({ price, pricingTariff, size = "md" }) {
-  const displayed=displayListingRate({price,pricingTariff});
+function PriceTag({ price, pricingTariff, searchQuote, size = "md" }) {
+  const displayed=displayListingRate({price,pricingTariff,searchQuote});
   const dims = size === "sm"
     ? { pad: "2px 7px", font: 11, sub: 8 }
     : size === "lg"
@@ -412,7 +416,7 @@ function PriceTag({ price, pricingTariff, size = "md" }) {
       fontWeight: 800, fontSize: dims.font, padding: dims.pad, borderRadius: 6,
       border: "2px solid " + C.navy, transform: "rotate(-1.5deg)", flexShrink: 0,
     }}>
-      {money(displayed.amount)}<span style={{ fontSize: dims.sub, fontWeight: 600, color: C.muted }}>/{displayed.suffix}</span>
+      {money(displayed.amount)}<span style={{ fontSize: dims.sub, fontWeight: 600, color: C.muted }}>{displayed.suffix === "total" ? " total" : `/${displayed.suffix}`}</span>
     </span>
   );
 }
@@ -774,6 +778,7 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
               </div>
             </div>
           </div>
+          {listing.searchPeriod && <p className="ps-search-quote-note">{listing.searchPricingError || `Selected dates · ${listing.timeZone || listing.time_zone} local time`}</p>}
           {listing.walkLabel && (
             <div className="ps-map-pin-walk-time">
               <WalkingTimeLabel label={listing.walkLabel} />
@@ -809,7 +814,7 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
       <button
         type="button"
         onClick={e => { e.stopPropagation(); onSelect(listing); }}
-        aria-label={`${listing.title || "Parking spot"}, ${money(displayListingRate(listing).amount)} per ${displayListingRate(listing).unit}${selected ? ", preview open" : ""}`}
+        aria-label={`${listing.title || "Parking spot"}, ${money(displayListingRate(listing).amount)} ${listing.searchQuote ? "total for selected dates" : `per ${displayListingRate(listing).unit}`}${selected ? ", preview open" : ""}`}
         aria-expanded={selected}
         title={selected ? `${money(displayListingRate(listing).amount)}/${displayListingRate(listing).suffix} preview open` : "Preview parking spot"}
         style={{
@@ -978,6 +983,7 @@ function ListingsMap({ listings, selected, onSelect, onViewListing, onPreviewRou
                 <b>{money(displayListingRate(activeSelected).amount)}<small>/{displayListingRate(activeSelected).suffix}</small></b>
                 <span>★ {activeSelected.rating || "New"}{activeSelected.reviewCount ? ` (${activeSelected.reviewCount})` : ""}</span>
               </div>
+              {activeSelected.searchPeriod && <p className="ps-search-quote-note">{activeSelected.searchPricingError || `Selected dates · ${activeSelected.timeZone || activeSelected.time_zone} local time`}</p>}
               {activeSelected.walkLabel && <WalkingTimeLabel label={activeSelected.walkLabel} className="ps-mobile-map-walk-time" />}
             </div>
           </div>
@@ -1313,6 +1319,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
               </div>
             )}
             <p role="note" style={{ fontSize: 12, color: C.navy, margin: "0 0 14px" }}>{propertyTimeZoneLabel}</p>
+            {date && <p role="note" style={{fontSize:12,color:C.navy,lineHeight:1.6}}>Cancel at least one hour before arrival for a full refund, including the service fee. Later cancellations need MyParkShare support review.</p>}
             {!date && <p role="note" style={{ fontSize: 13, color: C.navy, lineHeight: 1.6 }}>Book Now starts immediately after payment and cannot be cancelled in the app. Contact MyParkShare support to request a refund review.</p>}
             {selectedEvent && <EventDestinationSummary event={selectedEvent} booking />}
             {[
@@ -1814,7 +1821,11 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   // "now" = Book Now (duration only, starts at payment). "advance" = Schedule
   // for Later (pick a date + time window). Two genuinely different booking
   // flows sharing one panel, not one flow pretending to be both.
-  const [bookingMode, setBookingMode] = useState("now");
+  const initialSearchSelection = useMemo(() => {
+    try { return listing.searchPeriod ? parkingSearchSelection(listing.searchPeriod) : null; }
+    catch { return null; }
+  }, [listing.id]);
+  const [bookingMode, setBookingMode] = useState(initialSearchSelection ? "advance" : "now");
 
   // Book Now duration — quick-pick chips, falls back to a custom hour input.
   const NOW_DURATIONS = [1, 2];
@@ -1825,9 +1836,13 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   const nowHours = nowDurationValidation.hours;
 
   // Schedule for Later — the original date + start/end hour pickers.
-  const [startHour, setStartHour] = useState(9);
-  const [endHour, setEndHour] = useState(11);
-  const [date, setDate] = useState(() => futureBookingDate(listing.timeZone));
+  const [startHour, setStartHour] = useState(initialSearchSelection?.startHour ?? 9);
+  const [endHour, setEndHour] = useState(initialSearchSelection?.endHour ?? 11);
+  const [date, setDate] = useState(() => {
+    if (!initialSearchSelection) return futureBookingDate(listing.timeZone);
+    const [year,month,day] = initialSearchSelection.bookingDate.split('-').map(Number);
+    return new Date(year,month-1,day);
+  });
   const bookingDate = localCalendarDate(date);
   const advanceDurationValidation = useMemo(() => validateScheduledBooking({
     bookingDate, startHour, endHour, timeZone: listing.timeZone, maximumHours:745,
@@ -1840,7 +1855,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
 
   useEffect(() => {
     const suggestion = getEventParkingSuggestion(selectedEvent);
-    if (!suggestion) return;
+    if (!suggestion || listing.searchPeriod) return;
     const [year, month, day] = suggestion.date.split("-").map(Number);
     setBookingMode("advance");
     setDate(new Date(year, month - 1, day));
@@ -2093,6 +2108,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
         <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 20, margin: 0, flex: 1 }}>{listing.title}</h2>
         <PriceTag price={listing.price} pricingTariff={listing.pricingTariff || listing.pricing_tariff} size="lg" />
       </div>
+      <p className="ps-listing-rate-summary">{listingRateSummary(listing)}</p>
       <p style={{ color: C.muted, fontSize: 12, marginBottom: listing.walkLabel ? 7 : 10 }}>📍 {listing.address || "Address unavailable"}{listing.walkLabel ? "" : ` · ${listing.distance}`}</p>
       {listing.walkLabel && <WalkingTimeLabel label={listing.walkLabel} className="ps-listing-detail-walk-time" />}
 
@@ -3018,6 +3034,12 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
   const [loadingSug, setLoadingSug] = useState(false);
   const [sugError, setSugError] = useState(false);
   const [sort, setSort] = useState("distance");
+  const [searchPeriod,setSearchPeriod] = useState(null);
+  const pricedListings = useMemo(() => allListings.map(listing => {
+    const pricing=searchParkingQuote(listing,searchPeriod);
+    return {...listing,searchPeriod,searchQuote:pricing.quote,searchPricingError:pricing.error};
+  }), [allListings,searchPeriod]);
+  const changeSearchPeriod = period => {setSearchPeriod(period);if (!period && sort === 'price') setSort('distance');};
   const [selected, setSelected] = useState(null);
   const [mapSelectedId, setMapSelectedId] = useState(null);
   const [mapScrollRequest, setMapScrollRequest] = useState(0);
@@ -3238,7 +3260,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     return () => { cancelled = true; };
   }, [selectedEvent?.id]);
 
-  const candidates = nearbyParkingListings(allListings, {
+  const candidates = nearbyParkingListings(pricedListings, {
     origin: userLoc,
     query: locatedSearch ? "" : query,
   }).filter(l => {
@@ -3283,7 +3305,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
       distanceMiles: l.distMiles,
       approximateLocation: l.locationPrecision === "approximate",
     }),
-  })).sort((a, b) => sort === "price" ? a.price - b.price : sort === "rating" ? b.rating - a.rating
+  })).sort((a, b) => sort === "price" ? compareSearchParkingTotals(a,b) : sort === "rating" ? b.rating - a.rating
     : (parkingDistanceKm(mapSearchCenter || userLoc, a) ?? Infinity) - (parkingDistanceKm(mapSearchCenter || userLoc, b) ?? Infinity));
   const emptyState = parkingSearchEmptyState({ query, origin: userLoc, destinationSelected: locatedSearch });
   const activeMapListing = filtered.find(l => String(l.id) === mapSelectedId) || null;
@@ -3334,7 +3356,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     ? filtered.find(listing => String(listing.id) === String(selected.id)) || selected
     : null;
 
-  if (selectedListing) return <ListingDetail onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
+  if (selectedListing) return <ListingDetail key={selectedListing.id} onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
 
   return (
     <div className="ps-browse-view" style={{ fontFamily: "'Poppins', sans-serif", display: "flex", flexDirection: "column", height: "calc(100vh - 88px)" }}>
@@ -3376,10 +3398,11 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
           <select aria-label="Sort parking results" value={sort} onChange={e => setSort(e.target.value)}
             style={{ flexShrink: 0, border: "1.5px solid "+C.concrete, borderRadius: 20, padding: "6px 8px", fontSize: 11, color: C.navy, cursor: "pointer", background: C.warmWhite }}>
             <option value="distance">Nearest</option>
-            <option value="price">Price</option>
+            <option value="price" disabled={!searchPeriod}>Total price{!searchPeriod ? " · choose dates" : ""}</option>
             <option value="rating">Rating</option>
           </select>
         </div>
+        <ParkingSearchDates period={searchPeriod} onChange={changeSearchPeriod} />
         {locationError && (
           <div style={{ fontSize: 11, color: C.red, marginBottom: 6 }}>⚠️ {locationError}</div>
         )}
@@ -3461,6 +3484,8 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
                   <div className="ps-browse-listing-copy">
                     <strong>{l.title}</strong>
                     <span>{l.address}</span>
+                    <span className="ps-listing-rate-summary">{listingRateSummary(l)}</span>
+                    {searchPeriod && <span className="ps-search-quote-note">{l.searchPricingError || `Total for selected dates · ${l.timeZone || l.time_zone} local time`}</span>}
                     <div className="ps-browse-listing-meta">
                       <span>★ {l.rating || "New"}{l.reviewCount ? ` (${l.reviewCount})` : ""}</span>
                       {l.walkLabel
@@ -3470,7 +3495,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
                     {l.bookingStatus !== "ready" && <span id={`listing-bookability-${l.id}`} className="ps-browse-bookability-note">{l.bookingStatus === "paused" ? "Listing paused — not accepting bookings" : l.bookingStatus === "not_ready" ? "Not bookable yet — Host setup incomplete" : "Booking status needs checking"}</span>}
                     {l.eventAccessStatus === "warning" && <span className="ps-browse-event-access-note">⚠️ Review event-day access</span>}
                   </div>
-                  <PriceTag price={l.price} pricingTariff={l.pricingTariff || l.pricing_tariff} size="sm" />
+                  <PriceTag price={l.price} pricingTariff={l.pricingTariff || l.pricing_tariff} searchQuote={l.searchQuote} size="sm" />
                 </button>
                 <div className="ps-browse-listing-actions">
                   <button type="button" onClick={e => { e.stopPropagation(); setMapSelectedId(String(l.id)); onPreviewRoute(l); }}>↗ Preview route</button>
@@ -4317,6 +4342,8 @@ function HostDashboard({ user, setTab }) {
                   },
                   event: bookingEventFromRow(row),
                   date: display.date,
+                  endDate: display.endDate,
+                  pricingSummary: bookingPricingSummary(row),
                   startTime: display.startTime,
                   endTime: display.endTime,
                   timeZoneLabel: display.timeZoneLabel,
@@ -4498,7 +4525,7 @@ function HostDashboard({ user, setTab }) {
                   <div style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "right", flexShrink: 0 }}>
                     <div>
                       <div style={{ display: "inline-flex", fontSize: 9, fontWeight: 700, padding: "3px 7px", borderRadius: 10, background: b.displayStatus === "Cancelled" ? C.redLight : C.mossLight, color: b.displayStatus === "Cancelled" ? C.red : C.moss }}>{b.displayStatus}</div>
-                      <div style={{ fontWeight: 800, color: C.navy, fontSize: 13, marginTop: 4 }}>{bookingView === "history" && <span style={{ display: "block", fontSize: 9, fontWeight: 400 }}>Booking total</span>}{money(b.total)} CAD</div>
+                      <div style={{ fontWeight: 800, color: C.navy, fontSize: 13, marginTop: 4 }}><span style={{ display: "block", fontSize: 9, fontWeight: 400 }}>Driver booking total</span>{money(b.total)} CAD</div>
                       {b.refundReviewRequired && <p style={{ fontSize: 11, color: C.muted }}>Refund recorded or processing. <a href="/contact">Contact support</a> with cancellation or refund questions.</p>}
                     </div>
                     {b.canCancel && b.displayStatus === "Upcoming" && (
@@ -4519,6 +4546,7 @@ function HostDashboard({ user, setTab }) {
                 {b.event && <EventDestinationSummary event={b.event} booking />}
                 <BookingSchedule
                   date={b.date}
+                  endDate={b.endDate}
                   startTime={b.startTime}
                   endTime={b.endTime}
                   timeZoneLabel={b.timeZoneLabel}
@@ -4527,6 +4555,7 @@ function HostDashboard({ user, setTab }) {
                   isActive={b.displayStatus === "Active"}
                   currentTime={currentTime}
                 />
+                <BookingPricingDetails pricing={b.pricingSummary} host />
                 <BookingParkingDetails listing={b.listingDetails} spotLabel={b.spotLabel} vehicle={b.vehicle} />
               </div>
             ))}
@@ -6319,6 +6348,8 @@ function clientBookingDisplay(start, scheduled, end = start, propertyTimeZone = 
   }
   return {
     date: start.toLocaleDateString("en-CA", dateOptions),
+    endDate: start.toLocaleDateString("en-CA", dateOptions) === end.toLocaleDateString("en-CA", dateOptions)
+      ? null : end.toLocaleDateString("en-CA", dateOptions),
     startTime: start.toLocaleTimeString("en-CA", timeOptions),
     endTime: end.toLocaleTimeString("en-CA", timeOptions),
     timeZoneLabel: verifiedZone ? `${timeZone} local time` : "UTC (property time zone unavailable)",
@@ -6563,6 +6594,8 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
               bookingId: row.id,
             },
             date: display.date,
+            endDate: display.endDate,
+            pricingSummary: bookingPricingSummary(row),
             startTime: display.startTime,
             endTime: display.endTime,
             timeZoneLabel: display.timeZoneLabel,
@@ -6739,9 +6772,9 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           </div>
           {isPast ? (
             <div className="ps-past-booking-overview">
-              <div className="ps-past-booking-schedule" aria-label={`Reservation date ${b.date}, starts ${b.startTime}, ends ${b.endTime}, duration ${b.duration}, ${b.timeZoneLabel}`}>
+              <div className="ps-past-booking-schedule" aria-label={`Reservation date ${b.date}, starts ${b.startTime}, ends ${b.endDate ? b.endDate + " " : ""}${b.endTime}, duration ${b.duration}, ${b.timeZoneLabel}`}>
                 <strong>{b.date}</strong>
-                <span>{b.startTime} – {b.endTime} <span className="ps-past-booking-duration">· {b.duration}</span></span>
+                <span>{b.startTime} – {b.endDate ? b.endDate + " " : ""}{b.endTime} <span className="ps-past-booking-duration">· {b.duration}</span></span>
                 <span>{b.timeZoneLabel}</span>
               </div>
               <button
@@ -6759,6 +6792,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           ) : (
           <BookingSchedule
             date={b.date}
+            endDate={b.endDate}
             startTime={b.startTime}
             endTime={b.endTime}
             timeZoneLabel={b.timeZoneLabel}
@@ -6770,6 +6804,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           )}
           {isExpanded && (
             <div id={detailsId} className="ps-driver-booking-details">
+              <BookingPricingDetails pricing={b.pricingSummary} />
               <div className="ps-driver-booking-address">📍 {b.listing.address}</div>
               {b.event && <EventDestinationSummary event={b.event} booking />}
               {displayStatus === "Completed" ? (

@@ -9880,3 +9880,19 @@ div:has(> button[aria-label="ParkShare help"])
 .ps-host-pricing-fields .ps-pricing-field-error {color:#C53030;font-size:11px}
 .ps-host-pricing-fields input:focus-visible {outline:3px solid #FFC107;outline-offset:2px}
 @media(max-width:360px){.ps-host-pricing-fields .ps-pricing-rates{grid-template-columns:minmax(0,1fr)}}
+/* Dates and immutable receipts share the existing navy/amber booking style. */
+.ps-search-dates { margin: 6px 0 9px; color: #0E1B2E; font-size: 12px; }
+.ps-search-dates summary, .ps-booking-pricing summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.ps-search-date-fields { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.ps-search-date-fields label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; flex: 1 1 195px; }
+.ps-search-date-fields input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; border: 1px solid #E3DDC9; border-radius: 8px; padding: 8px; background: #FAF7F0; color: #0E1B2E; font: inherit; }
+.ps-search-date-fields button { min-height: 44px; border: 1px solid #0E1B2E; border-radius: 8px; padding: 8px 12px; background: #FFC107; color: #0E1B2E; font: inherit; font-weight: 700; cursor: pointer; }
+.ps-search-dates p { margin: 6px 0; font-size: 11px; }
+.ps-search-dates [role="alert"] { color: #C53030; }
+.ps-listing-rate-summary, .ps-search-quote-note { font-size: 10px; color: #71695A; overflow-wrap: anywhere; }
+.ps-booking-pricing { margin: 10px 0; padding: 8px 12px; border: 1px solid #E3DDC9; border-radius: 9px; color: #0E1B2E; background: #FAF7F0; font-size: 12px; }
+.ps-booking-pricing dl { margin: 8px 0; }
+.ps-booking-pricing dl > div { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0; }
+.ps-booking-pricing dt { overflow-wrap: anywhere; }
+.ps-booking-pricing dd { margin: 0; white-space: nowrap; font-weight: 600; }
+.ps-booking-pricing p { color: #71695A; font-size: 11px; line-height: 1.5; }

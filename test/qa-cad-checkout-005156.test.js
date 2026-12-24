@@ -21,7 +21,7 @@ function fixture(kind,{badSession,providerFailure=false,registrationFailure=fals
     events.push(['create',params,options]);if(providerFailure)throw Error('unsupported parameter');
     return {id:'cs_fixture',url:'https://checkout.stripe.com/test',currency:'cad',amount_total:params.line_items.reduce((sum,line)=>sum+line.price_data.unit_amount*line.quantity,0),adaptive_pricing:{enabled:false},...badSession};
   },expire:async(...args)=>events.push(['expire',...args])}}};
-  const values={jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({});return false;},requireUser:async()=>user,stripe,supabaseAdmin:db,getOrigin:()=>'https://parkshare-qa.vercel.app',
+  const values={sendExtensionReceipt:async(...args)=>events.push(["email",...args]),jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({});return false;},requireUser:async()=>user,stripe,supabaseAdmin:db,getOrigin:()=>'https://parkshare-qa.vercel.app',
     getSessionWindow:b=>({start:new Date(b.paid_at||Date.now()),end:new Date(new Date(b.paid_at||Date.now()).getTime()+b.hours*3600000)}),
     listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,calculateBookingAmounts,isRentableSpot:()=>true,isValidBookingDuration:()=>true,getBookableVehicles,isListingAvailableForWindow:()=>true,validateHourlyRate,
     resolveLocalBookingStart:()=>new Date(Date.now()+86400000),validExtensionHours,checkAvailability:async()=>({available:true}),checkSpotAvailability:async()=>({available:true}),CAD_CHECKOUT_API_VERSION,requireCadCheckout,
@@ -108,6 +108,7 @@ test('a zero-cost extension calls the atomic reservation and never creates Strip
  const f=fixture('extension',{bookingQuote:q,requestId:'00000000-0000-4000-8000-00000000c101'}),r=await f.run();
  assert.equal(r.code,200);assert.equal(r.body.extended,true);assert.equal(r.body.free,true);
  assert.equal(f.events.filter(e=>e[0]==='create').length,0);assert.ok(f.events.some(e=>e[1]==='apply_zero_cost_booking_extension'));
+ assert.deepEqual(f.events.filter(e=>e[0]==='email'),[['email',42,1,0]],'a newly applied free extension sends a zero-charge receipt');
 });
 
 test('a positive extension below the CAD payment minimum asks for more time before reserving or charging',async()=>{

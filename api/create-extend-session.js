@@ -1,3 +1,4 @@
+import {sendExtensionReceipt} from "./_extension-confirmation.js";
 import {CAD_CHECKOUT_API_VERSION, requireCadCheckout} from "./_checkout-currency.js";
 import { checkoutRateLimit } from "./_checkout-rate-limit.js";
 // POST /api/create-extend-session
@@ -81,6 +82,9 @@ export default async function handler(req, res) {
         p_previous_quote:booking.pricing_quote,p_quote:extensionQuote.quote,
       });
       if (result.error) return res.status(409).json({error:'The booking or availability changed. Refresh My Bookings before adding time.'});
+      if (result.data?.applied) await sendExtensionReceipt(booking.id,addedHours,0).catch(error => {
+        console.error('Free extension confirmation failed:',error);
+      });
       return res.status(200).json({extended:true,free:true,bookingId:booking.id,...result.data});
     }
     const capacity = await checkAvailability(listing.id, listing.spaces || 1, current.end, extendedEnd);

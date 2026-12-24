@@ -36,6 +36,9 @@ export function tariffFromOptions(options) {
 }
 
 export function displayListingRate(listing) {
+  if (Number.isSafeInteger(listing?.searchQuote?.totalCents) && listing.searchQuote.totalCents >= 0) {
+    return {amount:listing.searchQuote.totalCents/100,unit:'stay',suffix:'total'};
+  }
   try {
     const tariff = listingTariff(listing);
     const unit = PARKING_RATE_UNITS.find(unit => tariff.rates[unit] !== null);
@@ -44,8 +47,16 @@ export function displayListingRate(listing) {
 }
 
 export function pricingLineLabel(line) {
-  const noun = { hourly:'hour', daily:'day', weekly:'week', monthly:'calendar month' }[line.unit];
+  const noun = { hourly:'hour', daily:'daily price cap', weekly:'weekly price cap', monthly:'calendar month price cap' }[line.unit];
   return `${line.quantity} ${noun}${line.quantity === 1 ? '' : 's'}`;
+}
+
+export function listingRateSummary(listing) {
+  try {
+    const tariff=listingTariff(listing);
+    return PARKING_RATE_UNITS.filter(unit=>tariff.rates[unit] !== null).map(unit=>
+      `$${(tariff.rates[unit]/100).toFixed(2)}/${{hourly:'hr',daily:'day',weekly:'week',monthly:'month'}[unit]}`).join(' · ');
+  } catch {return '';}
 }
 
 export function quoteListing(listing, startsAt, endsAt) {

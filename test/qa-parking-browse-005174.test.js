@@ -1,3 +1,5 @@
+import {searchParkingQuote,compareSearchParkingTotals} from '../src/lib/parkingSearchPricing.js';
+import {listingRateSummary} from '../src/lib/listingPricing.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {before,test} from 'node:test';
@@ -13,14 +15,14 @@ before(async()=>{
     .replaceAll('import.meta.env.VITE_GOOGLE_MAPS_API_KEY','"synthetic"');
   const compiled=await transform(code,{loader:'jsx',jsx:'transform'});
   factory=new Function('deps',`const {${[
-    'React','useState','useRef','useEffect','useLayoutEffect','useJsApiLoader','GOOGLE_MAPS_LIBRARIES','useAllListings',
+    'searchParkingQuote','compareSearchParkingTotals','listingRateSummary','ParkingSearchDates','React','useMemo','useState','useRef','useEffect','useLayoutEffect','useJsApiLoader','GOOGLE_MAPS_LIBRARIES','useAllListings',
     'computeWalkingRoutes','buildWalkingLabel','estimateWalkingMinutes',...Object.keys(search),
     'milesBetween','C','ListingsMap','ListingThumb','PriceTag','WalkingTimeLabel','ListingDetail','Btn','normalizeEventRow',
     'supabase','window','google','navigator','setTimeout','clearTimeout',
   ].join(',')}}=deps;${compiled.code};return {BrowseView,ParkingSearchEmptyState:typeof ParkingSearchEmptyState === "function" ? ParkingSearchEmptyState : null};`);
 });
 const toronto={lat:43.8,lng:-79.5};
-const near={id:'db-1',...toronto,title:'Private parking available',address:'Approximate location',locationPrecision:'approximate',price:10};
+const near={id:'db-1',...toronto,title:'Private parking available',address:'Approximate location',locationPrecision:'approximate',price:10,timeZone:'America/Toronto'};
 const far={...near,id:'db-2',lat:45.4,lng:-75.7};
 const treeNodes=root=>{
   const result=[];
@@ -35,7 +37,7 @@ function harness({listings=[near,far],props={},route=async()=>({}),place=null,au
   const Stub=({children})=>React.createElement('span',null,children);
   const Maps=props=>{mapProps=props;return React.createElement('div',{'data-testid':'map','data-ids':props.listings.map(l=>l.id).join(',')});};
   const google={maps:{importLibrary:async()=>({AutocompleteSessionToken:class {},AutocompleteSuggestion:{fetchAutocompleteSuggestions:autocomplete || (async()=>({suggestions:place?[{placePrediction:place}]:[]}))}})}};
-  const deps={React,...search,buildWalkingLabel,estimateWalkingMinutes,
+  const deps={React,searchParkingQuote,compareSearchParkingTotals,listingRateSummary,ParkingSearchDates:()=>null,useMemo:fn=>fn(),...search,buildWalkingLabel,estimateWalkingMinutes,
     useState(initial){const index=si++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;dirty=true;}];},
     useRef(initial){const index=ri++;if(!(index in refs))refs[index]={current:initial};return refs[index];},
     useEffect(fn,dependencies){const index=ei++;const old=effects[index];if(!old||dependencies.some((d,i)=>!Object.is(d,old.dependencies[i])))effects[index]={fn,dependencies,pending:true,cleanup:old?.cleanup};},
@@ -69,6 +71,7 @@ function harness({listings=[near,far],props={},route=async()=>({}),place=null,au
     denied(){positionError();settle();},
     clear(){treeNodes(root).find(n=>n.type===ParkingSearchEmptyState).props.onClear();settle();},
     async flush(){settle();await new Promise(resolve=>setImmediate(resolve));settle();},
+    dates(period){treeNodes(root).find(n=>n.type===deps.ParkingSearchDates).props.onChange(period);settle();},
     routesCalled,
   };
 }
@@ -181,7 +184,7 @@ test('BUG-005171: card click and keyboard-accessible selection target the same m
   assert.equal(h.map().selected.id,'db-1');assert.deepEqual(selectedCards(h),['db-1']);
 });
 test('map selection survives sorting and view toggles and clears on search/dismissal',()=>{
-  const h=harness({listings:[{...near,price:20},{...far,price:5}]});h.map().onSelect(far);h.render();
+  const h=harness({listings:[{...near,price:20},{...far,price:5}]});h.dates({arrival:'2026-12-24T09:00',departure:'2026-12-24T11:00'});h.map().onSelect(far);h.render();
   h.nodes().find(n=>n.type==='select').props.onChange({target:{value:'price'}});h.render();
   assert.equal(cards(h)[0].props['data-listing-id'],'db-2');assert.deepEqual(selectedCards(h),['db-2']);
   h.chooseView('List view');h.chooseView('Map view');assert.equal(h.map().selected.id,'db-2');
@@ -235,3 +238,18 @@ test('BUG-005490 browse marks incomplete and uncertain Hosts and opens details f
 });
 
 test('BUG-005445 browse clearly marks paused listings before a Driver opens them',()=>{const h=harness({listings:[{...near,bookingStatus:'paused'}]});assert.match(h.html(),/Listing paused/);assert.match(h.html(),/not accepting bookings/);assert.doesNotMatch(h.html(),/Host setup incomplete/);});
+
+test('date totals reach both the map and listing detail; clearing dates disables total sorting',()=>{
+  const h=harness({listings:[near]});
+  const priceOption=()=>h.nodes().find(n=>n.type==='option'&&n.props.value==='price');
+  assert.equal(priceOption().props.disabled,true);
+  const period={arrival:'2026-12-24T09:15',departure:'2026-12-25T09:15'};
+  h.dates(period);
+  assert.equal(priceOption().props.disabled,false);
+  assert.equal(h.map().listings[0].searchQuote.totalCents,27600);
+  assert.deepEqual(h.map().listings[0].searchPeriod,period);
+  h.map().onViewListing(h.map().listings[0]);h.render();
+  assert.deepEqual(h.nodes()[0].props.listing.searchPeriod,period);
+  h.nodes()[0].props.onBack();h.render();h.dates(null);
+  assert.equal(priceOption().props.disabled,true);assert.equal(h.map().listings[0].searchQuote,null);
+});

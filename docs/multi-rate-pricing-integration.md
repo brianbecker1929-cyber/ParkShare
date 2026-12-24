@@ -1,6 +1,6 @@
-# Multi-rate integration: Step 3
+# Multi-rate integration: Steps 3 and 4
 
-The feature branch connects the Host pricing controls to onboarding and editing, publishes the enabled rates, and uses the shared calculator for Driver totals and server-authorized checkout. One continuous reservation is paid upfront. Search labels show the first enabled price with its actual unit; date-dependent search sorting, dashboards and communications remain Step 4 work.
+The feature branch connects the Host pricing controls to onboarding and editing, publishes the enabled rates, and uses the shared calculator for Driver totals and server-authorized checkout. One continuous reservation is paid upfront. Search compares complete totals for selected arrival/departure dates, including the service fee. Driver and Host dashboards and confirmations show saved pricing snapshots; current Host rates never rewrite a paid booking.
 
 ## Money and reservation rules
 
@@ -45,16 +45,40 @@ The pre-migration Recovery QA inventory is 173 bookings, 10 booking extensions a
 
 The database checks cover monthly storage, accepted rates after Host edits, 744/745-hour settlement, stale prices, continuous availability, paid extension deltas and duplicate callbacks, zero-cost extension replay, ownership, conflicts, original-money preservation and snapshot immutability. Provider tests use the real HTTP handlers with simulated Stripe responses. They are not evidence of a completed Stripe test payment.
 
-Local verification: the full regression run passed 1,969 tests and reported 3 individual tests skipped. Native-PostgreSQL suites were also skipped because a disposable `TEST_DATABASE_URL` is not configured; the actual pricing migration was exercised separately in isolated PGlite. The final additional checks passed 12 isolated database cases and 5 asynchronous quote-preview cases; focused payment checks also pass. The production build passes and excludes the standalone preview page. The skipped native-database concurrency suites and real provider/browser QA remain outstanding evidence.
+The baseline commit `adc3082` passed 2,143 tests with zero skips, including 27 native-PostgreSQL suites in GitHub CI. Both schema rehearsals and the isolated payment-alert check passed. Step 4 adds actual date-form, search/detail propagation, cap-receipt and free-extension email checks. Record final Step 4 CI results in PR #277 before approving a release.
 
-## Remaining QA gate
+## Step 4 presentation
 
-1. **Complete:** apply the approved migrations to `ParkShare-QA-Recovery` only and verify preservation and permissions.
-2. Configure this branch's QA Preview to use that Recovery database and the appropriate test-only credentials. The generic Preview uses the legacy configuration; the pricing review reuses the existing isolated `refund-review` custom environment, with its own fixed return alias. The pricing branch rejects live keys, other project IDs and other client/server databases before generating payment redirects. Readiness also probes the pricing columns using empty HEAD requests.
-3. **Complete:** ParkShare Test mode is connected with read-only access. Test-mode connected-account and enabled QA webhook reads succeed.
-4. Complete application-driven test-card checkout, webhook settlement, paid/free extension, conflict and refund checks in QA, with Stripe read access for independent verification. No third-party testing is required.
+- Search dates are property-local wall-clock values. A listing needs a verified zone and a valid tariff to show a total. Total-price sorting stays disabled until dates are applied; unsupported durations stay visible with an explanation and sort after valid quotes. Availability is checked when choosing a space, not inferred from a price preview.
+- The same arrival/departure selection reaches the real scheduled booking screen. Rate labels retain their units, and date totals include the 15% service fee. Quotes are memoized separately from walking-route responses and map movement.
+- Both dashboards carry the saved original and current pricing quotes through the authenticated account endpoint. Receipts reconcile to the recorded charge total. Legacy/malformed snapshots retain the recorded amount without reverse engineering prices. Multi-day cards display the departure date explicitly.
+- Booking emails use the immutable original quote. Extension emails label the new charge separately from the cumulative reservation price. A newly applied free extension sends a zero-charge receipt to the Driver and Host, with wording that no further payment was needed. Replaying the same free request does not resend it.
+- Daily, weekly and monthly amounts are labelled as price caps. Access still ends at the selected departure; buying a cap does not grant unused time automatically. Host displays distinguish Driver charges from payouts. Refund emails retain their original payment-specific ledger amounts.
+- Cancellation remains `scheduled-full-refund-1h-v1`: full automatic refund including the fee for scheduled Driver cancellations at least one hour before arrival; later requests need Support review. Book Now has no automatic in-app cancellation after payment. A potential longer-stay policy change is a separate product decision and must preserve existing accepted terms.
 
-Keep the PR draft until these QA checks and the later search/dashboard/communications work are complete. Publishing requires a separate reviewed release with matching migrations; this change does not authorize a production rollout.
+## Hosted QA evidence and remaining gate
+
+Brian approved all three migrations above for Recovery QA only. The canonical app and Stripe Test webhook use:
+`https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app`.
+The earlier pricing-review hostname redirects to that same app so checkout returns retain the signed-in session.
+
+Completed application tests on December 23, 2026 (America/Toronto):
+
+| Scenario | Result |
+| --- | --- |
+| Day/week/month quotes | $17.25 / $86.25 / $287.50 including service fee. |
+| PK-174 original payment | Two hours, $11.50 paid in Stripe Test mode; signed webhook settled once. |
+| Paid extension with simulated 3DS | Two extra hours, $5.75; four hours and $17.25 cumulative. |
+| Frozen prices after Host edit | Listing restored to hourly-only; accepted daily cap still priced the extension. |
+| Free extension and duplicate replay | One extra hour, $0; five hours and $17.25 cumulative. Replay applied=false, no extra time/audit row. |
+| Conflict | Disposable hold blocked another extension; no time or money granted. Hold removed. |
+| PK-175 scheduled payment/refund | Two hours, $11.50, then cancelled at least one hour before arrival; full refund including fee succeeded. |
+| Independent Stripe reads | Test-mode platform fee records match the initial/extension payments and refunded fee. |
+| Cleanup | Original $5/hour-only listing restored. No active test holds. Financial/audit records retained. |
+
+A fresh **monthly-only Stripe payment/refund** is still pending. Its UI and database checks passed, but checkout admission stopped it before Stripe at the existing four-starts-per-two-hours quota. The read-only audit gives the next eligible time as **December 24, 2026 at 00:15:54 America/Toronto**; resume after 00:16. Do not delete quota audits, reset limits or use another account to bypass this wait.
+
+Step 4 still needs hosted browser checks on its final QA deployment and final cancellation-policy review. Keep the PR draft until the monthly provider test and these checks are complete. Production needs a separately reviewed release with matching migrations; this work does not authorize deployment to production.
 
 ## Rollback
 

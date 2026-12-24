@@ -1,3 +1,4 @@
+import {bookingPricingSummary} from '../src/lib/bookingPricingPresentation.js';
 import {displayListingRate} from '../src/lib/listingPricing.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -29,7 +30,7 @@ function harness(overrides={}){
   let cursor=0,cancelled,tree,rows=[];
   const visual=name=>props=>React.createElement('span',null,name==='BookingParkingDetails'?props.spotLabel:name==='BookingSchedule'?props.startTime+'–'+props.endTime:name==='BookingVehicleVisual'?props.vehicle.licensePlate:'');
   const components=Object.fromEntries([...whole.matchAll(/<([A-Z]\w*)\b/g)].map(m=>[m[1],visual(m[1])]));
-  const values={displayListingRate,React,...components,createHostListingJournal:account=>createHostListingJournal(account,null),useMemo:fn=>fn(),C:new Proxy({},{get:()=>'#000'}),
+  const values={displayListingRate,bookingPricingSummary,BookingPricingDetails:()=>null,React,...components,createHostListingJournal:account=>createHostListingJournal(account,null),useMemo:fn=>fn(),C:new Proxy({},{get:()=>'#000'}),
     useState:initial=>{const key=names[cursor++];if(!(key in state))state[key]=typeof initial==='function'?initial():initial;return [state[key],v=>{state[key]=typeof v==='function'?v(state[key]):v;}];},
     useRef:initial=>({current:initial}),useEffect:fn=>effects.push(fn),
     useHostListingEdit:()=>({listing:null}),useHostListingDeletion:()=>({deletingId:null,confirmDeleteId:null}),
@@ -54,7 +55,7 @@ function harness(overrides={}){
 
 test('cancelled future reservation stays findable in history with its details and no cancel action',()=>{
   const h=harness({dbBookings:[booking(311,'Cancelled')]});assert.match(h.panel(),/No upcoming bookings/);h.click('Booking history');
-  const html=h.panel();for(const value of ['Reservation #PK-311','Cancelled','Driver 311','Driveway 311','TEST123','12:00 p.m.','1:00 p.m.','Booking total','$17.25','CAD'])assert.ok(html.includes(value),value);
+  const html=h.panel();for(const value of ['Reservation #PK-311','Cancelled','Driver 311','Driveway 311','TEST123','12:00 p.m.','1:00 p.m.','Driver booking total','$17.25','CAD'])assert.ok(html.includes(value),value);
   assert.doesNotMatch(html,/Actions for|Cancel booking/);assert.match(html,/aria-pressed="true"[^>]*>Booking history/);
   h.click('View charges and refunds in Transactions →');assert.deepEqual(h.tabs,['Transactions']);
 });

@@ -1,3 +1,4 @@
+import {bookingPricingSummary} from '../src/lib/bookingPricingPresentation.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -24,7 +25,7 @@ function harness(){
    useEffect:(callback,dependencies)=>{run=callback;deps.push(dependencies);},fetch:async(url,options)=>{requests.push({owner,url,...options});return reply.promise;},
    setLoading:setter('loading'),setLoadError:setter('error'),setDbBookings:setter('rows'),
    fetchPrivateCoverDataUrl:(...args)=>{covers.push({owner,args});return cover?.promise||Promise.resolve(null);},
-   bookingEventFromRow:()=>null,...helpers};
+   bookingPricingSummary,bookingEventFromRow:()=>null,...helpers};
   new Function(...Object.keys(injected),effectCode)(...Object.values(injected));
   const stop=run();return {stop:typeof stop==='function'?stop:()=>{},reply};
  }
