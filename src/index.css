@@ -9896,3 +9896,11 @@ div:has(> button[aria-label="ParkShare help"])
 .ps-booking-pricing dt { overflow-wrap: anywhere; }
 .ps-booking-pricing dd { margin: 0; white-space: nowrap; font-weight: 600; }
 .ps-booking-pricing p { color: #71695A; font-size: 11px; line-height: 1.5; }
+
+/* Keep the host contact action and booking shortcuts usable on narrow phones. */
+.ps-listing-host-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.ps-listing-host-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ps-listing-host-copy { min-width: 0; overflow-wrap: anywhere; }
+.ps-listing-host-row > button { min-height: 44px; white-space: nowrap; }
+.ps-booking-length-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.ps-booking-length-options > button { width: 100%; min-width: 0; white-space: nowrap; }

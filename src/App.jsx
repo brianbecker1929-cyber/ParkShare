@@ -2163,10 +2163,10 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       )}
 
       {/* Host */}
-      <div style={{ background: C.warmWhite, border: "1px solid "+C.concrete, borderRadius: 10, padding: "12px 16px", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 38, height: 38, borderRadius: "50%", background: C.navy, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{listing.hostImg}</div>
-          <div>
+      <div className="ps-listing-host-row" style={{ background: C.warmWhite, border: "1px solid "+C.concrete, borderRadius: 10, padding: "12px 16px", marginBottom: 16 }}>
+        <div className="ps-listing-host-identity">
+          <div style={{ width: 38, height: 38, flexShrink: 0, borderRadius: "50%", background: C.navy, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{listing.hostImg}</div>
+          <div className="ps-listing-host-copy">
             <div style={{ fontWeight: 700, fontSize: 13, color: C.navy }}>{listing.host}</div>
             <div style={{ fontSize: 11, color: C.muted }}>Host · {listing.spaces} space{listing.spaces > 1 ? "s" : ""}</div>
           </div>
@@ -2302,8 +2302,8 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
             </>
           )}
 
-          <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'12px 0'}}>
-            {[['day','One day'],['week','One week'],['month','One calendar month']].map(([unit,label])=><button type="button" key={unit} className="ps-tap-target" onClick={()=>chooseLongStay(unit)} style={{border:'1px solid '+C.navy,borderRadius:8,background:C.amberLight,color:C.navy,padding:8,fontFamily:'inherit',fontWeight:600,fontSize:11}}>{label}</button>)}
+          <div className="ps-booking-length-options" role="group" aria-label="Quick booking lengths">
+            {[['day','Day','One day'],['week','Week','One week'],['month','Month','One calendar month']].map(([unit,label,description])=><button type="button" key={unit} className="ps-tap-target" aria-label={description} title={description} onClick={()=>chooseLongStay(unit)} style={{border:'1px solid '+C.navy,borderRadius:8,background:C.amberLight,color:C.navy,padding:'8px 4px',fontFamily:'inherit',fontWeight:600,fontSize:11}}>{label}</button>)}
           </div>
           {/* Live check tied to exactly what's selected above — re-runs on
               every duration/date/time change, so this never lags behind
