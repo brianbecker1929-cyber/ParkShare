@@ -1,3 +1,5 @@
+import * as bookingCancellation from '../src/lib/bookingCancellation.js';
+import {bookingPricingSummary} from '../src/lib/bookingPricingPresentation.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -20,11 +22,11 @@ function harness(){
  const setter=key=>value=>{state[key]=typeof value==='function'?value(state[key]):value;writes.push({key,value:state[key]});};
  function launch(owner,{session,response,cover}={}){
   const reply=response||later();let run;
-  const injected={user:{id:owner},bookingReload:0,supabase:{auth:{getSession:()=>session?.promise||Promise.resolve({data:{session:{access_token:owner+'-token',user:{id:owner}}}})}},
+  const injected={...bookingCancellation,user:{id:owner},bookingReload:0,supabase:{auth:{getSession:()=>session?.promise||Promise.resolve({data:{session:{access_token:owner+'-token',user:{id:owner}}}})}},
    useEffect:(callback,dependencies)=>{run=callback;deps.push(dependencies);},fetch:async(url,options)=>{requests.push({owner,url,...options});return reply.promise;},
    setLoading:setter('loading'),setLoadError:setter('error'),setDbBookings:setter('rows'),
    fetchPrivateCoverDataUrl:(...args)=>{covers.push({owner,args});return cover?.promise||Promise.resolve(null);},
-   bookingEventFromRow:()=>null,...helpers};
+   bookingPricingSummary,bookingEventFromRow:()=>null,...helpers};
   new Function(...Object.keys(injected),effectCode)(...Object.values(injected));
   const stop=run();return {stop:typeof stop==='function'?stop:()=>{},reply};
  }

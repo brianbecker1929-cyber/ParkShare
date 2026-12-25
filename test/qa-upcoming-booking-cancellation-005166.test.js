@@ -28,7 +28,7 @@ const refundFixture = (change = {}) => ({
 });
 
 let accountBookings, cancelBooking, clientWindow, clientDisplay;
-let rows, actor, requests, refunds, stripeRefundMock, operation;
+let rows, actor, requests, refunds, stripeRefundMock, operation, reserveError;
 
 function project(row, columns) {
   return Object.fromEntries(columns.split(",").map(key => [key.trim(), row[key.trim()] ?? null]));
@@ -66,7 +66,7 @@ before(async () => {
     const table = url.pathname.split("/").pop();
     if (url.pathname.includes('/rpc/')) {
       const args=JSON.parse(options.body);
-      if(table==='reserve_booking_refund') {operation ||= {...args.p_operation,id:'00000000-0000-4000-8000-000000000166',currency:'cad',state:'queued',refund_attempt_at:new Date(NOW).toISOString()};return Response.json(operation);}
+      if(table==='reserve_booking_refund') {if(reserveError)return Response.json({code:reserveError,message:'Synthetic accepted-policy deadline'},{status:400});operation ||= {...args.p_operation,id:'00000000-0000-4000-8000-000000000166',currency:'cad',state:'queued',refund_attempt_at:new Date(NOW).toISOString()};return Response.json(operation);}
       if(table==='claim_booking_refund') {if(operation.claimed)return Response.json(null);operation.claimed=true;operation.lease_token=args.p_token;return Response.json(operation);}
       throw Error('Unexpected RPC '+table);
     }
@@ -113,7 +113,7 @@ before(async () => {
 });
 
 beforeEach(() => {
-  actor = DRIVER; rows = [fixture()]; requests = []; refunds = []; operation=null;
+  actor = DRIVER; rows = [fixture()]; requests = []; refunds = []; operation=null; reserveError=null;
   mock.timers.reset();
   mock.timers.enable({ apis: ["Date"], now: NOW });
   stripeRefundMock.mock.resetCalls();
@@ -226,4 +226,22 @@ test('a provider amount mismatch requires review without falsely marking the boo
 test('a webhook revision change while Stripe responds cannot be overwritten by the cancellation response',async()=>{
  stripeRefundMock.mock.mockImplementationOnce(async(...args)=>{refunds.push(args);rows[0].refund_ledger_revision++;rows[0].stripe_refund_id='re_webhook_first';rows[0].refund_total_amount=6.9;return refundFixture();});
  const res=await cancel();assert.equal(res.statusCode,202);assert.equal(rows[0].stripe_refund_id,'re_webhook_first');assert.equal(rows[0].refund_total_amount,6.9);
+});
+
+for(const offset of [-1,0,1])test(`new long-stay cancellation at the accepted 24-hour cutoff plus ${offset}ms`,async()=>{
+ Object.assign(rows[0],{hours:168,booking_date:'2026-10-21',start_hour:12,scheduled_starts_at:'2026-10-21T16:00:00Z',cancellation_policy_version:'scheduled-full-refund-24h-7d-v2'});
+ mock.timers.setTime(NOW+offset);
+ const res=await cancel();
+ assert.equal(res.statusCode,offset<=0?202:409);
+ assert.equal(refunds.length,offset<=0?1:0);
+ if(offset>0){assert.equal(res.body.code,'late');assert.match(res.body.error,/24 hours/);}
+});
+for(const view of ['driver','host'])test(`${view} account response carries the actual accepted cancellation version`,async()=>{
+ actor=view==='host'?HOST:DRIVER;rows[0].cancellation_policy_version='scheduled-full-refund-24h-7d-v2';
+ assert.equal((await list(view)).bookings[0].cancellation_policy_version,'scheduled-full-refund-24h-7d-v2');
+});
+for(const [dbCode,code] of [['P0079','late'],['P0080','support_required']])test(`a database ${dbCode} policy refusal never issues a provider refund`,async()=>{
+ reserveError=dbCode;
+ const res=await cancel();assert.equal(res.statusCode,409);assert.equal(res.body.code,code);
+ assert.match(res.body.error,/support review|support for review/);assert.equal(refunds.length,0);assert.equal(operation,null);
 });

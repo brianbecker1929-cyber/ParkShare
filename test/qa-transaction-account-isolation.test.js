@@ -97,7 +97,7 @@ test('signed-out transaction hook performs no session lookup or request',async()
 });
 test('actual transaction React keys reset category selection for same-role account changes',async()=>{
  const tags=[...source.matchAll(/<TransactionsView\b[^>]*\/>/g)].map(m=>m[0]);assert.equal(tags.length,2);
- for(const tag of tags){const compiled=await transform('function Parent({user}){return '+tag+';}',{loader:'jsx'});const Parent=new Function('React','TransactionsView',compiled.code+';return Parent;')(React,()=>null);const a=Parent({user:{id:'A'}}),b=Parent({user:{id:'B'}});assert.notEqual(a.key,b.key);assert.equal(a.key,Parent({user:{id:'A',name:'updated'}}).key);}
+ for(const tag of tags){const compiled=await transform('function Parent({user}){return '+tag+';}',{loader:'jsx'});const Parent=new Function('React','TransactionsView','openRefundManager',compiled.code+';return Parent;')(React,()=>null,()=>{});const a=Parent({user:{id:'A'}}),b=Parent({user:{id:'B'}});assert.notEqual(a.key,b.key);assert.equal(a.key,Parent({user:{id:'A',name:'updated'}}).key);}
  assert.match(source.slice(source.indexOf('function HostDashboard('),source.indexOf('function MessagesView(')),/useTransactions\(user\)/);
 });
 

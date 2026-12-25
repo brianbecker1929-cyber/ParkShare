@@ -12,7 +12,7 @@ const project=(row,select)=>Object.fromEntries(select.split(',').map(k=>[k.trim(
 const response=()=>({statusCode:200,status(code){this.statusCode=code;return this;},setHeader(){},json(body){this.body=body;return this;}});
 function schedule(zone='America/Toronto',date='2026-10-20',hour=9,hours=2){
  const start=resolveLocalBookingStart({bookingDate:date,startHour:hour,timeZone:zone});
- booking={id:221,listing_id:11,renter_id:DRIVER,hours,status:'confirmed',paid_at:'2026-10-01T01:00:00Z',booking_date:date,start_hour:hour,
+ booking={id:221,listing_id:11,renter_id:DRIVER,hours,subtotal:hours*12,status:'confirmed',paid_at:'2026-10-01T01:00:00Z',booking_date:date,start_hour:hour,
   scheduled_starts_at:start.toISOString(),property_time_zone:zone,spot_label:'A',stripe_checkout_session_id:'cs_paid_fixture'};
  return {start:+start,end:+start+hours*3600000};
 }
@@ -37,7 +37,7 @@ before(async()=>{
   if(table==='booking_holds'&&method==='PATCH')return Response.json({id:'20000000-0000-4000-8000-000000000001'});
   if(table==='pending_booking_extensions'&&method==='POST')return Response.json({id:'20000000-0000-4000-8000-000000000002'});
   assert.equal(method,'GET','unexpected write');
-  const tables={bookings:[booking],listings:[{id:11,host_id:HOST,title:'Synthetic parking',price:12,spaces:1}],profiles:[{id:HOST,stripe_account_id:'acct_fixture'}],booking_holds:[]};assert.ok(Object.hasOwn(tables,table),table);
+  const tables={bookings:[booking],listings:[{id:11,host_id:HOST,title:'Synthetic parking',price:12,spaces:1}],profiles:[{id:HOST,stripe_account_id:'acct_fixture'}],booking_holds:[],booking_extensions:booking.hours>2 ? [{booking_id:221,added_hours:booking.hours-2,application_state:'applied',status:'confirmed'}] : []};assert.ok(Object.hasOwn(tables,table),table);
   if(table==='bookings'&&!url.searchParams.has('id')&&url.searchParams.get('status')==='eq.confirmed')availabilityReads++;
   let data=tables[table].filter(row=>[...url.searchParams].every(([key,value])=>!value.startsWith('eq.')||String(row[key])===value.slice(3)));
   data=data.map(row=>project(row,url.searchParams.get('select')));

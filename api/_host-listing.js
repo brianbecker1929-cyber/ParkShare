@@ -1,13 +1,12 @@
-import {validateHourlyRate,NEW_LISTING_MAX_HOURLY_RATE_CAD} from '../src/lib/listingPrice.js';
 import {validateCanadianPostalCode} from '../src/lib/canadianPostalCode.js';
 import {normalizeAvailability,hasAnyAvailability} from '../src/lib/listingAvailability.js';
 import {validateHostAvailabilityExceptions} from '../src/lib/availabilityExceptionDates.js';
 import {MAX_LISTING_PHOTOS} from '../src/lib/listingPhotos.js';
+import {listingPricingWrite} from '../src/lib/listingPricing.js';
 const FEATURES = new Set(['Covered','CCTV','Well-lit','Snow removal','EV charging','Gated']);
 const fail = message => { throw new RangeError(message); };
 export function hostListingRow(body, hostId, timeZone, supabaseUrl, now = new Date()) {
-  const rate = validateHourlyRate(body?.price,{maxRate:NEW_LISTING_MAX_HOURLY_RATE_CAD});
-  if(!rate.valid) fail(rate.error);
+  const pricing = listingPricingWrite(body,{newListing:true});
   const address = typeof body?.address === 'string' ? body.address.trim() : '';
   if (!address || address.length > 500 || !validateCanadianPostalCode(address.slice(-7)).valid) fail('Complete the driveway address with a valid Canadian postal code before publishing.');
   const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -49,6 +48,6 @@ export function hostListingRow(body, hostId, timeZone, supabaseUrl, now = new Da
   if(!dates.valid)fail(dates.issues[0].error);
   const availability=normalizeAvailability({...body.availability,timezone:timeZone});
   if(!hasAnyAvailability(availability))fail('Make at least one time available.');
-  return {host_id:hostId,title,address,price:rate.value,description:body.description,features:[...new Set(body.features)],spaces,
+  return {host_id:hostId,title,address,...(body.pricing_tariff!=null ? pricing : {price:pricing.price}),description:body.description,features:[...new Set(body.features)],spaces,
     photos,img:photos[0],spots,availability,lat:body.lat,lng:body.lng,time_zone:timeZone};
 }

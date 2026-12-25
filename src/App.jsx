@@ -1,8 +1,19 @@
 import HostEarningsEstimator from "./components/HostEarningsEstimator.jsx";
+import HostPricingPanel from "./components/HostPricingPanel.jsx";
+import ParkingSearchDates from "./components/ParkingSearchDates.jsx";
+import BookingPricingDetails from "./components/BookingPricingDetails.jsx";
+import {bookingPricingSummary} from "./lib/bookingPricingPresentation.js";
+import {parkingSearchSelection,searchParkingQuote,compareSearchParkingTotals} from "./lib/parkingSearchPricing.js";
+import {useExtensionPrice} from "./lib/useExtensionPrice.js";
+import {listingTariff,listingPricingWrite,listingRateOptions,tariffFromOptions,displayListingRate,quoteListing,pricingLineLabel,listingRateSummary} from "./lib/listingPricing.js";
+import {parkingCalendarMonthEnd} from "./lib/parkingPricing.js";
+import {departureCalendarDate,endHourForDate,endHourForInstant} from "./lib/parkingBookingSelection.js";
+import {validatePreviewRates} from "./lib/parkingPricingPreview.js";
 import OwnershipDocumentStep from "./components/OwnershipDocumentStep.jsx";
 import HostApplicationsView from "./components/HostApplicationsView.jsx";
 import {canReviewHostApplications,submitHostApplication} from "./lib/hostApplication.js";
 import {CANCELLATION_REASONS} from "./lib/cancellationReasons.js";
+import {newScheduledCancellationPolicy,SHORT_STAY_CANCELLATION_POLICY,bookingCancellationNoticeMs,cancellationNoticeLabel,scheduledCancellationText} from "./lib/bookingCancellation.js";
 import {createHostListingJournal, listingEditMatches, listingSettingsMatch} from "./lib/hostListingState.js";
 import ListingAvailabilityEditor from "./components/ListingAvailabilityEditor.jsx";
 import {HOME_HERO_IMAGE, HOME_HERO_AVIF_SRC_SET} from "./lib/homeHeroImage.js";
@@ -179,10 +190,10 @@ function BookingVehicleVisual({ vehicle }) {
   );
 }
 
-function BookingSchedule({ date, startTime, endTime, duration, bookingEnd, isActive, currentTime, timeZoneLabel }) {
+function BookingSchedule({ date, endDate, startTime, endTime, duration, bookingEnd, isActive, currentTime, timeZoneLabel }) {
   const timeRemaining = isActive ? formatBookingTimeRemaining(bookingEnd, currentTime) : "";
   return (
-    <div className={`ps-booking-schedule${isActive ? " has-countdown" : ""}`} aria-label={`Reservation date ${date}, starts ${startTime}, ends ${endTime}, duration ${duration}${timeZoneLabel ? `, ${timeZoneLabel}` : ""}${isActive ? `, ${timeRemaining} remaining` : ""}`}>
+    <div className={`ps-booking-schedule${isActive ? " has-countdown" : ""}`} aria-label={`Reservation date ${date}, starts ${startTime}, ends ${endDate ? endDate + " " : ""}${endTime}, duration ${duration}${timeZoneLabel ? `, ${timeZoneLabel}` : ""}${isActive ? `, ${timeRemaining} remaining` : ""}`}>
       <div className="ps-booking-schedule-cell is-date">
         <span>Date</span>
         <strong>{date}</strong>
@@ -193,7 +204,7 @@ function BookingSchedule({ date, startTime, endTime, duration, bookingEnd, isAct
       </div>
       <div className="ps-booking-schedule-cell is-end">
         <span>Ends</span>
-        <strong>{endTime}</strong>
+        <strong>{endTime}{endDate && <small style={{display:"block",fontSize:11,marginTop:3}}>{endDate}</small>}</strong>
       </div>
       <div className="ps-booking-schedule-cell is-duration">
         <span>Duration</span>
@@ -392,7 +403,8 @@ function Badge({ children, color = C.moss }) {
 
 // Signature element: prices read like hand-stenciled curb numbers —
 // a solid border and a slight hand-painted tilt, not a flat pill.
-function PriceTag({ price, size = "md" }) {
+function PriceTag({ price, pricingTariff, searchQuote, size = "md" }) {
+  const displayed=displayListingRate({price,pricingTariff,searchQuote});
   const dims = size === "sm"
     ? { pad: "2px 7px", font: 11, sub: 8 }
     : size === "lg"
@@ -405,7 +417,7 @@ function PriceTag({ price, size = "md" }) {
       fontWeight: 800, fontSize: dims.font, padding: dims.pad, borderRadius: 6,
       border: "2px solid " + C.navy, transform: "rotate(-1.5deg)", flexShrink: 0,
     }}>
-      {money(price)}<span style={{ fontSize: dims.sub, fontWeight: 600, color: C.muted }}>/hr</span>
+      {money(displayed.amount)}<span style={{ fontSize: dims.sub, fontWeight: 600, color: C.muted }}>{displayed.suffix === "total" ? " total" : `/${displayed.suffix}`}</span>
     </span>
   );
 }
@@ -763,10 +775,11 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
               <div style={{ fontSize: 10.5, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{listing.title || "Parking spot"}</div>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 5, marginTop: 2 }}>
                 <span style={{ color: C.muted, fontSize: 9, fontWeight: 700 }}>★ {listing.rating ?? "New"}</span>
-                <span style={{ color: C.navy, fontSize: 12, fontWeight: 900 }}>{money(listing.price)}<span style={{ fontSize: 8, fontWeight: 700 }}>/hr</span></span>
+                <span style={{ color: C.navy, fontSize: 12, fontWeight: 900 }}>{money(displayListingRate(listing).amount)}<span style={{ fontSize: 8, fontWeight: 700 }}>/{displayListingRate(listing).suffix}</span></span>
               </div>
             </div>
           </div>
+          {listing.searchPeriod && <p className="ps-search-quote-note">{listing.searchPricingError || `Selected dates · ${listing.timeZone || listing.time_zone} local time`}</p>}
           {listing.walkLabel && (
             <div className="ps-map-pin-walk-time">
               <WalkingTimeLabel label={listing.walkLabel} />
@@ -802,9 +815,9 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
       <button
         type="button"
         onClick={e => { e.stopPropagation(); onSelect(listing); }}
-        aria-label={`${listing.title || "Parking spot"}, ${money(listing.price)} per hour${selected ? ", preview open" : ""}`}
+        aria-label={`${listing.title || "Parking spot"}, ${money(displayListingRate(listing).amount)} ${listing.searchQuote ? "total for selected dates" : `per ${displayListingRate(listing).unit}`}${selected ? ", preview open" : ""}`}
         aria-expanded={selected}
-        title={selected ? `${money(listing.price)}/hr preview open` : "Preview parking spot"}
+        title={selected ? `${money(displayListingRate(listing).amount)}/${displayListingRate(listing).suffix} preview open` : "Preview parking spot"}
         style={{
           width: "100%", height: "100%", padding: 0, border: 0, background: "transparent",
           cursor: "pointer", filter: "drop-shadow(0 3px 4px rgba(14,27,46,0.28))",
@@ -968,9 +981,10 @@ function ListingsMap({ listings, selected, onSelect, onViewListing, onPreviewRou
               <strong>{activeSelected.title || "Parking spot"}</strong>
               <span>{activeSelected.address}</span>
               <div>
-                <b>{money(activeSelected.price)}<small>/hr</small></b>
+                <b>{money(displayListingRate(activeSelected).amount)}<small>/{displayListingRate(activeSelected).suffix}</small></b>
                 <span>★ {activeSelected.rating || "New"}{activeSelected.reviewCount ? ` (${activeSelected.reviewCount})` : ""}</span>
               </div>
+              {activeSelected.searchPeriod && <p className="ps-search-quote-note">{activeSelected.searchPricingError || `Selected dates · ${activeSelected.timeZone || activeSelected.time_zone} local time`}</p>}
               {activeSelected.walkLabel && <WalkingTimeLabel label={activeSelected.walkLabel} className="ps-mobile-map-walk-time" />}
             </div>
           </div>
@@ -1087,13 +1101,13 @@ function MessagingPanel({ listing, onClose, user }) {
 // ─── Payment Flow ─────────────────────────────────────────────────────────────
 function bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHour, selectedEvent, user, selectedVehicleId }) {
   const vehicle = getBookableVehicles(user || {}).find(item => item.id === selectedVehicleId);
-  return JSON.stringify([user?.id || null, listing.id, listing.title, listing.price, hours, chosenSpot ?? null,
+  return JSON.stringify([user?.id || null, listing.id, listing.title, listing.price, listing.pricingTariff || listing.pricing_tariff, hours, chosenSpot ?? null,
     date instanceof Date ? localCalendarDate(date) : null, startHour ?? null, endHour ?? null,
     selectedVehicleId || null, vehicle ? [vehicle.vehicleType, vehicle.vehicleMake, vehicle.vehicleModel, vehicle.vehicleColour, vehicle.licensePlate] : null,
     selectedEvent?.id ?? null]);
 }
 
-function PaymentModal({ listing, hours, chosenSpot, date, startHour, endHour, selectedEvent, onClose, onSuccess, user, selectedVehicleId, onVehicleChange, availableData = null }) {
+function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHour, endHour, selectedEvent, onClose, onSuccess, user, selectedVehicleId, onVehicleChange, availableData = null }) {
   const [step, setStep] = useState(1); // 1=summary, 2=card, 3=processing, 4=done
   const [card, setCard] = useState({ number: "", expiry: "", cvv: "", name: "" });
   const [errors, setErrors] = useState({});
@@ -1139,12 +1153,13 @@ function PaymentModal({ listing, hours, chosenSpot, date, startHour, endHour, se
 
 // Use the exact integer-cent calculation used by create-checkout-session.
   // No floating-point/whole-dollar rounding drift between preview and Stripe.
-  const { subtotalCents, serviceFeeCents, totalCents } = calculateBookingAmounts(listing.price, hours);
+  const { subtotalCents, serviceFeeCents, totalCents } = pricingQuote || calculateBookingAmounts(listing.price, hours);
   const subtotal = subtotalCents / 100;
   const serviceFee = serviceFeeCents / 100;
   const total = totalCents / 100;
-  const dateLabel = date ? date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : null;
-  const timeLabel = (typeof startHour === "number" && typeof endHour === "number") ? formatHour(startHour) + " – " + formatHour(endHour) : null;
+  const cancellationPolicyVersion = date ? newScheduledCancellationPolicy(hours) : SHORT_STAY_CANCELLATION_POLICY;
+  const dateLabel = pricingQuote && date ? new Intl.DateTimeFormat('en-CA',{timeZone:pricingQuote.timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(pricingQuote.startsAt))+' – '+new Intl.DateTimeFormat('en-CA',{timeZone:pricingQuote.timeZone,dateStyle:'medium',timeStyle:'short'}).format(new Date(pricingQuote.endsAt)) : date ? date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : null;
+  const timeLabel = !pricingQuote && (typeof startHour === "number" && typeof endHour === "number") ? formatHour(startHour) + " – " + formatHour(endHour) : null;
   const propertyTimeZoneLabel = listing.timeZone
     ? `Times use ${listing.timeZone} local time.`
     : "Listing time zone unavailable.";
@@ -1180,6 +1195,8 @@ function PaymentModal({ listing, hours, chosenSpot, date, startHour, endHour, se
       // Capture the original selection before waiting for authentication.
       const body = JSON.stringify({
         listingId: numericId, hours, total, listingTitle: listing.title,
+        expectedTariff:pricingQuote?.tariff, expectedTotalCents:totalCents,
+        expectedCancellationPolicyVersion: cancellationPolicyVersion,
         spotLabel: chosenSpot !== null && chosenSpot !== undefined ? spotLabel(chosenSpot) : undefined,
         bookingDate: date instanceof Date ? localCalendarDate(date) : undefined,
         startHour, endHour, vehicleId: selectedVehicle.id, eventId: selectedEvent?.id || undefined,
@@ -1305,10 +1322,11 @@ function PaymentModal({ listing, hours, chosenSpot, date, startHour, endHour, se
               </div>
             )}
             <p role="note" style={{ fontSize: 12, color: C.navy, margin: "0 0 14px" }}>{propertyTimeZoneLabel}</p>
+            {date && <p role="note" style={{fontSize:12,color:C.navy,lineHeight:1.6}}>{scheduledCancellationText(cancellationPolicyVersion)}</p>}
             {!date && <p role="note" style={{ fontSize: 13, color: C.navy, lineHeight: 1.6 }}>Book Now starts immediately after payment and cannot be cancelled in the app. Contact MyParkShare support to request a refund review.</p>}
             {selectedEvent && <EventDestinationSummary event={selectedEvent} booking />}
             {[
-              [money(listing.price)+"/hr × "+hours+" hr"+(hours>1?"s":""), money(subtotal)],
+              ...(pricingQuote ? pricingQuote.breakdown.map(line=>[pricingLineLabel(line),money(line.amountCents/100)]) : [[money(listing.price)+"/hr × "+hours+" hr"+(hours>1?"s":""), money(subtotal)]]),
               ["Service fee (15%)", money(serviceFee)],
             ].map(([label, val]) => (
               <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.muted, marginBottom: 6 }}>
@@ -1806,7 +1824,11 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   // "now" = Book Now (duration only, starts at payment). "advance" = Schedule
   // for Later (pick a date + time window). Two genuinely different booking
   // flows sharing one panel, not one flow pretending to be both.
-  const [bookingMode, setBookingMode] = useState("now");
+  const initialSearchSelection = useMemo(() => {
+    try { return listing.searchPeriod ? parkingSearchSelection(listing.searchPeriod) : null; }
+    catch { return null; }
+  }, [listing.id]);
+  const [bookingMode, setBookingMode] = useState(initialSearchSelection ? "advance" : "now");
 
   // Book Now duration — quick-pick chips, falls back to a custom hour input.
   const NOW_DURATIONS = [1, 2];
@@ -1817,12 +1839,16 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   const nowHours = nowDurationValidation.hours;
 
   // Schedule for Later — the original date + start/end hour pickers.
-  const [startHour, setStartHour] = useState(9);
-  const [endHour, setEndHour] = useState(11);
-  const [date, setDate] = useState(() => futureBookingDate(listing.timeZone));
+  const [startHour, setStartHour] = useState(initialSearchSelection?.startHour ?? 9);
+  const [endHour, setEndHour] = useState(initialSearchSelection?.endHour ?? 11);
+  const [date, setDate] = useState(() => {
+    if (!initialSearchSelection) return futureBookingDate(listing.timeZone);
+    const [year,month,day] = initialSearchSelection.bookingDate.split('-').map(Number);
+    return new Date(year,month-1,day);
+  });
   const bookingDate = localCalendarDate(date);
   const advanceDurationValidation = useMemo(() => validateScheduledBooking({
-    bookingDate, startHour, endHour, timeZone: listing.timeZone,
+    bookingDate, startHour, endHour, timeZone: listing.timeZone, maximumHours:745,
   }), [bookingDate, startHour, endHour, listing.timeZone]);
   const invalidHours = useMemo(() => invalidScheduledHours({bookingDate, timeZone: listing.timeZone}), [bookingDate, listing.timeZone]);
   const advanceHours = advanceDurationValidation.hours;
@@ -1832,7 +1858,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
 
   useEffect(() => {
     const suggestion = getEventParkingSuggestion(selectedEvent);
-    if (!suggestion) return;
+    if (!suggestion || listing.searchPeriod) return;
     const [year, month, day] = suggestion.date.split("-").map(Number);
     setBookingMode("advance");
     setDate(new Date(year, month - 1, day));
@@ -1843,7 +1869,27 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   // The single source of truth for "how long, and what gets sent to
   // checkout" — depends entirely on which tab is active.
   const hours = bookingMode === "now" ? nowHours : advanceHours;
-  const durationError = bookingMode === "now" ? nowDurationValidation.error : advanceDurationValidation.error;
+  const rawDurationError=bookingMode === "now" ? nowDurationValidation.error : advanceDurationValidation.error;
+  const pricingResult=useMemo(()=>{
+    if(rawDurationError)return {quote:null,error:rawDurationError};
+    if(!listing.timeZone)return {quote:null,error:''};
+    try{
+      const start=bookingMode==='advance' ? advanceDurationValidation.window.start : new Date();
+      const end=bookingMode==='advance' ? advanceDurationValidation.window.end : new Date(start.getTime()+hours*3600_000);
+      return {quote:quoteListing(listing,start,end),error:''};
+    }catch(error){return {quote:null,error:error.message};}
+  },[listing,hours,bookingMode,advanceDurationValidation,rawDurationError]);
+  const pricingQuote=pricingResult.quote;
+  const durationError=rawDurationError || pricingResult.error;
+  const departureDate=departureCalendarDate(bookingDate,endHour);
+  const chooseLongStay=unit=>{
+    const start=advanceDurationValidation.window?.start;
+    if(!start)return;
+    try{
+      const end=unit==='month' ? parkingCalendarMonthEnd(start,listing.timeZone) : new Date(start.getTime()+(unit==='week'?168:24)*3600_000);
+      setEndHour(endHourForInstant(bookingDate,end,listing.timeZone));setBookingMode('advance');
+    }catch(error){setBookingError(error.message);}
+  };
   const bookNowTimes = durationError ? null : formatBookNowTimes(listing.timeZone, hours);
 
   const [showPayment, setShowPayment] = useState(false);
@@ -2063,8 +2109,9 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
         <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 20, margin: 0, flex: 1 }}>{listing.title}</h2>
-        <PriceTag price={listing.price} size="lg" />
+        <PriceTag price={listing.price} pricingTariff={listing.pricingTariff || listing.pricing_tariff} size="lg" />
       </div>
+      <p className="ps-listing-rate-summary">{listingRateSummary(listing)}</p>
       <p style={{ color: C.muted, fontSize: 12, marginBottom: listing.walkLabel ? 7 : 10 }}>📍 {listing.address || "Address unavailable"}{listing.walkLabel ? "" : ` · ${listing.distance}`}</p>
       {listing.walkLabel && <WalkingTimeLabel label={listing.walkLabel} className="ps-listing-detail-walk-time" />}
 
@@ -2119,10 +2166,10 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       )}
 
       {/* Host */}
-      <div style={{ background: C.warmWhite, border: "1px solid "+C.concrete, borderRadius: 10, padding: "12px 16px", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 38, height: 38, borderRadius: "50%", background: C.navy, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{listing.hostImg}</div>
-          <div>
+      <div className="ps-listing-host-row" style={{ background: C.warmWhite, border: "1px solid "+C.concrete, borderRadius: 10, padding: "12px 16px", marginBottom: 16 }}>
+        <div className="ps-listing-host-identity">
+          <div style={{ width: 38, height: 38, flexShrink: 0, borderRadius: "50%", background: C.navy, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{listing.hostImg}</div>
+          <div className="ps-listing-host-copy">
             <div style={{ fontWeight: 700, fontSize: 13, color: C.navy }}>{listing.host}</div>
             <div style={{ fontSize: 11, color: C.muted }}>Host · {listing.spaces} space{listing.spaces > 1 ? "s" : ""}</div>
           </div>
@@ -2233,13 +2280,17 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
               </div>
               <div style={{ marginBottom: 8, paddingTop: 14, borderTop: "1px solid "+C.concrete }}>
                 <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>Time needed</div>
+                <label style={{display:'block',fontSize:12,marginBottom:10}}>Departure date
+                  <input aria-label="Parking departure date" type="date" min={bookingDate} value={departureDate} onChange={event=>{const value=endHourForDate(bookingDate,event.target.value,endHour%24);if(Number.isFinite(value))setEndHour(value);}}
+                    style={{display:'block',width:'100%',boxSizing:'border-box',minHeight:44,border:'1px solid '+C.concrete,borderRadius:8,padding:8,fontFamily:'inherit'}} />
+                </label>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <select value={startHour} onChange={handleStartChange} aria-label="Parking start time" aria-invalid={Boolean(durationError)} aria-describedby={durationError ? "booking-schedule-error" : undefined} style={{ flex: 1, border: "1px solid "+C.concrete, borderRadius: 8, padding: "8px 10px", fontSize: 13, color: C.navy, fontFamily: "'Poppins', sans-serif", background: C.white }}>
                     {HOUR_OPTIONS.map(h => <option key={h} value={h} disabled={invalidHours.has(h)}>{formatHour(h)}{invalidHours.has(h) ? " (unavailable — clock change)" : ""}</option>)}
                   </select>
                   <span style={{ color: C.muted, fontSize: 13 }}>to</span>
                   <select value={endHour} onChange={handleEndChange} aria-label="Parking end time" aria-invalid={Boolean(durationError)} aria-describedby={durationError ? "booking-schedule-error" : undefined} style={{ flex: 1, border: "1px solid "+C.concrete, borderRadius: 8, padding: "8px 10px", fontSize: 13, color: C.navy, fontFamily: "'Poppins', sans-serif", background: C.white }}>
-                    {END_HOUR_OPTIONS.filter(h => h > startHour && h <= startHour + 24).map(h => <option key={h} value={h} disabled={invalidHours.has(h)}>{formatHour(h)}{invalidHours.has(h) ? " (unavailable — clock change)" : ""}</option>)}
+                    {HOUR_OPTIONS.map(clock=>clock+Math.floor(endHour/24)*24).filter(h=>h>startHour).map(h => <option key={h} value={h} disabled={invalidHours.has(h)}>{formatHour(h%24)}{invalidHours.has(h) ? " (unavailable — clock change)" : ""}</option>)}
                   </select>
                 </div>
                 <p role="note" style={{ fontSize: 12, color: C.navy, margin: "8px 0" }}>
@@ -2254,6 +2305,9 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
             </>
           )}
 
+          <div className="ps-booking-length-options" role="group" aria-label="Quick booking lengths">
+            {[['day','Day','One day'],['week','Week','One week'],['month','Month','One calendar month']].map(([unit,label,description])=><button type="button" key={unit} className="ps-tap-target" aria-label={description} title={description} onClick={()=>chooseLongStay(unit)} style={{border:'1px solid '+C.navy,borderRadius:8,background:C.amberLight,color:C.navy,padding:'8px 4px',fontFamily:'inherit',fontWeight:600,fontSize:11}}>{label}</button>)}
+          </div>
           {/* Live check tied to exactly what's selected above — re-runs on
               every duration/date/time change, so this never lags behind
               what's actually being booked. */}
@@ -2292,11 +2346,16 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
               </div>
             )}
           </div>
+          {pricingQuote && <div style={{fontSize:11,color:C.navy,margin:'12px 0'}}>
+            {pricingQuote.breakdown.map(line=><div key={line.unit} style={{display:'flex',justifyContent:'space-between'}}><span>{pricingLineLabel(line)}</span><span>{money(line.amountCents/100)}</span></div>)}
+            <div style={{display:'flex',justifyContent:'space-between'}}><span>Service fee (15%)</span><span>{money(pricingQuote.serviceFeeCents/100)}</span></div>
+            <p>Continuous access for the selected dates. Leave and return with the booked vehicle. No automatic renewal.</p>
+          </div>}
           <div className="ps-booking-reserve-row" style={{ paddingTop: 14, borderTop: "1px solid "+C.concrete }}>
             <div>
               <div style={{ fontSize: 11, color: C.muted }}>Total (incl. fees)</div>
               {durationError ? <div style={{ fontSize: 12, color: C.muted }}>Enter a valid duration to see the total.</div>
-                : <div style={{ fontWeight: 800, fontSize: 24, color: C.amber }}>{money(calculateBookingAmounts(listing.price, hours).totalCents / 100)}</div>}
+                : <div style={{ fontWeight: 800, fontSize: 24, color: C.amber }}>{money((pricingQuote || calculateBookingAmounts(listing.price, hours)).totalCents / 100)}</div>}
             </div>
             <Btn variant="amber" onClick={() => { if (!durationError && chosenSpotAvailable && selectedVehicle && !vehicleEditorOpen) setShowPayment(true); }} disabled={Boolean(durationError) || !chosenSpotAvailable || !selectedVehicle || vehicleEditorOpen}>Reserve & pay →</Btn>
           </div>
@@ -2425,6 +2484,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
             selectedEvent, selectedVehicleId, user })}
           listing={listing}
           hours={hours}
+          pricingQuote={pricingQuote}
           chosenSpot={chosenSpot}
           date={bookingMode === "advance" ? date : undefined}
           startHour={bookingMode === "advance" ? startHour : undefined}
@@ -2503,7 +2563,7 @@ function useAllListings() {
       const rows = payload.listings.map(row => ({
         ...row, id: "db-" + row.id,
         title: row.title, address: row.address,
-        price: row.price, rating: row.rating || 0, reviewCount: row.reviewCount || 0,
+        price: row.price, pricingTariff:row.pricingTariff, rating: row.rating || 0, reviewCount: row.reviewCount || 0,
         spaces: row.spaces, features: row.features || [], description: "",
         img: isListingImageUrl(row.img) ? row.img : "🏠", photos: (row.photos || []).filter(isListingImageUrl), distance: "—",
         lat: row.lat, lng: row.lng, spots: row.spots || [], availability: null,
@@ -2977,6 +3037,12 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
   const [loadingSug, setLoadingSug] = useState(false);
   const [sugError, setSugError] = useState(false);
   const [sort, setSort] = useState("distance");
+  const [searchPeriod,setSearchPeriod] = useState(null);
+  const pricedListings = useMemo(() => allListings.map(listing => {
+    const pricing=searchParkingQuote(listing,searchPeriod);
+    return {...listing,searchPeriod,searchQuote:pricing.quote,searchPricingError:pricing.error};
+  }), [allListings,searchPeriod]);
+  const changeSearchPeriod = period => {setSearchPeriod(period);if (!period && sort === 'price') setSort('distance');};
   const [selected, setSelected] = useState(null);
   const [mapSelectedId, setMapSelectedId] = useState(null);
   const [mapScrollRequest, setMapScrollRequest] = useState(0);
@@ -3197,7 +3263,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     return () => { cancelled = true; };
   }, [selectedEvent?.id]);
 
-  const candidates = nearbyParkingListings(allListings, {
+  const candidates = nearbyParkingListings(pricedListings, {
     origin: userLoc,
     query: locatedSearch ? "" : query,
   }).filter(l => {
@@ -3242,7 +3308,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
       distanceMiles: l.distMiles,
       approximateLocation: l.locationPrecision === "approximate",
     }),
-  })).sort((a, b) => sort === "price" ? a.price - b.price : sort === "rating" ? b.rating - a.rating
+  })).sort((a, b) => sort === "price" ? compareSearchParkingTotals(a,b) : sort === "rating" ? b.rating - a.rating
     : (parkingDistanceKm(mapSearchCenter || userLoc, a) ?? Infinity) - (parkingDistanceKm(mapSearchCenter || userLoc, b) ?? Infinity));
   const emptyState = parkingSearchEmptyState({ query, origin: userLoc, destinationSelected: locatedSearch });
   const activeMapListing = filtered.find(l => String(l.id) === mapSelectedId) || null;
@@ -3293,7 +3359,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     ? filtered.find(listing => String(listing.id) === String(selected.id)) || selected
     : null;
 
-  if (selectedListing) return <ListingDetail onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
+  if (selectedListing) return <ListingDetail key={selectedListing.id} onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
 
   return (
     <div className="ps-browse-view" style={{ fontFamily: "'Poppins', sans-serif", display: "flex", flexDirection: "column", height: "calc(100vh - 88px)" }}>
@@ -3335,10 +3401,11 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
           <select aria-label="Sort parking results" value={sort} onChange={e => setSort(e.target.value)}
             style={{ flexShrink: 0, border: "1.5px solid "+C.concrete, borderRadius: 20, padding: "6px 8px", fontSize: 11, color: C.navy, cursor: "pointer", background: C.warmWhite }}>
             <option value="distance">Nearest</option>
-            <option value="price">Price</option>
+            <option value="price" disabled={!searchPeriod}>Total price{!searchPeriod ? " · choose dates" : ""}</option>
             <option value="rating">Rating</option>
           </select>
         </div>
+        <ParkingSearchDates period={searchPeriod} onChange={changeSearchPeriod} />
         {locationError && (
           <div style={{ fontSize: 11, color: C.red, marginBottom: 6 }}>⚠️ {locationError}</div>
         )}
@@ -3420,6 +3487,8 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
                   <div className="ps-browse-listing-copy">
                     <strong>{l.title}</strong>
                     <span>{l.address}</span>
+                    <span className="ps-listing-rate-summary">{listingRateSummary(l)}</span>
+                    {searchPeriod && <span className="ps-search-quote-note">{l.searchPricingError || `Total for selected dates · ${l.timeZone || l.time_zone} local time`}</span>}
                     <div className="ps-browse-listing-meta">
                       <span>★ {l.rating || "New"}{l.reviewCount ? ` (${l.reviewCount})` : ""}</span>
                       {l.walkLabel
@@ -3429,7 +3498,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
                     {l.bookingStatus !== "ready" && <span id={`listing-bookability-${l.id}`} className="ps-browse-bookability-note">{l.bookingStatus === "paused" ? "Listing paused — not accepting bookings" : l.bookingStatus === "not_ready" ? "Not bookable yet — Host setup incomplete" : "Booking status needs checking"}</span>}
                     {l.eventAccessStatus === "warning" && <span className="ps-browse-event-access-note">⚠️ Review event-day access</span>}
                   </div>
-                  <PriceTag price={l.price} size="sm" />
+                  <PriceTag price={l.price} pricingTariff={l.pricingTariff || l.pricing_tariff} searchQuote={l.searchQuote} size="sm" />
                 </button>
                 <div className="ps-browse-listing-actions">
                   <button type="button" onClick={e => { e.stopPropagation(); setMapSelectedId(String(l.id)); onPreviewRoute(l); }}>↗ Preview route</button>
@@ -3478,7 +3547,7 @@ function ParkingSearchEmptyState({ state, onClear, overlay = false }) {
 
 
 function EditListingModal({ listing, onClose, onSave, isContextCurrent = () => false, returnFocus }) {
-  const [price, setPrice] = useState(String(listing.price));
+  const [pricingOptions,setPricingOptions] = useState(()=>listingRateOptions(listing));
   const [description, setDescription] = useState(listing.description || "");
   const [features, setFeatures] = useState(listing.features || []);
   // Unify both data shapes into one editable total-count + per-tile-toggle model,
@@ -3523,8 +3592,8 @@ function EditListingModal({ listing, onClose, onSave, isContextCurrent = () => f
   const save = async () => {
     if (!canAct() || attempt.current?.pending) return;
     setErr("");
-    const rate = validateHourlyRate(price);
-    if (!rate.valid) { setErr(rate.error); return; }
+    let pricing;
+    try {pricing=listingPricingWrite({pricing_tariff:tariffFromOptions(pricingOptions)});} catch(error){setErr(error.message);return;}
     if (!title.trim() || title.trim().length > 200) {setErr("Enter a driveway title of at most 200 characters.");return;}
     if (availability) {const scheduleError = listingScheduleError(availability,listing.timeZone,paused); if(scheduleError){setErr(scheduleError);return;}}
     const rentableCount = selectedSpots.filter(Boolean).length;
@@ -3545,7 +3614,7 @@ function EditListingModal({ listing, onClose, onSave, isContextCurrent = () => f
     try {
       const ok = await onSave({
         ...listing,
-        price: rate.value,
+        ...pricing,
         title: title.trim(),
         is_paused: paused,
         availability: availability || undefined,
@@ -3566,19 +3635,16 @@ function EditListingModal({ listing, onClose, onSave, isContextCurrent = () => f
   return (
     <Modal nativeModal title={"Edit — " + listing.title} onClose={close} returnFocus={returnFocus}>
       <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-        <label htmlFor={`edit-title-${listing.rawId}`} style={{fontSize:12,color:C.navy,fontWeight:600}}>Listing title
-          <input id={`edit-title-${listing.rawId}`} value={title} disabled={saving} maxLength={200} onChange={event=>setTitle(event.target.value)} style={{width:"100%",minHeight:44,boxSizing:"border-box"}} />
-        </label>
+        <HostPricingPanel value={pricingOptions} onChange={value=>{setPricingOptions(value);setErr("");}} disabled={saving} />
         <label htmlFor={`edit-pause-${listing.rawId}`} className="ps-tap-target" style={{display:"flex",alignItems:"center",gap:10,color:C.navy}}>
           <input id={`edit-pause-${listing.rawId}`} type="checkbox" checked={paused} disabled={saving} onChange={event=>setPaused(event.target.checked)} />Pause this listing
         </label>
         <p style={{fontSize:12,color:C.muted,margin:0}}>Pausing stops new reservations and additional time. Existing reservations and checkouts already in progress keep their booked times. Uncheck to resume using your saved schedule.</p>
         <ListingAvailabilityEditor value={availability} onChange={setAvailability} paused={paused} disabled={saving} C={C} />
-        <div>
-          <label style={{ fontSize: 12, color: C.muted, fontWeight: 600, display: "block", marginBottom: 5 }}>Price per hour ($)</label>
-          <input type="number" min="1" step="0.01" value={price} onChange={e => { setPrice(e.target.value); setErr(""); }} aria-invalid={Boolean(err && !validateHourlyRate(price).valid)}
-            style={{ width: "100%", border: "1.5px solid " + C.concrete, borderRadius: 8, padding: "10px 14px", fontSize: 14, color: C.navy, outline: "none", boxSizing: "border-box", fontFamily: "'Poppins', sans-serif" }} />
-        </div>
+
+        <label htmlFor={`edit-title-${listing.rawId}`} style={{fontSize:12,color:C.navy,fontWeight:600}}>Listing title
+          <input id={`edit-title-${listing.rawId}`} value={title} disabled={saving} maxLength={200} onChange={event=>setTitle(event.target.value)} style={{width:"100%",minHeight:44,boxSizing:"border-box"}} />
+        </label>
 
         <div>
           <label style={{ fontSize: 12, color: C.muted, fontWeight: 600, display: "block", marginBottom: 5 }}>Description</label>
@@ -3725,7 +3791,7 @@ function money(n) {
 
 // ─── Transactions tab — full history for both what you've spent and, if
 // you host any listings, what you've earned and been paid out. ────────────
-function TransactionsView({ user }) {
+function TransactionsView({ user, onManageRefunds }) {
   const { data, loading, error, retry } = useTransactions(user);
   const [section, setSection] = useState("spent"); // "spent" | "earned" | "payouts"
 
@@ -3736,7 +3802,10 @@ function TransactionsView({ user }) {
 
   return (
     <div style={{ padding: "24px 20px", fontFamily: "'Poppins', sans-serif", maxWidth: 640, margin: "0 auto" }}>
-      <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 22, marginBottom: 20 }}>Transactions</h2>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 20 }}>
+        <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 22, margin: 0 }}>Transactions</h2>
+        {(user?.role === "host" || user?.isParkShareStaff) && onManageRefunds && <button type="button" onClick={onManageRefunds} style={{ minHeight: 44, padding: "10px 16px", border: "2px solid " + C.navy, borderRadius: 8, background: C.navy, color: C.white, fontWeight: 700, cursor: "pointer" }}>Manage refunds</button>}
+      </div>
 
       <div role="tablist" aria-label="Transaction categories" style={{ display: "flex", gap: 8, marginBottom: 18 }}>
           {sections.map(s => (
@@ -3910,14 +3979,13 @@ function useHostListingDeletion(user, onDeleted, onNotice = null) {
 }
 
 async function persistHostListingEdit(updated, accountId, isContextCurrent = () => false) {
-  const rate = validateHourlyRate(updated.price);
-  if (!rate.valid) throw new Error(rate.error);
+  const pricing=listingPricingWrite(updated);
   if (!accountId || !validId(updated?.rawId)) throw new Error("Reopen this listing while signed in as its Host.");
   if (!isContextCurrent()) return null;
   if (typeof updated.title === "string" && (!updated.title.trim() || updated.title.trim().length > 200)) throw new Error("Enter a driveway title of at most 200 characters.");
   if (updated.availability) {const error=listingScheduleError(updated.availability,updated.timeZone,updated.is_paused === true); if(error)throw new Error(error);}
   // Capture the exact editable payload before waiting for authentication.
-  const changes = structuredClone({ price: rate.value, description: updated.description,
+  const changes = structuredClone({ ...pricing, description: updated.description,
     features: updated.features, spots: updated.spots, spaces: updated.spaces,
     ...(typeof updated.title === "string" ? {title: updated.title.trim()} : {}),
     ...(typeof updated.is_paused === "boolean" ? {is_paused: updated.is_paused} : {}),
@@ -3931,14 +3999,14 @@ async function persistHostListingEdit(updated, accountId, isContextCurrent = () 
   if (!isContextCurrent()) return null;
   const { data: updatedRow, error } = await supabase.from("listings").update(changes)
     .eq("id", listingId).eq("host_id", accountId)
-    .select("id,title,price,description,features,spots,spaces,availability,is_paused").maybeSingle();
+    .select("id,title,price,pricing_tariff,description,features,spots,spaces,availability,is_paused").maybeSingle();
   if (!isContextCurrent()) return null;
   if (error) throw new Error("Couldn't confirm saved changes. Refresh your listing before retrying.");
   let data = updatedRow;
   if (!data) {
     // HTTP success without a representation cannot prove whether a write
     // matched. Read once under the same owner; never replay the mutation.
-    const verified = await supabase.from("listings").select("id,title,price,description,features,spots,spaces,availability,is_paused")
+    const verified = await supabase.from("listings").select("id,title,price,pricing_tariff,description,features,spots,spaces,availability,is_paused")
       .eq("id", listingId).eq("host_id", accountId).maybeSingle();
     if (!isContextCurrent()) return null;
     const {data: latestAuth, error: latestAuthError} = await supabase.auth.getSession();
@@ -3959,7 +4027,7 @@ async function persistHostListingEdit(updated, accountId, isContextCurrent = () 
   if (!savedRate.valid || !Number.isInteger(Number(data.spaces)) || Number(data.spaces) < 1 || !Array.isArray(data.features || []) || !Array.isArray(data.spots || [])) {
     throw new Error("Couldn't confirm saved changes. Refresh your listing before retrying.");
   }
-  return { price: savedRate.value, description: data.description || "", features: data.features || [], spots: data.spots || [], spaces: Number(data.spaces),
+  return { price: savedRate.value, pricing_tariff:data.pricing_tariff, pricingTariff:data.pricing_tariff, description: data.description || "", features: data.features || [], spots: data.spots || [], spaces: Number(data.spaces),
     ...(typeof data.title === "string" ? {title:data.title} : {}),
     ...(typeof data.is_paused === "boolean" ? {is_paused:data.is_paused,active:!data.is_paused} : {}),
     ...(data.availability ? {availability:data.availability} : {}) };
@@ -3986,7 +4054,7 @@ function useHostListingEdit(user, onSaved, onUnavailable = null) {
   const replace = next => { latest.current = next; setContext(next); };
   const open = listing => {
     if (!mounted.current || latest.current !== current || !accountId || !validId(listing?.rawId)) return;
-    const snapshot = structuredClone({ id: listing.id, rawId: listing.rawId, title: listing.title, price: listing.price,
+    const snapshot = structuredClone({ id: listing.id, rawId: listing.rawId, title: listing.title, price: listing.price, pricing_tariff:listing.pricing_tariff || listing.pricingTariff,
       description: listing.description || "", features: listing.features || [], spots: listing.spots || [], spaces: listing.spaces || 1,
       availability: listing.availability, timeZone: listing.timeZone, is_paused: listing.is_paused === true });
     if (current.request) current.request.token.active = false;
@@ -4205,6 +4273,7 @@ function HostDashboard({ user, setTab }) {
             title: row.title,
             address: row.address,
             price: Number(row.price),
+            pricing_tariff:row.pricing_tariff, pricingTariff:row.pricing_tariff,
             active: row.is_paused !== true,
             is_paused: row.is_paused === true,
             availability: row.availability,
@@ -4280,12 +4349,16 @@ function HostDashboard({ user, setTab }) {
                   },
                   event: bookingEventFromRow(row),
                   date: display.date,
+                  endDate: display.endDate,
+                  pricingSummary: bookingPricingSummary(row),
                   startTime: display.startTime,
                   endTime: display.endTime,
                   timeZoneLabel: display.timeZoneLabel,
                   duration: row.hours + " hr" + (row.hours === 1 ? "" : "s"),
                   bookingStart: window.start.toISOString(),
                   bookingEnd: window.end.toISOString(),
+                  bookingIsScheduled: scheduled,
+                  cancellationPolicyVersion: row.cancellation_policy_version || null,
                   // Host cancellation is allowed strictly before the start.
                   cancellationDeadline: window.start.getTime() - 1,
                   total: row.charged_total ?? row.total,
@@ -4461,7 +4534,7 @@ function HostDashboard({ user, setTab }) {
                   <div style={{ display: "flex", alignItems: "center", gap: 9, textAlign: "right", flexShrink: 0 }}>
                     <div>
                       <div style={{ display: "inline-flex", fontSize: 9, fontWeight: 700, padding: "3px 7px", borderRadius: 10, background: b.displayStatus === "Cancelled" ? C.redLight : C.mossLight, color: b.displayStatus === "Cancelled" ? C.red : C.moss }}>{b.displayStatus}</div>
-                      <div style={{ fontWeight: 800, color: C.navy, fontSize: 13, marginTop: 4 }}>{bookingView === "history" && <span style={{ display: "block", fontSize: 9, fontWeight: 400 }}>Booking total</span>}{money(b.total)} CAD</div>
+                      <div style={{ fontWeight: 800, color: C.navy, fontSize: 13, marginTop: 4 }}><span style={{ display: "block", fontSize: 9, fontWeight: 400 }}>Driver booking total</span>{money(b.total)} CAD</div>
                       {b.refundReviewRequired && <p style={{ fontSize: 11, color: C.muted }}>Refund recorded or processing. <a href="/contact">Contact support</a> with cancellation or refund questions.</p>}
                     </div>
                     {b.canCancel && b.displayStatus === "Upcoming" && (
@@ -4482,6 +4555,7 @@ function HostDashboard({ user, setTab }) {
                 {b.event && <EventDestinationSummary event={b.event} booking />}
                 <BookingSchedule
                   date={b.date}
+                  endDate={b.endDate}
                   startTime={b.startTime}
                   endTime={b.endTime}
                   timeZoneLabel={b.timeZoneLabel}
@@ -4490,6 +4564,8 @@ function HostDashboard({ user, setTab }) {
                   isActive={b.displayStatus === "Active"}
                   currentTime={currentTime}
                 />
+                <BookingPricingDetails pricing={b.pricingSummary} host />
+                {b.bookingIsScheduled && <p style={{fontSize:12,color:C.navy,lineHeight:1.6}}>{scheduledCancellationText(b.cancellationPolicyVersion)}</p>}
                 <BookingParkingDetails listing={b.listingDetails} spotLabel={b.spotLabel} vehicle={b.vehicle} />
               </div>
             ))}
@@ -4515,7 +4591,7 @@ function HostDashboard({ user, setTab }) {
                 <div style={{ width: 40, height: 40, borderRadius: 8, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ListingThumb listing={l} fontSize={24} /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 12, color: C.navy, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.title}</div>
-                  <div style={{ fontSize: 9, color: C.muted, marginTop: 3 }}>{money(l.price)}/hr · {l.bookings} bookings · {l.active ? "Active" : "Paused"}</div>
+                  <div style={{ fontSize: 9, color: C.muted, marginTop: 3 }}>{money(displayListingRate(l).amount)}/{displayListingRate(l).suffix} · {l.bookings} bookings · {l.active ? "Active" : "Paused"}</div>
                 </div>
                 <span style={{ fontSize: 8, fontWeight: 700, padding: "3px 7px", borderRadius: 10, background: l.active ? C.mossLight : C.concrete, color: l.active ? C.moss : C.muted, flexShrink: 0 }}>{l.active ? "Active" : "Paused"}</span>
                 {confirmDeleteId === l.id ? (
@@ -5248,7 +5324,7 @@ function ListDrivewayView({ user }) {
   const [form, setForm] = useState({
     street: "", city: "", region: "", postal: "", ownershipApplicationId: null,
     photos: [], totalSpots: 3, selectedSpots: [true, true, false], spots: [],
-    price: "", covered: false, cctv: false, lighting: false, snowRemoval: false, evCharging: false, gated: false, description: "",
+    price: "", pricing:listingRateOptions(), covered: false, cctv: false, lighting: false, snowRemoval: false, evCharging: false, gated: false, description: "",
     availability: createAvailabilityPreset("anytime"),
   });
   const [spotMapUnavailable, setSpotMapUnavailable] = useState(false);
@@ -5514,6 +5590,8 @@ function ListDrivewayView({ user }) {
     && form.spots.length > 0
     && form.spots.every(s => s?.bounds && ["north", "south", "east", "west"].every(key => Number.isFinite(Number(s.bounds[key])))),
   );
+  const formRateValidation=validatePreviewRates(form.pricing);
+  const formPricingError=formRateValidation.message || (formRateValidation.tariff?.rates.hourly>20000 ? 'The hourly price must be no more than $200.' : '');
   const previewIssues = [
     (!form.street.trim() || !form.city.trim() || !form.region.trim()) && { label: "Complete the driveway address", step: 1 },
     !postalCheck.valid && { label: "Enter a valid Canadian postal code (A1A 1A1)", step: 1 },
@@ -5524,7 +5602,7 @@ function ListDrivewayView({ user }) {
     rentableSpotCount < 1 && { label: "Mark at least one driveway space as available", step: 4 },
     !hasAnyAvailability(normalizedAvailability) && { label: "Make at least one time available", step: 6 },
     !exceptionDateValidation.valid && { label: exceptionDateValidation.issues[0].error, step: 6 },
-    !validateHourlyRate(form.price, { maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD }).valid && { label: "Set a valid hourly rate", step: 7 },
+    formPricingError && { label: formPricingError, step: 7 },
   ].filter(Boolean);
   const goToStep = nextStep => {
     if (nextStep > step && previewIssues.some(issue => issue.step < nextStep)) return;
@@ -5545,9 +5623,8 @@ function ListDrivewayView({ user }) {
         setStep(2);
         return;
       }
-      const rate = validateHourlyRate(form.price, { maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD });
-      if (!rate.valid) {
-        setPublishError(rate.error);
+      if (formPricingError) {
+        setPublishError(formPricingError);
         setStep(7);
         return;
       }
@@ -5582,7 +5659,7 @@ function ListDrivewayView({ user }) {
         applicationId: form.ownershipApplicationId,
         title: fullAddress ? "Driveway at " + form.street : "New driveway listing",
         address: fullAddress,
-        price: Number(form.price),
+        ...listingPricingWrite({pricing_tariff:tariffFromOptions(form.pricing)},{newListing:true}),
         spaces: rentableSpotCount || 1,
         features: listingFeatures,
         description: form.description || "",
@@ -5620,7 +5697,7 @@ function ListDrivewayView({ user }) {
     setPhotoError("");
     setUploadProgress("");
     setSubmitted(false); setPublishedDetails(null); setStep(1);
-    setForm({ street: "", city: "", region: "", postal: "", ownershipApplicationId: null, photos: [], totalSpots: 3, selectedSpots: [true, true, false], spots: [], price: "", covered: false, cctv: false, lighting: false, snowRemoval: false, evCharging: false, gated: false, description: "", availability: createAvailabilityPreset("anytime") });
+    setForm({ street: "", city: "", region: "", postal: "", ownershipApplicationId: null, photos: [], totalSpots: 3, selectedSpots: [true, true, false], spots: [], price: "", pricing:listingRateOptions(), covered: false, cctv: false, lighting: false, snowRemoval: false, evCharging: false, gated: false, description: "", availability: createAvailabilityPreset("anytime") });
   };
 
   if (publicationPending && !submitted) {
@@ -6083,23 +6160,10 @@ function ListDrivewayView({ user }) {
       {/* Step 7: Pricing */}
       {step === 7 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div>
-            <label style={labelStyle}>Hourly rate (CAD)</label>
-            <div style={{ position:"relative" }}>
-              <span style={{ position:"absolute", left:14, top:"50%", transform:"translateY(-50%)", color:C.muted }}>$</span>
-              <input style={{ ...inputStyle, paddingLeft:28 }} type="number" min="1" max="200" step="0.01" placeholder="e.g. 12" value={form.price} aria-invalid={Boolean(form.price && !validateHourlyRate(form.price, { maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD }).valid)} onChange={e => update("price", e.target.value)} />
-            </div>
-            <p style={{ fontSize:12, color:C.muted, marginTop:6 }}>Driveways in your area average $11–$18/hr.</p>
-            {form.price !== "" && !validateHourlyRate(form.price, { maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD }).valid && <p role="alert" style={{ fontSize: 12, color: C.red, marginTop: 6 }}>{validateHourlyRate(form.price, { maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD }).error}</p>}
-          </div>
-          {validateHourlyRate(form.price, { maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD }).valid && (
-            <ParkerTip pose="success">
-              This driveway could earn its owner over <strong>{money(form.price * 20 * form.selectedSpots.filter(Boolean).length * 12)}</strong> this year, based on ~20 hrs booked per month per rentable spot. <em style={{ opacity: 0.75, fontStyle: "normal", fontWeight: 500 }}>(Estimate only.)</em>
-            </ParkerTip>
-          )}
+          <HostPricingPanel value={form.pricing} onChange={value=>update("pricing",value)} newListing />
           <div style={{ display:"flex", justifyContent:"space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <Btn variant="pill" onClick={() => goToStep(6)}>← Back</Btn>
-            <Btn variant="amber" disabled={!validateHourlyRate(form.price, { maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD }).valid} onClick={() => { setPublishError(""); goToStep(8); }}>Preview listing →</Btn>
+            <Btn variant="amber" disabled={Boolean(formPricingError)} onClick={() => { setPublishError(""); goToStep(8); }}>Preview listing →</Btn>
           </div>
         </div>
       )}
@@ -6167,7 +6231,7 @@ function ListDrivewayView({ user }) {
               {/* Driver listing header */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 6 }}>
                 <h3 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 20, lineHeight: 1.3, margin: 0, flex: 1 }}>{form.street ? `Driveway at ${form.street}` : "New driveway listing"}</h3>
-                {validateHourlyRate(form.price, { maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD }).valid ? <PriceTag price={form.price} size="lg" /> : <span style={{ color: C.red, fontSize: 11, fontWeight: 800 }}>Invalid rate</span>}
+                {!formPricingError ? <PriceTag pricingTariff={formRateValidation.tariff} size="lg" /> : <span style={{ color: C.red, fontSize: 11, fontWeight: 800 }}>Invalid rate</span>}
               </div>
               <p style={{ color: C.muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }}>📍 {fullAddress || "Address not completed"}</p>
 
@@ -6294,6 +6358,8 @@ function clientBookingDisplay(start, scheduled, end = start, propertyTimeZone = 
   }
   return {
     date: start.toLocaleDateString("en-CA", dateOptions),
+    endDate: start.toLocaleDateString("en-CA", dateOptions) === end.toLocaleDateString("en-CA", dateOptions)
+      ? null : end.toLocaleDateString("en-CA", dateOptions),
     startTime: start.toLocaleTimeString("en-CA", timeOptions),
     endTime: end.toLocaleTimeString("en-CA", timeOptions),
     timeZoneLabel: verifiedZone ? `${timeZone} local time` : "UTC (property time zone unavailable)",
@@ -6361,7 +6427,7 @@ function useBookingCancellation(user, reason, onCancelled) {
     if (!mounted.current || latest.current !== current || !accountId || !validId(booking?.rawId) || current.request?.token.pending) return;
     if (current.request) current.request.token.active = false;
     // Retain only immutable confirmation fields, record ID and optional deadline.
-    const target = { rawId: booking.rawId, driver: booking.driver, listing: { title: booking.listing?.title }, cancellationDeadline: booking.cancellationDeadline };
+    const target = { rawId: booking.rawId, driver: booking.driver, listing: { title: booking.listing?.title }, cancellationDeadline: booking.cancellationDeadline, cancellationPolicyVersion: booking.cancellationPolicyVersion };
     replace({ accountId, request: { target, token: { active: true, pending: false }, error: "" }, notice: "", revision: current.revision + 1 });
   };
   const close = () => {
@@ -6397,7 +6463,7 @@ function useBookingCancellation(user, reason, onCancelled) {
     notice: current.notice, requestKey: current.revision, open, close, confirm };
 }
 
-function CancellationModal({ title, actor, busy, error, onClose, onConfirm, cancellationDeadline }) {
+function CancellationModal({ title, actor, busy, error, onClose, onConfirm, cancellationDeadline, cancellationPolicyVersion }) {
   const [reasonCode, setReasonCode] = useState("");
   const [explanation, setExplanation] = useState("");
   const [, refreshDeadline] = useState(0);
@@ -6425,19 +6491,21 @@ function CancellationModal({ title, actor, busy, error, onClose, onConfirm, canc
   const reasons = CANCELLATION_REASONS[actor] || [];
   const selectedReason = reasons.find(reason => reason.code === reasonCode);
   const needsExplanation = selectedReason?.explanation;
-  const deadlineError = busy ? "" : cancellationDeadlineError(cancellationDeadline);
-  const deadlineNotice = !deadlineError ? "" : actor === "host"
+  const noticeLabel = cancellationNoticeLabel(cancellationPolicyVersion);
+  const policyError = actor === "driver" && !noticeLabel ? "This booking's accepted cancellation terms need MyParkShare support review." : "";
+  const deadlineError = busy ? "" : policyError || cancellationDeadlineError(cancellationDeadline);
+  const deadlineNotice = policyError || (!deadlineError ? "" : actor === "host"
     ? "Host cancellations must be requested before the booking starts. Contact support for help with this booking."
     : Number.isFinite(cancellationDeadline)
-      ? "Driver cancellations need at least one hour of notice for an automatic refund. Contact support for help with this booking."
-      : deadlineError;
+      ? `Driver cancellations need at least ${noticeLabel} of notice for an automatic refund. Contact support for help with this booking.`
+      : deadlineError);
   return (
     <Modal title={title} onClose={onClose}>
       {busy ? <p role="status" style={{ color: C.navy, fontSize: 13 }}>Checking your cancellation request. Please wait for confirmation.</p> : deadlineError ? <div role="alert" style={{ color: C.red, fontSize: 13, marginBottom: 12 }}>{deadlineNotice}</div> : <>
       <p style={{ color: C.navy, fontSize: 13, lineHeight: 1.6, marginTop: 0 }}>
         {selectedReason?.payer === "review" ? "Your report will go to MyParkShare support for review. Selecting this reason does not cancel the booking or issue a refund." : actor === "host"
           ? "The Driver will receive a full refund, including the MyParkShare service fee."
-          : "Because this scheduled booking starts at least one hour from now, you'll receive a full refund, including the MyParkShare service fee."}
+          : `Because this scheduled booking starts at least ${noticeLabel} from now, you'll receive a full refund, including the MyParkShare service fee.`}
       </p>
       <label style={{display:"block",fontSize:13}}>Cancellation reason
         <select value={reasonCode} disabled={busy} onChange={event => setReasonCode(event.target.value)} style={{display:"block",width:"100%",minHeight:44,margin:"8px 0"}}>
@@ -6516,6 +6584,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
             const refundReviewRequired = Number(row.refund_total_amount) > 0 && Number(row.refund_total_amount) < Number(row.total) || !row.cancellation_requested_at && refundInFlight;
             const scheduled = Boolean(String(row.booking_date || "").match(/^\d{4}-\d{2}-\d{2}/) && row.start_hour !== null && row.start_hour !== undefined && row.start_hour !== "");
             const display = clientBookingDisplay(window.start, scheduled, window.end, row.property_time_zone);
+            const cancellationNotice = bookingCancellationNoticeMs(row);
             return ({
             id: "db-" + row.id,
             rawId: row.id, // kept unprefixed so it can be matched against
@@ -6538,6 +6607,8 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
               bookingId: row.id,
             },
             date: display.date,
+            endDate: display.endDate,
+            pricingSummary: bookingPricingSummary(row),
             startTime: display.startTime,
             endTime: display.endTime,
             timeZoneLabel: display.timeZoneLabel,
@@ -6546,7 +6617,8 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
             bookingEnd: window.end.toISOString(),
             bookingIsScheduled: scheduled,
             propertyTimeZone: row.property_time_zone || null,
-            cancellationDeadline: window.start.getTime() - 60 * 60 * 1000,
+            cancellationDeadline: cancellationNotice === null ? NaN : window.start.getTime() - cancellationNotice,
+            cancellationPolicyVersion: row.cancellation_policy_version || null,
             spotLabel: row.spot_label || "",
             total: row.charged_total ?? row.total,
             vehicle: {
@@ -6561,7 +6633,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
             active,
             canReview: completed,
             refundReviewRequired,
-            canCancel: !(Number(row.refund_total_amount) > 0) && !refundInFlight && !cancelled && !completed && !active && scheduled && window.start.getTime() - now >= 60 * 60 * 1000,
+            canCancel: cancellationNotice !== null && !(Number(row.refund_total_amount) > 0) && !refundInFlight && !cancelled && !completed && !active && scheduled && window.start.getTime() - now >= cancellationNotice,
           });})
         );
         for (const row of data) {
@@ -6714,9 +6786,9 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           </div>
           {isPast ? (
             <div className="ps-past-booking-overview">
-              <div className="ps-past-booking-schedule" aria-label={`Reservation date ${b.date}, starts ${b.startTime}, ends ${b.endTime}, duration ${b.duration}, ${b.timeZoneLabel}`}>
+              <div className="ps-past-booking-schedule" aria-label={`Reservation date ${b.date}, starts ${b.startTime}, ends ${b.endDate ? b.endDate + " " : ""}${b.endTime}, duration ${b.duration}, ${b.timeZoneLabel}`}>
                 <strong>{b.date}</strong>
-                <span>{b.startTime} – {b.endTime} <span className="ps-past-booking-duration">· {b.duration}</span></span>
+                <span>{b.startTime} – {b.endDate ? b.endDate + " " : ""}{b.endTime} <span className="ps-past-booking-duration">· {b.duration}</span></span>
                 <span>{b.timeZoneLabel}</span>
               </div>
               <button
@@ -6734,6 +6806,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           ) : (
           <BookingSchedule
             date={b.date}
+            endDate={b.endDate}
             startTime={b.startTime}
             endTime={b.endTime}
             timeZoneLabel={b.timeZoneLabel}
@@ -6745,6 +6818,8 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           )}
           {isExpanded && (
             <div id={detailsId} className="ps-driver-booking-details">
+              <BookingPricingDetails pricing={b.pricingSummary} />
+              {b.bookingIsScheduled && <p style={{fontSize:12,color:C.navy,lineHeight:1.6}}>{scheduledCancellationText(b.cancellationPolicyVersion)}</p>}
               <div className="ps-driver-booking-address">📍 {b.listing.address}</div>
               {b.event && <EventDestinationSummary event={b.event} booking />}
               {displayStatus === "Completed" ? (
@@ -6786,6 +6861,7 @@ function MyBookingsView({ onMessage, onExtend, onNavigateToParking, onChangeNavi
           title={`Cancel ${cancelTarget.listing.title}?`}
           actor="driver"
           cancellationDeadline={cancelTarget.cancellationDeadline}
+          cancellationPolicyVersion={cancelTarget.cancellationPolicyVersion}
           busy={cancelBusy}
           error={cancelError}
           onClose={closeCancellation}
@@ -8172,16 +8248,17 @@ function DiscoverNav({ tab, onTabChange, signedIn = false }) {
 
 function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, onHostClick, onAboutClick, onTrustClick, onHelpClick, isLandingPage = false }) {
   const [dashboardMenuOpen, setDashboardMenuOpen] = useState(false);
+  const [dashboardNavOpen, setDashboardNavOpen] = useState(false);
   const roleTabs = user?.role === "host"
     ? ["Browse", "Discover", "Host Dashboard", "List Your Driveway", "Messages", "My Bookings", "Transactions", "Profile"]
     : ["Browse", "Discover", "My Bookings", "Messages", "Transactions", "Profile"];
   const tabs = user?.canReviewHostApplications ? [...roleTabs, "Host approvals"] : roleTabs;
-  // The compact hamburger header belongs only to the in-app Host Dashboard.
+  // The compact account header belongs only to the in-app Host Dashboard.
   // Returning home must always restore the shared branded site header, even
   // when the last selected app tab was Host Dashboard.
   const dashboardMobileHeader = !isLandingPage && !!user && tab === "Host Dashboard";
 
-  useEffect(() => { setDashboardMenuOpen(false); }, [tab, user?.id]);
+  useEffect(() => { setDashboardMenuOpen(false); setDashboardNavOpen(false); }, [tab, user?.id]);
 
   return (
     <header className={`ps-header${dashboardMobileHeader ? " ps-header-dashboard" : ""}`} style={{ background: C.navy, fontFamily: "'Poppins', sans-serif", position: "sticky", top: 0, zIndex: 100, boxShadow: "0 2px 10px rgba(0,0,0,0.2)" }}>
@@ -8267,7 +8344,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
             font-size: 10px !important;
           }
 
-          /* The Host Dashboard uses a compact app header and an on-demand menu. */
+          /* Mobile page navigation and account details have separate menus. */
           .ps-header-dashboard .ps-mobile-header-row {
             display: none !important;
           }
@@ -8281,6 +8358,10 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
             padding: 8px 14px;
           }
 
+          .ps-header-dashboard .ps-dashboard-menu-account {
+            display: none !important;
+          }
+
           .ps-header-dashboard .ps-signed-nav {
             display: none !important;
             flex-wrap: wrap;
@@ -8292,13 +8373,14 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
             display: flex !important;
           }
 
-          .ps-header-dashboard .ps-dashboard-menu-account {
+          .ps-header-dashboard .ps-dashboard-menu-account.is-open {
             width: 100%;
             display: flex !important;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 8px 2px 10px;
+            box-sizing: border-box;
+            padding: 4px 14px 12px;
             border-bottom: 1px solid rgba(255,255,255,0.16);
             margin-bottom: 2px;
           }
@@ -8306,10 +8388,13 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
       `}} />
       {dashboardMobileHeader && (
         <div className="ps-dashboard-mobile-header-row">
-          <button onClick={onLogoClick} aria-label="MyParkShare home" style={{ width: 190, maxWidth: "62vw", minHeight: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "flex-start" }}>
+          <button onClick={onLogoClick} aria-label="MyParkShare home" style={{ width: 190, maxWidth: "62vw", minWidth: 0, flex: "0 1 190px", minHeight: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "flex-start" }}>
             <img src="/brand/myparkshare-logo-hd.webp" alt="MyParkShare" style={{ display: "block", width: "100%", height: 80, objectFit: "contain", objectPosition: "left center" }} />
           </button>
-          <button onClick={() => setDashboardMenuOpen(v => !v)} aria-label="Open account and navigation menu" aria-expanded={dashboardMenuOpen} style={{ width: 44, height: 44, borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardMenuOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 22, lineHeight: 1, cursor: "pointer" }}>{dashboardMenuOpen ? "×" : "☰"}</button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <button type="button" onClick={() => { setDashboardNavOpen(v => !v); setDashboardMenuOpen(false); }} aria-label="Navigation menu" aria-controls="ps-account-navigation" aria-expanded={dashboardNavOpen} style={{ width: 44, minHeight: 44, padding: 0, borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardNavOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 22, lineHeight: 1, cursor: "pointer" }}>{dashboardNavOpen ? "×" : "☰"}</button>
+            <button type="button" onClick={() => { setDashboardMenuOpen(v => !v); setDashboardNavOpen(false); }} aria-label="Account menu" aria-controls="ps-dashboard-account" aria-expanded={dashboardMenuOpen} style={{ minWidth: 76, minHeight: 44, padding: "8px 10px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardMenuOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Account {dashboardMenuOpen ? "▴" : "▾"}</button>
+          </div>
         </div>
       )}
       {/* Top row: logo + user */}
@@ -8501,23 +8586,23 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
         </div>
       )}
       {/* Nav tabs — only shown once signed in; guests reach Browse via the landing page actions instead */}
-      {user && (
-        <div className={`ps-signed-nav${dashboardMobileHeader && dashboardMenuOpen ? " is-open" : ""}`} style={{ display: "flex", justifyContent: "center", overflowX: "auto", gap: 6, padding: "0 12px 10px", scrollbarWidth: "none" }}>
-          {dashboardMobileHeader && (
-            <div className="ps-dashboard-menu-account" style={{ display: "none" }}>
-              <div>
-                <div style={{ color: C.white, fontSize: 12, fontWeight: 700 }}>{user.name}</div>
-                <div style={{ color: C.amber, fontSize: 10, fontWeight: 600 }}>🏠 Host</div>
-              </div>
-              <button onClick={() => { setDashboardMenuOpen(false); onSignOut?.(); }} style={{ minHeight: 38, padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.1)", color: C.white, fontSize: 10, fontWeight: 600, cursor: "pointer" }}>Sign out</button>
-            </div>
-          )}
-          {tabs.map(t => t === "Discover" ? (
-            <DiscoverNav key={t} tab={tab} signedIn onTabChange={nextTab => { setDashboardMenuOpen(false); onTabChange(nextTab); }} />
-          ) : (
-            <button key={t} aria-label={t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile — setup incomplete" : t} onClick={() => { setDashboardMenuOpen(false); onTabChange(t); }} style={{ flexShrink: 0, minHeight: 36, background: tab === t ? C.amber : "transparent", color: tab === t ? C.navy : "rgba(255,255,255,0.8)", border: "2px solid " + (tab === t ? C.white : "rgba(255,255,255,0.35)"), borderRadius: 20, padding: "5px 13px", fontSize: 11, fontWeight: tab === t ? 700 : 500, cursor: "pointer", whiteSpace: "nowrap" }}>{t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile •" : t}</button>
-          ))}
+      {dashboardMobileHeader && (
+        <div id="ps-dashboard-account" className={`ps-dashboard-menu-account${dashboardMenuOpen ? " is-open" : ""}`} style={{ display: "none" }}>
+          <div>
+            <div style={{ color: C.white, fontSize: 12, fontWeight: 700 }}>{user.name}</div>
+            <div style={{ color: C.amber, fontSize: 10, fontWeight: 600 }}>🏠 Host</div>
+          </div>
+          <button onClick={() => { setDashboardMenuOpen(false); onSignOut?.(); }} style={{ minHeight: 38, padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.1)", color: C.white, fontSize: 10, fontWeight: 600, cursor: "pointer" }}>Sign out</button>
         </div>
+      )}
+      {user && (
+        <nav id="ps-account-navigation" className={`ps-signed-nav${dashboardMobileHeader && dashboardNavOpen ? " is-open" : ""}`} aria-label="Page navigation" style={{ display: "flex", justifyContent: "center", overflowX: "auto", gap: 6, padding: "0 12px 10px", scrollbarWidth: "none" }}>
+          {tabs.map(t => t === "Discover" ? (
+            <DiscoverNav key={t} tab={tab} signedIn onTabChange={nextTab => { setDashboardMenuOpen(false); setDashboardNavOpen(false); onTabChange(nextTab); }} />
+          ) : (
+            <button key={t} aria-label={t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile — setup incomplete" : t} onClick={() => { setDashboardMenuOpen(false); setDashboardNavOpen(false); onTabChange(t); }} style={{ flexShrink: 0, minHeight: 36, background: tab === t ? C.amber : "transparent", color: tab === t ? C.navy : "rgba(255,255,255,0.8)", border: "2px solid " + (tab === t ? C.white : "rgba(255,255,255,0.35)"), borderRadius: 20, padding: "5px 13px", fontSize: 11, fontWeight: tab === t ? 700 : 500, cursor: "pointer", whiteSpace: "nowrap" }}>{t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile •" : t}</button>
+          ))}
+        </nav>
       )}
       {/* Lane-line divider */}
       <div style={{ borderTop: "3px solid " + C.amber, opacity: 0.55 }} />
@@ -8759,7 +8844,7 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
             <div className="ps-home-v2-how-title"><span>🏠</span><strong>For Hosts</strong></div>
             <div className="ps-home-v2-steps">
               <div><b>1</b><strong>List</strong><p>Add your driveway or available parking space to MyParkShare.</p></div>
-              <div><b>2</b><strong>Set</strong><p>Choose your availability and hourly rate.</p></div>
+              <div><b>2</b><strong>Set</strong><p>Choose your availability, booking options and prices.</p></div>
               <div><b>3</b><strong>Earn</strong><p>Get paid when Drivers book your space.</p></div>
             </div>
           </article>
@@ -8783,7 +8868,7 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
           <button onClick={onTrustClick}>Explore Trust &amp; Safety →</button>
         </div>
         <div className="ps-home-v2-trust-grid">
-          <div><span>🎛️</span><strong>Host Control</strong><p>Hosts choose when their space is available and set their own hourly rate.</p></div>
+          <div><span>🎛️</span><strong>Host Control</strong><p>Hosts choose when their space is available and which hourly, daily, weekly or monthly prices to offer.</p></div>
           <div><span>🔒</span><strong>Secure Payments</strong><p>Payments are handled securely through MyParkShare.</p></div>
           <div><span>📋</span><strong>Clear Booking Details</strong><p>Drivers know where they're parking and Hosts know when to expect them.</p></div>
           <div><span>⭐</span><strong>Ratings &amp; Reviews</strong><p>Community feedback helps Drivers and Hosts make informed decisions.</p></div>
@@ -8960,6 +9045,7 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
             <LegalP>All bookings are paid for through the Platform via our third-party payment processor (Stripe). See the <LegalLink href="#payments">Payment Processing Agreement</LegalLink> for details. MyParkShare charges a service fee on each booking, shown at checkout. Prices are set by Hosts, subject to any platform minimums or maximums we may establish. Payouts to Hosts are issued after a completed booking, subject to processing times determined by our payment processor.</LegalP>
 
             <LegalH2>7. Cancellations and Refunds</LegalH2>
+            <LegalP>For new scheduled bookings lasting seven days (168 hours) or longer, Drivers must cancel at least 24 hours before arrival for a full automatic refund, including the service fee. Shorter scheduled bookings require at least one hour of notice. Later cancellations require MyParkShare support review. Each reservation keeps the cancellation terms accepted at checkout, including after an extension. Book Now reservations require support review after payment.</LegalP>
             <LegalP>Drivers may cancel a booking in accordance with the cancellation window shown at the time of booking. Refund eligibility depends on how close to the booking start time the cancellation occurs. Hosts who cancel a confirmed booking without cause may be subject to penalties, including reduced visibility on the Platform or account suspension. MyParkShare reserves the right to issue refunds or credits at its discretion in cases of Platform error, fraud, or unresolved disputes.</LegalP>
 
             <LegalH2>8. Reviews</LegalH2>
@@ -9065,7 +9151,7 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
             <LegalP>By using MyParkShare's payment features, you also agree to Stripe's <LegalLink href="https://stripe.com/connect-account/legal">Connected Account Agreement</LegalLink> and <LegalLink href="https://stripe.com/legal">Terms of Service</LegalLink>, as applicable.</LegalP>
 
             <LegalH2>2. How Charges Work (Drivers)</LegalH2>
-            <LegalP>Your total charge is calculated as (hourly rate × hours booked) + service fee, and charged in full via Stripe Checkout at booking confirmation. You'll receive a receipt via email. All charges are in CAD unless otherwise indicated.</LegalP>
+            <LegalP>Your parking subtotal is calculated for your selected arrival and departure using the Host's enabled hourly, daily, weekly and monthly prices. Your total includes that subtotal plus the service fee, and is charged in full via Stripe Checkout at booking confirmation. You'll receive a receipt via email. All charges are in CAD unless otherwise indicated.</LegalP>
 
             <LegalH2>3. Service Fees</LegalH2>
             <LegalP>MyParkShare charges an applicable service fee on each booking. The fee is disclosed before you confirm payment and is included in the total shown at checkout. Service fees are non-refundable except where a booking is cancelled or refunded per Section 5.</LegalP>
@@ -9646,7 +9732,7 @@ const HOST_SECTIONS = [
 
 const HOST_FAQS = [
   { group: "Your Space", q: "Do I decide when my driveway is available?", a: "Yes. You choose when your parking space is available for Drivers to reserve. Keep your availability current so your space is only bookable when it works for you." },
-  { group: "Your Space", q: "Do I set my own price?", a: "Yes. You can choose the hourly rate for your space using MyParkShare's available pricing options. Your location, availability and nearby parking demand can help you decide what makes sense." },
+  { group: "Your Space", q: "Do I set my own price?", a: "Yes. You choose which hourly, daily, weekly or monthly options to offer, and set a price for each. Your location, availability and nearby parking demand can help you decide what makes sense." },
   { group: "Your Space", q: "What if I need my driveway for myself?", a: "Update your availability whenever you know you'll need the space. Existing confirmed reservations should be handled according to MyParkShare's applicable booking and cancellation policies." },
   { group: "Your Space", q: "What type of parking space can I list?", a: "Eligible private parking spaces must meet MyParkShare's listing requirements and any applicable property, municipal, condominium, lease or other requirements. You must have the authority to offer the space." },
   { group: "Bookings & Earnings", q: "What happens after a Driver books my space?", a: "You'll have the reservation information available through MyParkShare. Make sure the reserved space is available during the confirmed time and that your parking instructions are clear and up to date." },
@@ -9754,7 +9840,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
                   ["🚗", "Demand", "How many Drivers need parking nearby."],
                   ["🕐", "Availability", "When your space can be booked."],
                   ["🎟️", "Events", "Nearby events can create periods of increased demand."],
-                  ["💵", "Pricing", "The hourly rate you choose."],
+                  ["💵", "Pricing", "The hourly, daily, weekly and monthly prices you choose to offer."],
                 ].map(([icon, title, desc]) => (
                   <div key={title}><span>{icon}</span><strong>{title}</strong><small>{desc}</small></div>
                 ))}
@@ -9779,7 +9865,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
           <div className="ps-host-control-grid" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
             {[
               { icon: "🕐", t: "Choose your availability", d: "Decide when your parking space is available for Drivers to reserve." },
-              { icon: "💵", t: "Set your price", d: "Choose the hourly rate for your space using MyParkShare's available pricing options." },
+              { icon: "💵", t: "Set your price", d: "Choose which hourly, daily, weekly or monthly options to offer, and set a price for each." },
               { icon: "📍", t: "Set your parking instructions", d: "Show Drivers where to park and provide the information they need before arriving." },
               { icon: "📋", t: "Manage your listing", d: "Keep your photos, space details, restrictions and other important information up to date." },
             ].map((row, i) => (
@@ -9800,7 +9886,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
           <div className="ps-host-steps-grid" style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 16 }}>
             {[
               { n: 1, icon: "🏠", word: "List", t: "Create your parking listing.", d: "Add your space, photos, parking details and instructions so Drivers know what you're offering." },
-              { n: 2, icon: "🎛️", word: "Set", t: "Choose when it's available and what it costs.", d: "Set your availability and hourly rate, and keep your listing information current." },
+              { n: 2, icon: "🎛️", word: "Set", t: "Choose when it's available and what it costs.", d: "Set your availability, booking options and prices, and keep your listing information current." },
               { n: 3, icon: "💰", word: "Earn", t: "Get paid when Drivers book your space.", d: "When your available space is reserved, eligible Host earnings are paid according to MyParkShare's applicable payout process and terms." },
             ].map(step => (
               <div className="ps-host-step-card" key={step.n} style={{ display: "flex", gap: 12, background: C.white, border: "1.5px solid " + C.concrete, borderRadius: 14, padding: "14px 16px" }}>
@@ -10379,7 +10465,7 @@ const HELP_DATA = [
         { q: "What if I can't find the parking space?", a: "Review the listing photographs, address and Host instructions first. If you still cannot identify the correct space, use the available MyParkShare communication or support options rather than parking somewhere you're unsure about." },
       ]},
       { sub: "Cancellations", items: [
-        { q: "Can I cancel a reservation?", a: "Cancellation options are governed by the cancellation terms applicable to your booking. Review the cancellation information shown during booking and within your reservation." },
+        { q: "Can I cancel a reservation?", a: "For new scheduled stays of seven days (168 hours) or longer, cancel at least 24 hours before arrival for a full refund including the service fee. Shorter scheduled stays need one hour of notice. Existing bookings keep their accepted terms. Later cancellations and Book Now reservations need MyParkShare support review. Check the terms shown at checkout and in your reservation." },
         { q: "What if the parking space isn't available when I arrive?", a: "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
       ]},
     ],
@@ -10391,7 +10477,7 @@ const HELP_DATA = [
         { q: "Who can become a MyParkShare Host?", a: "People who have the authority to offer an eligible parking space may be able to list it through MyParkShare, subject to MyParkShare's applicable terms and policies. Hosts are responsible for ensuring they're permitted to offer the space." },
         { q: "What types of parking spaces can I list?", a: "Eligible spaces may include residential driveways and other suitable private parking spaces where the Host has the authority to offer parking. Listings should accurately describe the space and any relevant restrictions." },
         { q: "How do I create a listing?", a: "Provide the requested information about your parking space, including its location, photographs, availability, pricing, vehicle restrictions and parking instructions. Clear information makes it easier for Drivers to book confidently." },
-        { q: "How much should I charge?", a: "Consider your location, nearby destinations, local parking options, availability and demand when choosing your price. As the MyParkShare marketplace develops, additional pricing tools may become available to help Hosts make informed decisions." },
+        { q: "How much should I charge?", a: "Choose which hourly, daily, weekly or monthly options to offer, and set a price for each. Consider your location, nearby destinations, local parking options, availability and demand when choosing your prices." },
       ]},
       { sub: "Availability & Bookings", items: [
         { q: "Do I have to make my space available every day?", a: "No. You decide when your parking space is available." },
@@ -11348,6 +11434,7 @@ function ExtendSessionModal({ bookingId, user, isContextCurrent, onClose }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const attemptContext = useRef(null);
+  const {pricePreview,requestId,priceError}=useExtensionPrice({supabase,userId:user?.id,bookingId,addedHours,isContextCurrent});
 
   useEffect(() => {
     const context = { active: true, busy: false };
@@ -11371,7 +11458,7 @@ function ExtendSessionModal({ bookingId, user, isContextCurrent, onClose }) {
   const extend = async () => {
     const context = attemptContext.current;
     const current = () => Boolean(context?.active && attemptContext.current === context && isContextCurrent());
-    if (!current() || context.busy) return;
+    if (!current() || context.busy || pricePreview?.hours!==addedHours) return;
     context.busy = true;
     const ownerId = user?.id;
     const requestedBookingId = validId(bookingId);
@@ -11402,18 +11489,19 @@ function ExtendSessionModal({ bookingId, user, isContextCurrent, onClose }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ bookingId: requestedBookingId, addedHours: requestedHours }),
+        body: JSON.stringify({ bookingId: requestedBookingId, addedHours: requestedHours,expectedTotalCents:pricePreview.totalCents,requestId }),
       });
       const data = await res.json().catch(() => ({}));
       if (!current()) return;
       if (res.status === 401) throw new Error("Your session is invalid or expired. Please sign out and sign in again.");
       if (!res.ok) throw new Error(data?.error || "Couldn't start checkout. Please try again.");
-      if (!data?.url) throw new Error("Stripe checkout did not return a payment link.");
+      if (!data?.url && data?.extended!==true) throw new Error("Stripe checkout did not return a payment link.");
 
       // Recheck storage even before React receives a cross-tab auth update.
       const { data: latestData, error: latestError } = await supabase.auth.getSession();
       if (!current()) return;
       if (latestError || !latestData?.session?.access_token || latestData.session.user?.id !== ownerId) throw new Error("Your account changed. Reopen the booking after signing in.");
+      if(data.extended===true){window.location.assign('/?extension_success=1');return;}
       window.location.assign(data.url);
       redirecting = true;
     } catch (err) {
@@ -11427,7 +11515,7 @@ function ExtendSessionModal({ bookingId, user, isContextCurrent, onClose }) {
   return (
     <Modal title="Add Additional Time" onClose={close}>
       <p style={{ fontSize: 13, color: C.muted, marginTop: -4, marginBottom: 16 }}>
-        Extend your current session. You'll be charged the listing's current rate for the extra time.
+        Extend your current session using the prices accepted with your booking. Time within a paid price cap may cost $0.
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
         {options.map(opt => (
@@ -11448,9 +11536,10 @@ function ExtendSessionModal({ bookingId, user, isContextCurrent, onClose }) {
           </button>
         ))}
       </div>
-      {error && <p style={{ color: C.red, fontSize: 12, marginBottom: 14, lineHeight: 1.4 }}>{error}</p>}
-      <Btn variant="amber" full onClick={extend} disabled={loading}>
-        {loading ? "Starting checkout…" : "Extend & pay →"}
+      {pricePreview?.hours===addedHours && <p role="status" style={{fontSize:13,fontWeight:700,color:C.navy}}>Additional time: {money(pricePreview.totalCents/100)} CAD, including fees{pricePreview.totalCents===0 ? ' · no payment needed' : ''}.</p>}
+      {(error || priceError) && <p style={{ color: C.red, fontSize: 12, marginBottom: 14, lineHeight: 1.4 }}>{error || priceError}</p>}
+      <Btn variant="amber" full onClick={extend} disabled={loading || pricePreview?.hours!==addedHours}>
+        {loading ? "Confirming additional time…" : pricePreview?.totalCents===0 ? "Confirm additional time →" : "Extend & pay →"}
       </Btn>
     </Modal>
   );
@@ -11629,6 +11718,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [signOutNotice, setSignOutNotice] = useState(null);
   const [showRefundManager, setShowRefundManager] = useState(false);
+  const openRefundManager = () => setShowRefundManager(true);
   useEffect(() => setShowRefundManager(false), [user?.id]);
   const signOutAttempt = useRef(null);
   const signOutAccount = useRef(user?.id || null);
@@ -12059,7 +12149,6 @@ export default function App() {
         </div>
       )}
       {/* End sign-out feedback */}
-      {user && (user.role === "host" || user.isParkShareStaff) && screen === "app" && <button type="button" onClick={() => setShowRefundManager(true)} style={{position:"fixed",bottom:80,right:16,zIndex:100,minHeight:44,padding:12,borderRadius:8,background:C.navy,color:C.white}}>Manage refunds</button>}
       {showRefundManager && user && (user.role === "host" || user.isParkShareStaff) && <Modal title="Refund management" onClose={() => setShowRefundManager(false)}><React.Suspense fallback={<p role="status">Loading refund management…</p>}><RefundManager key={user.id} user={user} client={supabase}/></React.Suspense></Modal>}
       {screen === "not-found" ? <NotFoundPage /> : screen === "landing" ? (
         <LandingPage
@@ -12234,8 +12323,8 @@ export default function App() {
           {tab === "Host Dashboard" && requireHost(<HostDashboard key={user?.id} user={user} setTab={changeTab} />)}
           {tab === "Host approvals" && requireAuth(user?.canReviewHostApplications ? <HostApplicationsView key={user.id} client={supabase} user={user} review /> : <p role="alert">Sign in with the MyParkShare approval account to review Host applications.</p>, "Sign in to review Host applications.")}
           {tab === "Transactions" && requireAuth(user?.role === "driver"
-            ? <TransactionsView key={"driver:" + user?.id} user={user} />
-            : requireHost(<TransactionsView key={"host:" + user?.id} user={user} />), "Sign in to view your transactions.")}
+            ? <TransactionsView key={"driver:" + user?.id} user={user} onManageRefunds={openRefundManager} />
+            : requireHost(<TransactionsView key={"host:" + user?.id} user={user} onManageRefunds={openRefundManager} />), "Sign in to view your transactions.")}
           {tab !== "Profile" && <ParkerHelp onHelpClick={openHelp} onContactClick={openContact} />}
           </main>
           {messageThread && <MessagingPanel key={messageConversationKey(user?.id, messageThread)} listing={messageThread} onClose={() => setMessageThread(null)} user={user} />}

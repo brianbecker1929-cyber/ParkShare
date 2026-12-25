@@ -1,6 +1,6 @@
 import { getSessionWindow } from "./_booking-rules.js";
-
-export const DRIVER_CANCELLATION_NOTICE_MS = 60 * 60 * 1000;
+import {bookingCancellationNoticeMs,cancellationNoticeLabel} from '../src/lib/bookingCancellation.js';
+export {DRIVER_CANCELLATION_NOTICE_MS} from '../src/lib/bookingCancellation.js';
 
 const FINAL_CANCELLATION_STATUSES = new Set(["cancelled", "canceled", "refunded"]);
 const IN_FLIGHT_REFUND_STATUSES = new Set(["pending", "requires_action"]);
@@ -58,8 +58,12 @@ export function evaluateCancellation({ booking, userId, hostId, now = new Date()
   if (!isScheduled) {
     return { allowed: false, code: "book_now", actor, message: "Book Now reservations require MyParkShare support review." };
   }
-  if (noticeMs < DRIVER_CANCELLATION_NOTICE_MS) {
-    return { allowed: false, code: "late", actor, message: "Driver cancellations need at least one hour of notice for an automatic refund." };
+  const requiredNotice = bookingCancellationNoticeMs(booking);
+  if (requiredNotice === null) {
+    return { allowed: false, code: "support_required", actor, message: "This booking's accepted cancellation terms need MyParkShare support review." };
+  }
+  if (noticeMs < requiredNotice) {
+    return { allowed: false, code: "late", actor, message: `Driver cancellations need at least ${cancellationNoticeLabel(booking.cancellation_policy_version)} of notice for an automatic refund.` };
   }
 
   return { allowed: true, actor, fullRefund: true, start: window.start };

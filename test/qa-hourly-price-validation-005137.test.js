@@ -39,22 +39,14 @@ test("Host creation, edit and checkout refuse invalid price before any write/pay
     readFile(new URL("../api/create-checkout-session.js", import.meta.url), "utf8"),
     readFile(new URL("../docs/sql-proposals/bug-005137-hourly-price-constraint.sql", import.meta.url), "utf8"),
   ]);
-  assert.match(app, /const rate = validateHourlyRate\(price\)/);
-  assert.match(app, /const rate = validateHourlyRate\(updated.price\)/);
-  assert.match(app, /const rate = validateHourlyRate\(form.price, \{ maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD \}\)/);
-  assert.match(app, /price: rate.value/);
-  assert.doesNotMatch(app, /price: Number\(form.price\) \|\| 12/);
-  assert.doesNotMatch(app, /price: Number\(updated.price\) \|\| 1/);
-  assert.match(app, /aria-invalid=\{Boolean\(form.price && !validateHourlyRate/);
-  assert.match(app, /role="alert"/);
-  assert.match(app, /disabled=\{!validateHourlyRate\(form.price, \{ maxRate: NEW_LISTING_MAX_HOURLY_RATE_CAD \}\).valid\}/);
-
-  assert.match(checkout, /const rate = validateHourlyRate\(listing.price\)/);
-  assert.match(checkout, /if \(!rate.valid\) return res.status\(409\)/);
-  const rejectAt = checkout.indexOf("if (!rate.valid) return res.status(409)");
-  assert.ok(rejectAt < checkout.indexOf('supabaseAdmin.rpc("create_booking_hold"'));
-  assert.ok(rejectAt < checkout.indexOf("stripe.checkout.sessions.create("));
-  assert.match(checkout, /Number.isSafeInteger/);
+  assert.match(app,/listingPricingWrite\(updated\)/);
+  assert.match(app,/tariffFromOptions\(pricingOptions\)/);
+  assert.match(app,/HostPricingPanel/);
+  assert.doesNotMatch(app,/price: Number\(form.price\) \|\| 12/);
+  assert.match(checkout,/tariff = listingTariff\(listing\)/);
+  assert.ok(checkout.indexOf('tariff = listingTariff(listing)') < checkout.indexOf('supabaseAdmin.rpc("reserve_priced_booking_hold"'));
+  assert.ok(checkout.indexOf('quoteListing(listing, windowStart, windowEnd)') < checkout.indexOf('stripe.checkout.sessions.create('));
+  assert.match(checkout,/Number.isSafeInteger/);
   assert.match(sql, /check \(price >= 1 and price = round\(price, 2\)\)/);
   assert.match(sql, /not valid;/);
   assert.doesNotMatch(sql, /price <= 200/i);

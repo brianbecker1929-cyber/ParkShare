@@ -29,5 +29,5 @@ test("checkout responds 429 before any Stripe Session is created on limit errors
   const stripe=code.indexOf("stripe.checkout.sessions.create");
   assert.ok(tooMany>-1 && tooMany<stripe);
   assert.match(code, /if \(holdError\.code === "P0001"\)/);
-  assert.match(code, /await supabaseAdmin\.rpc\("create_booking_hold"/);
+  assert.match(code, /await supabaseAdmin\.rpc\("reserve_priced_booking_hold"/);
 });

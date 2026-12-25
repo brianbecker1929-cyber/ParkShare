@@ -6,9 +6,9 @@ export const MIN_BOOKING_HOURS = 1;
 export const MAX_BOOKING_HOURS = 24 * 31;
 export const BOOKING_DURATION_INCREMENT = 0.25;
 
-export function isValidBookingDuration(hours, { scheduled = false } = {}) {
+export function isValidBookingDuration(hours, { scheduled = false, maximumHours = MAX_BOOKING_HOURS } = {}) {
   const value = Number(hours);
-  if (!Number.isFinite(value) || value < MIN_BOOKING_HOURS || value > MAX_BOOKING_HOURS) {
+  if (!Number.isFinite(value) || value < MIN_BOOKING_HOURS || value > maximumHours) {
     return false;
   }
 

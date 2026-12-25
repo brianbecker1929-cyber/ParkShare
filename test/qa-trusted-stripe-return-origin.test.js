@@ -77,7 +77,7 @@ test("payment and Host onboarding resolve origin before creating a hold or Strip
   assert.match(lib, /trustedStripeReturnOrigin\(/);
   assert.doesNotMatch(lib.slice(lib.indexOf("export function getOrigin"), lib.indexOf("export function jsonMethod")), /x-forwarded-host|x-forwarded-proto/);
   const checkoutOrigin = checkout.indexOf("const origin = getOrigin(req);");
-  const checkoutHold = checkout.indexOf("create_booking_hold");
+  const checkoutHold = checkout.indexOf("reserve_priced_booking_hold");
   const checkoutStripe = checkout.indexOf("stripe.checkout.sessions.create");
   assert.ok(checkoutOrigin > 0 && checkoutOrigin < checkoutHold && checkoutOrigin < checkoutStripe);
   const connectOrigin = connect.indexOf("const origin = getOrigin(req);");

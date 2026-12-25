@@ -25,7 +25,7 @@ export function formatBookingTimeRemaining(bookingEnd, currentTime = Date.now())
 }
 
 // Optional for Host/legacy callers. A supplied deadline must be a finite epoch
-// millisecond value; exactly at the Driver's one-hour cutoff is still allowed.
+// millisecond value; exactly at the accepted Driver cutoff is still allowed.
 export function cancellationDeadlineError(deadline, currentTime = Date.now()) {
   if (deadline === undefined) return "";
   return Number.isFinite(deadline) && Number.isFinite(currentTime) && currentTime <= deadline

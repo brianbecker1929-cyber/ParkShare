@@ -5,13 +5,12 @@ import { checkoutRateLimit } from "./_checkout-rate-limit.js";
 // service fee is collected as an application fee.
 
 import { getOrigin, jsonMethod, requireUser, stripe, supabaseAdmin, getSessionWindow } from "./_lib.js";
-import { calculateBookingAmounts, isRentableSpot, isValidBookingDuration } from "./_booking-rules.js";
+import { isRentableSpot, isValidBookingDuration } from "./_booking-rules.js";
 import { getBookableVehicles } from "../src/lib/driverProfile.js";
 import { isListingAvailableForWindow } from "../src/lib/listingAvailability.js";
-import { validateHourlyRate } from "../src/lib/listingPrice.js";
 import { resolveLocalBookingWindow } from "./_booking-local-time.js";
-
-const SERVICE_FEE_RATE = 0.15;
+import { listingTariff, quoteListing, sameTariff } from "../src/lib/listingPricing.js";
+import {newScheduledCancellationPolicy,SHORT_STAY_CANCELLATION_POLICY,LONG_STAY_CANCELLATION_POLICY,scheduledCancellationText,BOOK_NOW_CANCELLATION_TEXT} from '../src/lib/bookingCancellation.js';
 
 export default async function handler(req, res) {
   if (!jsonMethod(req, res)) return;
@@ -35,7 +34,7 @@ export default async function handler(req, res) {
       ? null
       : Number(req.body.eventId);
 
-    if (!Number.isInteger(listingId) || !isValidBookingDuration(hours, { scheduled: Boolean(bookingDate) })) {
+    if (!Number.isInteger(listingId) || !isValidBookingDuration(hours, { scheduled: Boolean(bookingDate), maximumHours:745 })) {
       return res.status(400).json({ error: "Invalid listing or booking duration." });
     }
     if (eventId !== null && !Number.isInteger(eventId)) {
@@ -57,7 +56,7 @@ export default async function handler(req, res) {
 
     const { data: listing, error: listingError } = await supabaseAdmin
       .from("listings")
-      .select("id, host_id, title, address, price, spaces, spots, availability, time_zone, is_paused")
+      .select("id, host_id, title, address, price, pricing_tariff, spaces, spots, availability, time_zone, is_paused")
       .eq("id", listingId)
       .single();
 
@@ -66,10 +65,10 @@ export default async function handler(req, res) {
     // Host rates may originate from historical rows or direct Supabase
     // writes. Never trust a form's min/max or silently coerce negative
     // prices before creating holds or any Stripe Checkout Session.
-    const rate = validateHourlyRate(listing.price);
-    if (!rate.valid) return res.status(409).json({
+    let tariff;
+    try { tariff = listingTariff(listing); } catch { return res.status(409).json({
       error: "This parking space has an invalid hourly price. Please choose another listing or contact support.",
-    });
+    }); }
     if (listing.host_id === user.id) return res.status(400).json({ error: "Hosts can't book their own listing." });
     if (!isRentableSpot(listing, spotLabel)) {
       return res.status(400).json({ error: "Please select a valid parking spot before checkout." });
@@ -109,7 +108,7 @@ export default async function handler(req, res) {
           bookingDate, startHour, endHour, timeZone: listing.time_zone,
         });
         // A stale browser quote must never silently change the price at Stripe.
-        if (!isValidBookingDuration(window.hours, {scheduled: true}) || Math.abs(window.hours - hours) > 1e-9) {
+        if (!isValidBookingDuration(window.hours, {scheduled: true,maximumHours:745}) || Math.abs(window.hours - hours) > 1e-9) {
           return res.status(400).json({
             error: "Your selected times do not match the booking length. Parking must last at least 1 hour. Refresh the page and review the times and price before checkout.",
             code: "invalid_scheduled_window",
@@ -132,6 +131,28 @@ export default async function handler(req, res) {
       scheduled_starts_at: scheduledStartsAt,
       hours,
     });
+    let pricingQuote;
+    try { pricingQuote = quoteListing(listing, windowStart, windowEnd); }
+    catch (error) { return res.status(400).json({error:error.message,code:error.code || 'invalid_parking_price'}); }
+    const multipleRates = tariff.rates.hourly === null || ['daily','weekly','monthly'].some(unit=>tariff.rates[unit] !== null);
+    if ((multipleRates || req.body?.expectedTariff != null) && !sameTariff(req.body?.expectedTariff, tariff)
+        || req.body?.expectedTotalCents != null && req.body.expectedTotalCents !== pricingQuote.totalCents) {
+      return res.status(409).json({error:'The Host changed the parking prices. Refresh the listing and review the new total before paying.',code:'stale_parking_quote'});
+    }
+
+    const cancellationPolicyVersion = bookingDate ? newScheduledCancellationPolicy(hours) : SHORT_STAY_CANCELLATION_POLICY;
+    if (bookingDate && (
+      cancellationPolicyVersion === LONG_STAY_CANCELLATION_POLICY && req.body?.expectedCancellationPolicyVersion !== cancellationPolicyVersion
+      || req.body?.expectedCancellationPolicyVersion != null && req.body.expectedCancellationPolicyVersion !== cancellationPolicyVersion
+    )) {
+      return res.status(409).json({error:'Cancellation terms changed. Refresh the booking and review the cancellation notice before paying.',code:'stale_cancellation_policy'});
+    }
+    if (bookingDate && cancellationPolicyVersion === LONG_STAY_CANCELLATION_POLICY) {
+      const ready = await supabaseAdmin.rpc('scheduled_cancellation_policy_version');
+      if (ready.error || ready.data !== LONG_STAY_CANCELLATION_POLICY) return res.status(503).json({
+        error:'Long-stay cancellation terms are temporarily unavailable. Please try again later.',code:'cancellation_policy_unavailable',
+      });
+    }
 
     // Host schedule is checked server-side immediately before any hold or
     // Stripe session is created. Existing confirmed bookings remain intact if
@@ -160,25 +181,23 @@ export default async function handler(req, res) {
       });
     }
 
-    const { hourlyCents, subtotalCents, serviceFeeCents, totalCents } = calculateBookingAmounts(
-      rate.value,
-      hours,
-      SERVICE_FEE_RATE
-    );
-    if (![hourlyCents, subtotalCents, serviceFeeCents, totalCents].every(Number.isSafeInteger)
-        || hourlyCents < 100 || subtotalCents <= 0 || totalCents < 100) {
+    const { subtotalCents, serviceFeeCents, totalCents } = pricingQuote;
+    if (![subtotalCents, serviceFeeCents, totalCents].every(Number.isSafeInteger)
+        || subtotalCents <= 0 || totalCents < 100 || totalCents > 99999999) {
       return res.status(409).json({ error: "This listing's booking price cannot be processed. Please contact support." });
     }
 
     const holdExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
-    const { data: holdId, error: holdError } = await supabaseAdmin.rpc("create_booking_hold", {
+    const { data: holdId, error: holdError } = await supabaseAdmin.rpc("reserve_priced_booking_hold", {
       p_listing_id: listing.id,
       p_renter_id: user.id,
       p_spot_label: spotLabel || null,
       p_starts_at: windowStart.toISOString(),
       p_ends_at: windowEnd.toISOString(),
       p_expires_at: holdExpiresAt.toISOString(),
+      p_quote: pricingQuote,
     });
+    if (["P0077","P0078"].includes(holdError?.code)) return res.status(409).json({error:holdError.message,code:holdError.code});
     if (holdError?.code === "P0063") return res.status(409).json({error:"The Host has paused this listing. Please choose another parking space.",code:"listing_paused"});
     if (holdError) {
       // Database-enforced, serialized per-Driver quotas prevent repeated
@@ -206,6 +225,7 @@ export default async function handler(req, res) {
       total_cents: String(totalCents),
       spot_label: spotLabel,
       booking_date: bookingDate,
+      cancellation_policy_version: cancellationPolicyVersion,
       // The server-owned Checkout hold stores the authoritative interval.
       // Metadata is a snapshot and MUST NOT override the hold in a webhook.
       scheduled_starts_at: scheduledStartsAt || "",
@@ -243,8 +263,8 @@ export default async function handler(req, res) {
       {
         mode: "payment",
         adaptive_pricing: { enabled: false },
-        payment_method_types: ["card"],
         customer_email: user.email || undefined,
+        custom_text: {submit: {message: bookingDate ? scheduledCancellationText(cancellationPolicyVersion) : BOOK_NOW_CANCELLATION_TEXT}},
         line_items: [
           {
             price_data: {
@@ -290,6 +310,7 @@ export default async function handler(req, res) {
           expected_total_cents: totalCents,
           expected_connected_account_id: stripeAccountId,
           checkout_metadata: metadata,
+          pricing_quote: pricingQuote,
         })
         .eq("id", holdId)
         .select("id")
