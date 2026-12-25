@@ -1,6 +1,6 @@
 # Multi-rate production release plan — December 25, 2026
 
-Status: **Read-only production preflight recorded; additional QA return test blocked at Driver sign-in. Not authorization to deploy. PR #277 stays draft.**
+Status: **Read-only production preflight recorded; additional QA TEST return/payment/full-refund check completed as PK-178. Not authorization to deploy. PR #277 stays draft.**
 
 This combines hourly/daily/weekly/monthly pricing, immutable booking quotes and accepted cancellation terms, the Host pricing editor/copy/layout work, mobile navigation and Account menus, and the static Transactions refund control. One continuous reservation is paid upfront; this does not introduce recurring monthly renewal.
 
@@ -30,11 +30,15 @@ The concurrent `refund.created` PT409/`refund_snapshot_stale` was a deliberate r
 
 PK-177's original automatic Stripe-to-QA return/session continuity was not observed during the browser outage. PK-176's return was observed; current trusted-origin helper, `api/_lib.js` and `vercel.json` match the previously reviewed `8e06e8a` blobs, and success/cancel URL construction is unchanged. This is compensating source/prior-flow evidence, **not a replacement observation of PK-177**. Brian explicitly authorized one additional Recovery-QA-only app-driven Stripe TEST payment/full refund of CAD 287.50 to observe the complete automatic return and same-session continuity. The permission does not include a live charge.
 
-At December 25, 08:21:06 America/Toronto, the read-only quota check showed zero Driver checkout starts in two hours and zero active Driver holds; the account was eligible. Canonical readiness independently returned HTTP 200, ready=true, exact reviewed runtime and all 17 checks true. The existing Host session was signed out through the app. One secure Driver credential submission then returned **Invalid login credentials**. Automatic sign-in attempts stopped and the existing QA sign-in form was preserved for manual authentication. No account, credential, permission or access-control change was attempted.
+The initial Driver sign-in failed and was stopped. Brian completed manual sign-in, then confirmed it in this chat. The real app's visible profile identified the existing Brian Test Driver. Fresh December 25 readiness returned HTTP 200, ready=true, exact reviewed runtime and all 17 checks true. Immediately before checkout, the 13:44:30 UTC quota read showed zero starts in two hours and zero active Driver holds.
 
-The additional test has **not started**: no listing snapshot/change, checkout start, hold, payment or refund was created. No fixture restoration or orphan-checkout cleanup was necessary. After successful Driver authentication, repeat quota/readiness/project/Test-mode checks before editing listing 50 conditionally from its exact fresh snapshot. Use a future calendar month with at least 24 hours' cancellation margin, verify an available rentable spot, observe the actual automatic canonical return and same Driver session, cancel through the app, independently reconcile the Test-mode provider charge/application fee/refund, and conditionally restore exact original rates. This additional return test is pending, not PASS. Prior PK-177 reconciliation remains valid historical evidence.
+**PK-178 completed the additional observation.** The app's calendar-month control selected Spot B from December 27, 2026 09:00 through January 27, 2027 09:00 America/Toronto, 744 hours. The review and Stripe Sandbox both showed CAD 250 parking + 37.50 fee = 287.50, with the accepted 24-hour v2 terms. One TEST payment was submitted; the browser automatically returned to canonical QA `/my-bookings` with the same Brian Test Driver session and the new reservation, without manual navigation or reauthentication.
 
-No new payment, hold, rate edit, refund, provider write or manual webhook replay was performed in this preparation.
+Signed `checkout.session.completed` processing applied one reservation and released the hold. The app then cancelled PK-178 with a QA-only reason. Signed refund processing reconciled one succeeded CAD 28,750-cent Test refund, zero pending; `bookings.refund_total_amount` is 287.50 dollars. Transactions shows CAD 287.50 refunded. The existing worker also completed the durable cancellation and 1,094-cent Host processing-fee reimbursement, with a transfer recorded and no review code. Fresh independent Stripe Test reads before and after cancellation verify the 28,750-cent connected charge and 3,750-cent application fee both fully refunded, `livemode=false`. A concurrent `refund.updated` first returned PT409/`refund_snapshot_stale` at 13:47:10 UTC and the same event processed successfully at 13:47:25 UTC; this is a recovered safety/retry outcome, not first-attempt success. No manual webhook replay or Stripe connector write was used.
+
+Listing 50's exact pre-test price `5.0000000000000000` and original version-1 CAD tariff (15% fee, hourly 500 cents, other rates null) were saved and conditionally restored only while its values still matched this run's temporary monthly fixture. Final cleanup found zero active Driver and listing holds, with the one new checkout audit retained. Historical PK-174–177 original money and accepted policies remain as recorded. PK-178's accepted/current monthly quotes remain intact after restoring Host rates. The missing original PK-177 return remains an honest historical limit; the newly observed PK-178 flow closes the release's return/session gate. See [PK-178 acceptance evidence](multi-rate-return-test-20261225.md) for times, reconciliation and background-operation disposition.
+
+This preparation performed one explicitly authorized Recovery QA TEST payment/refund and temporary fixture-rate edit/restoration. No production write/deployment, new schema migration, live charge, provider setting/access change or manual callback replay occurred.
 
 ## Exact database package
 
@@ -65,7 +69,7 @@ Completed read-only observations:
 4. Authenticated Supabase production Scheduled backups lists 8 available physical backups for December 18–25, latest December 25 at 12:47:02 UTC / 07:47:02 America/Toronto. PITR displays the enable-add-on offer and is **not enabled**. No Restore or Enable action was selected. These are current availability observations, not a new successful restore rehearsal or a zero-loss recovery guarantee. Database backups exclude Storage object bytes; [Supabase backup guidance](https://supabase.com/docs/guides/platform/backups) describes that scope.
 
 Remaining release checks:
-1. Verify the final PR/main candidate and required checks. Main rules require `test`, `Vercel – parkshare-project` and `Vercel – parkshare-qa`; retain all protections. The documentation candidate fd1f388 passed all four CI workflows, but any later head still needs its own checks.
+1. Verify the final PR/main candidate and required checks. Main rules require `test`, `Vercel – parkshare-project` and `Vercel – parkshare-qa`; retain all protections. The documentation candidates fd1f388 and b3529622 passed all four CI workflows, but any later head still needs its own checks.
 2. Verify actual production database binding/Live runtime configuration through a safe provider signal that does not expose credentials. The QA Test connector and masked variable names do not close this check.
 3. Verify the exact automation/domain/worker controls for both Vercel projects. The available project metadata does not fully expose Git auto-build/domain-assignment settings; a `live` flag is not evidence that automatic deployments are disabled. A main merge can trigger builds. Do not affect old QA or overwrite canonical Recovery QA. Any temporary freeze and restoration must be included in later production approval.
 4. Confirm a usable recovery checkpoint and explicitly account for PITR being off. Do not silently enable a paid add-on, create a clone or restore. Historical November restore evidence is not a current rehearsal.
@@ -96,7 +100,7 @@ The later approval must name the exact two migration hashes, final reviewed appl
 - [x] Reviewed QA runtime, 2,185 tests/build, schema rehearsals, payment alerts and all 17 QA guards.
 - [x] Payment/refund/provider reconciliation and recovered callback assessment.
 - [x] Explicit permission for one additional QA TEST full-payment/full-refund return observation.
-- [ ] Additional QA TEST observation completed; currently blocked at Driver authentication before any fixture/payment change.
+- [x] Additional QA TEST return/payment/full-refund observation completed as PK-178; exact fixture rates restored, no orphaned active hold.
 - [x] Permission for and completion of production catalog/aggregate/ACL, current physical-backup/PITR and masked deployment-reference reads.
 - [ ] Actual production binding/Live-mode signal and complete automation/domain/worker controls verified.
 - [ ] Final cutover preservation baseline and verified deployment/maintenance controls.
