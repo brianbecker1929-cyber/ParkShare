@@ -1,6 +1,6 @@
 # Production configuration review — December 25, 2026
 
-> Subsequent authorized work: production alert settings and schedule are installed, but worker health returns HTTP 503. See [activation evidence and pending diagnostic approval](production-payment-alerts-activation-20261225.md) for the current state. The observations below describe the earlier read-only review.
+> Subsequent authorized work: production alert settings/schedule and approved diagnostics are installed. The worker identifies Stripe Test mode in the production runtime and refuses the Live-only alert drain. See [activation evidence and remaining Live-configuration approval](production-payment-alerts-activation-20261225.md) for the current state. The observations below describe the earlier read-only review.
 
 Scope: read-only inspection of the live database connection, Stripe Live configuration, schedules and deployment controls. PR #277 remains draft and unmerged. This record does not authorize production changes.
 

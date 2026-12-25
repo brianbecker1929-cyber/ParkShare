@@ -1,6 +1,6 @@
 # Production payment-alert activation — December 25, 2026
 
-Status: **production settings and one-minute schedule installed; worker health is blocked by HTTP 503. PR #277 remains draft and unmerged. Pricing is not launched.**
+Status: **approved diagnostics deployed; the worker is blocked because the production runtime uses Stripe Test mode. Production alert settings/schedule remain installed. PR #277 stays draft and pricing is unpublished.**
 
 ## Authorization and deployed change
 
@@ -15,9 +15,9 @@ Existing Stripe, webhook, cron, Resend and Supabase credentials were retained as
 
 The isolated ops/production-payment-alerts-20261225 branch started from the existing live/main baseline 63a231a9d4dd3e6362aa64dfd66e061702877bf8. Configuration commit [f5ebba6](https://github.com/brianbecker1929-cyber/ParkShare/commit/f5ebba606c27a1546c1fe3a8e89347ac0020f371) changes exactly one file, vercel.json: four added lines registering /api/send-payment-alerts with * * * * *. All application, migration and other configuration files match that baseline.
 
-Vercel project parkshare-project / prj_oGpk1UWJ0NfPfAIxBYQv6bkv437z, team eska-technologies, built the pinned ops branch commit with the existing production settings. Deployment dpl_DnF2Ua4QRFtnVb3u1ok38GnsMLHn is READY and serves www.myparkshare.ca. Immutable URL: https://parkshare-project-4bqqgzbo4-eska-technologies.vercel.app. Build completion was recorded at approximately 15:01:45 UTC / 10:01:45 Toronto. Main was not merged or changed.
+Vercel project parkshare-project / prj_oGpk1UWJ0NfPfAIxBYQv6bkv437z, team eska-technologies, built the pinned ops branch commit with the existing production settings. Initial deployment dpl_DnF2Ua4QRFtnVb3u1ok38GnsMLHn reached READY and served www.myparkshare.ca; the approved diagnostic deployment below supersedes it. Immutable URL: https://parkshare-project-4bqqgzbo4-eska-technologies.vercel.app. Build completion was recorded at approximately 15:01:45 UTC / 10:01:45 Toronto. Main was not merged or changed.
 
-## Observed verification
+## Initial configuration-build verification
 
 | Check | Result |
 | --- | --- |
@@ -33,16 +33,38 @@ Vercel project parkshare-project / prj_oGpk1UWJ0NfPfAIxBYQv6bkv437z, team eska-t
 | Production preservation | 29 bookings remain; neither pricing feature migration (20261223153658, 20261224150441) is recorded as applied |
 | Canonical Recovery QA | Still dpl_BYFf38g8T1ScuCgbUAtiyUvLWrzf / de4f6137785e174d8307f4897e1b34b7e13a17ee; no canonical QA publication performed |
 
-The deployed handler returns a generic 503 for disabled/mismatched configuration or an unavailable queue. The existing logs do not identify the failing check. **No successful production alert drain, runtime Stripe Live-key-mode proof or production email delivery is claimed.** The guard was not weakened, and no secret was opened to diagnose it. A zero queue is not monitoring-health evidence.
+The initial handler returned a generic 503 for disabled/mismatched configuration or an unavailable queue. Its logs did not identify the failing check; the approved diagnostics below now do. **No successful production alert drain, runtime Stripe Live-key-mode proof or production email delivery is claimed.** The guard was not weakened, and no secret was opened to diagnose it. A zero queue is not monitoring-health evidence.
 
 No synthetic production financial incident was inserted. No Live charge, refund, transfer, webhook replay, booking/listing edit, pricing migration or financial/audit cleanup was performed. Database queries were read-only.
 
-## Prepared diagnostic follow-up — approval pending
+## Approved diagnostic deployment and confirmed cause
 
-[551be19](https://github.com/brianbecker1929-cyber/ParkShare/commit/551be19e5fa1879f6020ce96cb50832d91195829) is prepared on the isolated ops branch. It adds allowlisted configuration-reason, boolean guard and Live/Test/unrecognized mode logs, fixed queue-failure logging and successful aggregate worker counts. It changes no guard, credentials, recipient, financial handler or pricing feature. Four focused authentication/fail-closed/success-count/privacy tests passed locally, zero failures or skips.
+After the initial automatic approval rejection, Brian explicitly approved publishing the tested credential-free diagnostic change. The same [551be19](https://github.com/brianbecker1929-cyber/ParkShare/commit/551be19e5fa1879f6020ce96cb50832d91195829) was deployed through Vercel to the production project, pinned to the isolated ops branch. No alternate route was used to bypass the rejection.
 
-Automatic approval review rejected publishing this diagnostic application-code change because the existing authorization covered configuration/scheduling the worker and requires separate explicit permission for production application-code changes. It was not retried through another route. The production deployment remains f5ebba6; 551be19 is **not deployed to production**. An explicit approval request is pending in chat.
+Current production deployment: **dpl_GJhSMe97WpmJXJk72fpTtwFAjgQn**, READY, serving www.myparkshare.ca. Immutable URL: https://parkshare-project-avrewjkva-eska-technologies.vercel.app. Node.js remains 22.x. Relative to main63a231a, only the alert cron entry, authenticated worker diagnostic logging and its focused tests differ. Four authentication/fail-closed/success-count/privacy tests passed before approval; no guard or financial behavior was changed.
 
-Next: after approval, publish only the prepared alert diagnostic change, identify the exact failure without credentials, and resolve only authorized configuration issues. Require an authenticated HTTP 200 and observed worker counts before marking activation healthy. Use real operational delivery evidence when available; do not manufacture Live financial incidents.
+At **16:02:35.200 UTC / 11:02:35.200 America/Toronto**, an automatic GET /api/send-payment-alerts on this exact production deployment logged:
 
-The feature draft also carries forward the same fifth cron entry so a later separately approved feature release does not remove the production alert schedule. Production launch/migrations, main merge and publication/QA isolation controls remain separate release decisions.
+| Diagnostic | Observed value |
+| --- | --- |
+| Refusal reason | environment_mismatch |
+| Production project matches | true |
+| Production runtime matches | true |
+| Production database URL matches | true |
+| Stripe key mode classification | **test** |
+| Sender / recipient references present | true / true |
+| Resend / service-role references present | true / true |
+
+**Confirmed cause:** the production runtime's Stripe credential is classified as Test, while the production payment-alert guard requires Live. The guard correctly refuses the drain before reading or mutating the alert queue. The actual credential value was never read or logged.
+
+Reference presence does not prove sender validity, provider-key validity, Stripe account identity or the webhook signing credential's correspondence. These remain separate checks. The existing Live connector account/webhook evidence does not override the application's directly observed Test-mode configuration. A successful production alert drain or email delivery is still **not verified**.
+
+Post-deployment public checks: / returned HTTP 200 at 16:01:41 UTC, still serving /assets/index-DqZZEiaL.js; bounded /api/public-parking?cursor=1 returned HTTP 200/cache MISS at 16:01:43 UTC. At **16:03:47.113 UTC / 11:03:47.113 Toronto**, read-only production checks found 29 bookings, zero alert/pending/blocked rows and neither pricing feature migration applied. Canonical Recovery QA remains dpl_BYFf38g8T1ScuCgbUAtiyUvLWrzf / de4f613.
+
+## Remaining configuration decision
+
+Correcting production's Stripe credential/signing configuration can change real-payment behavior. No Stripe credential, webhook setting, financial record or mode guard was changed. Separate approval was requested in chat to proceed with secure Live configuration; any secrets must be entered directly by the owner in Vercel, never in chat or fetched by the agent. No charge, refund, transfer, manual webhook replay, pricing migration or feature launch is included.
+
+After an approved correction, verify the intended ParkShare Live account and matching enabled Live webhook, then require an authenticated HTTP 200/aggregate worker result and honest provider-delivery evidence. Do not manufacture a production financial incident or infer delivery from a zero queue.
+
+The feature draft carries the same fifth cron and exact approved diagnostic worker/test blobs so a future separately approved release retains this monitoring behavior. e0c022c passed all four workflows; the later draft head must pass its own checks. PR #277 remains draft and unmerged; main and pricing migrations remain untouched.
