@@ -276,6 +276,10 @@
     {
       "path": "/api/send-host-application-notifications",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/send-payment-alerts",
+      "schedule": "* * * * *"
     }
   ],
   "functions": {
