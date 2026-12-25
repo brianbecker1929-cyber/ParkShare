@@ -1,6 +1,6 @@
 # Multi-rate production release plan — December 25, 2026
 
-Status: **Prepared for review; not authorization to deploy. PR #277 stays draft.**
+Status: **Read-only production preflight recorded; additional QA return test blocked at Driver sign-in. Not authorization to deploy. PR #277 stays draft.**
 
 This combines hourly/daily/weekly/monthly pricing, immutable booking quotes and accepted cancellation terms, the Host pricing editor/copy/layout work, mobile navigation and Account menus, and the static Transactions refund control. One continuous reservation is paid upfront; this does not introduce recurring monthly renewal.
 
@@ -15,7 +15,10 @@ This combines hourly/daily/weekly/monthly pricing, immutable booking quotes and 
 | Phone review | Brian explicitly confirmed all requested Host/Driver phone checks on December 25 |
 | Live website baseline | Vercel resolved `www.myparkshare.ca` to production deployment `dpl_FKWrDsQnjRXQH8EDH4xiGFSsyuNN`, project `prj_oGpk1UWJ0NfPfAIxBYQv6bkv437z`, branch `main`, commit `63a231a9d4dd3e6362aa64dfd66e061702877bf8` |
 | Production database identity | Provider project metadata identifies ParkShare `oyxrussraxjgqwzpwyca`, reported PostgreSQL 17.12, ACTIVE_HEALTHY; this release does not require another engine upgrade |
-| Production catalog/rows/backups | **Not verified.** Automatic approval review rejected the read-only production SQL request because the earlier database authorization was Recovery-QA-only. No workaround, backup-page access or alternate production query was attempted |
+| Production catalog/rows | Explicit read-only permission received December 25; PostgreSQL 17.12, 29 bookings, 13 listings and 2 booking extensions. Expected baseline objects and service-only mutation ACLs; no partial pricing columns and no invalid legacy-price aggregates |
+| Production queues | At 13:23:32 UTC: zero active booking/extension holds, pending-refund bookings, refund operations, unsent reminders, unsent unblocked refund emails and blocked refund emails. `payment_alert_deliveries` exists; its delivery backlog was not assessed |
+| Current production backup | Authenticated Supabase dashboard: 8 available physical backups, December 18–25; latest December 25, 12:47:02 UTC / 07:47:02 America/Toronto. PITR is not enabled. No restore performed |
+| Documentation candidate CI | `fd1f388817fe96ba242d5489ed7d704e599d312d`: [Tests/build](https://github.com/brianbecker1929-cyber/ParkShare/actions/runs/51791174335), [QA schema](https://github.com/brianbecker1929-cyber/ParkShare/actions/runs/51791174320), [disposable production schema](https://github.com/brianbecker1929-cyber/ParkShare/actions/runs/51791174291) and [payment alerts](https://github.com/brianbecker1929-cyber/ParkShare/actions/runs/51791174358) all completed successfully |
 
 Documentation-only follow-up commits do not publish a new QA application. Before release, prove that any later candidate differs only by the documented files, recheck the final branch/head checks, and use the actual approved main/merge commit for production.
 
@@ -25,15 +28,17 @@ PK-177 reserved one calendar month under `scheduled-full-refund-24h-7d-v2`: CAD 
 
 The concurrent `refund.created` PT409/`refund_snapshot_stale` was a deliberate revision check under the booking row lock. A stale financial snapshot throws before committing, the webhook returns HTTP 500 for retry, and the signed automatic retry completed. Review disposition: **accepted recovered concurrency observation, not an outstanding unreconciled refund and not a first-attempt-success claim**. Monitor persistent failed callbacks, pending refunds and review operations after release. Stripe documents [automatic retry, unordered delivery and duplicate handling](https://docs.stripe.com/webhooks#event-delivery-behaviors).
 
-PK-177's original automatic Stripe-to-QA return/session continuity was not observed during the browser outage. PK-176's return was observed; current trusted-origin helper, `api/_lib.js` and `vercel.json` match the previously reviewed `8e06e8a` blobs, and success/cancel URL construction is unchanged. This is compensating source/prior-flow evidence, **not a replacement observation of PK-177**. Before final release approval, Brian must choose either:
-- authorize one additional app-driven Stripe TEST payment/full refund on Recovery QA to observe the complete automatic return and same-session continuity; or
-- explicitly accept this documented evidence limit based on the prior observed flow and unchanged routing.
+PK-177's original automatic Stripe-to-QA return/session continuity was not observed during the browser outage. PK-176's return was observed; current trusted-origin helper, `api/_lib.js` and `vercel.json` match the previously reviewed `8e06e8a` blobs, and success/cancel URL construction is unchanged. This is compensating source/prior-flow evidence, **not a replacement observation of PK-177**. Brian explicitly authorized one additional Recovery-QA-only app-driven Stripe TEST payment/full refund of CAD 287.50 to observe the complete automatic return and same-session continuity. The permission does not include a live charge.
+
+At December 25, 08:21:06 America/Toronto, the read-only quota check showed zero Driver checkout starts in two hours and zero active Driver holds; the account was eligible. Canonical readiness independently returned HTTP 200, ready=true, exact reviewed runtime and all 17 checks true. The existing Host session was signed out through the app. One secure Driver credential submission then returned **Invalid login credentials**. Automatic sign-in attempts stopped and the existing QA sign-in form was preserved for manual authentication. No account, credential, permission or access-control change was attempted.
+
+The additional test has **not started**: no listing snapshot/change, checkout start, hold, payment or refund was created. No fixture restoration or orphan-checkout cleanup was necessary. After successful Driver authentication, repeat quota/readiness/project/Test-mode checks before editing listing 50 conditionally from its exact fresh snapshot. Use a future calendar month with at least 24 hours' cancellation margin, verify an available rentable spot, observe the actual automatic canonical return and same Driver session, cancel through the app, independently reconcile the Test-mode provider charge/application fee/refund, and conditionally restore exact original rates. This additional return test is pending, not PASS. Prior PK-177 reconciliation remains valid historical evidence.
 
 No new payment, hold, rate edit, refund, provider write or manual webhook replay was performed in this preparation.
 
 ## Exact database package
 
-Production migration history returned the two existing Host prerequisites below. Their presence in history is not a substitute for a catalog/ACL drift check, which is still blocked pending permission.
+Production migration history returned the two existing Host prerequisites below. The authorized catalog read subsequently confirmed the expected Host application tables and service-only Host mutation ACL. Recheck history and the full agreed preservation baseline immediately before any separately approved cutover.
 
 | Already recorded in production; do not reapply | Version |
 | --- | --- |
@@ -49,17 +54,22 @@ Only the following two feature migrations are proposed, in this order. Their exa
 
 Both scripts are transactional, with 5-second lock and 60-second statement timeouts. The first adds the pricing/snapshot schema and backfills existing listings as hourly-only; it does not invent daily/weekly/monthly offers. The second preserves existing accepted v1 terms and adds v2 settlement/deadline protections. Existing original payments, extensions, refunds, audit/quota history and access controls must be preserved. Never run the entire QA migration directory against production. Do not edit a migration or add IF NOT EXISTS clauses to force past drift. If existing objects/history disagree, stop and review.
 
-## Permission-gated read-only production preflight
+## Read-only production preflight — permission received and evidence recorded
 
-Request explicit permission for production schema/function/ACL and aggregate row/queue checks, plus current backup/PITR metadata. It does not authorize writes, maintenance, restores, deployment, new accounts, credentials, charges or changes to Stripe/webhook settings.
+Brian explicitly authorized schema/function/ACL and aggregate row/queue checks, current backup/PITR metadata and existing deployment/payment-mode configuration. This resolved the earlier Recovery-QA-only scope block. The authorization does not permit production writes, maintenance, settings changes, restores, deployments, merges, credentials, accounts or charges.
 
-After permission:
-1. Reconfirm production project, existing main deployment, final PR head and required checks. Current main rules require `test`, `Vercel – parkshare-project` and `Vercel – parkshare-qa`; retain those protections.
-2. Run the [prepared read-only catalog/count preflight](../deployment/multi-rate-production/preflight-readonly.sql). Validate required baseline objects and exact migration history, absence of unexpected partial pricing objects, legacy price validity and service-only mutation ACLs. Inspect unresolved holds/payment/refund work using verified column definitions and aggregate-only output.
-3. Verify existing production domain, database binding and Live payment configuration without fetching or printing protected credentials. The QA Test connector and QA environment are not production configuration evidence.
-4. Inspect current provider backup status, latest successful recovery checkpoint, retention and PITR availability/restore window. Historical November backup/restore records are not current proof. Do not assume PITR is enabled, create a paid clone, export customer data or trigger a restore. [Supabase's backup guidance](https://supabase.com/docs/guides/platform/backups) notes that database backups do not include Storage object bytes; review recovery scope accordingly.
-5. Verify the exact automation/domain/worker controls for both Vercel projects before scheduling a merge. The main merge can trigger application builds. Do not let a QA automatic deployment/domain assignment or worker change affect old QA or overwrite canonical Recovery QA. Any temporary freeze and its restoration must be explicitly included in the later release approval.
-6. Prepare the final preservation baseline and compare method for original listing fields, booking money/accepted terms, extensions, refund/audit records, sequence positions and permissions. Planning counts are not a stopped-write cutover baseline. If a maintenance/write pause is needed, identify and review its existing control before asking for a concrete window.
+Completed read-only observations:
+1. At 13:21:56 UTC / 08:21:56 America/Toronto, the [prepared catalog/count query](../deployment/multi-rate-production/preflight-readonly.sql) returned PostgreSQL 17.12, 29 bookings, 13 listings and 2 extensions. The baseline booking/listing/hold/refund/extension and Host application tables exist; the feature-specific zero-cost-extension table and pricing columns are absent as expected before these migrations. No fractional-cent, below-one-dollar/null or unsupported-high legacy-price aggregates were found. Existing settlement, paid extension, Host application and refund-reconciliation functions deny execution to anon/authenticated and permit the service role.
+2. The narrow queue read returned zero active booking and extension holds, pending-refund bookings, refund operations, unsent reminders, unsent unblocked refund emails and blocked refund emails. `public.payment_alert_deliveries` exists, but its delivery backlog was not assessed. No `cron` schema is installed; this alone says nothing about external Vercel schedules or worker state.
+3. Vercel reconfirmed the unchanged production main/commit/deployment and verified domain mappings. Production-target Supabase, Stripe secret/webhook, cron, Resend, email and app URL references are present in masked environment metadata. No value was decrypted or printed. **Reference presence is not proof of actual database binding, runtime Live-key mode or correct secret contents.** No Live Stripe connector call was made; the QA provider connector remains Test-mode-only.
+4. Authenticated Supabase production Scheduled backups lists 8 available physical backups for December 18–25, latest December 25 at 12:47:02 UTC / 07:47:02 America/Toronto. PITR displays the enable-add-on offer and is **not enabled**. No Restore or Enable action was selected. These are current availability observations, not a new successful restore rehearsal or a zero-loss recovery guarantee. Database backups exclude Storage object bytes; [Supabase backup guidance](https://supabase.com/docs/guides/platform/backups) describes that scope.
+
+Remaining release checks:
+1. Verify the final PR/main candidate and required checks. Main rules require `test`, `Vercel – parkshare-project` and `Vercel – parkshare-qa`; retain all protections. The documentation candidate fd1f388 passed all four CI workflows, but any later head still needs its own checks.
+2. Verify actual production database binding/Live runtime configuration through a safe provider signal that does not expose credentials. The QA Test connector and masked variable names do not close this check.
+3. Verify the exact automation/domain/worker controls for both Vercel projects. The available project metadata does not fully expose Git auto-build/domain-assignment settings; a `live` flag is not evidence that automatic deployments are disabled. A main merge can trigger builds. Do not affect old QA or overwrite canonical Recovery QA. Any temporary freeze and restoration must be included in later production approval.
+4. Confirm a usable recovery checkpoint and explicitly account for PITR being off. Do not silently enable a paid add-on, create a clone or restore. Historical November restore evidence is not a current rehearsal.
+5. Capture the final preservation baseline and compare method for original listing fields, booking money/accepted terms, extensions, refund/audit records, sequence positions and permissions immediately before change under agreed controls. The read-only planning counts above are not a stopped-write cutover baseline. Identify and review any existing maintenance/write-pause control before requesting a concrete window.
 
 ## Proposed execution after a separate production approval
 
@@ -85,8 +95,10 @@ The later approval must name the exact two migration hashes, final reviewed appl
 - [x] Brian's final phone review.
 - [x] Reviewed QA runtime, 2,185 tests/build, schema rehearsals, payment alerts and all 17 QA guards.
 - [x] Payment/refund/provider reconciliation and recovered callback assessment.
-- [ ] Explicit choice for the missing original PK-177 browser-return observation.
-- [ ] Permission for, and completion of, production catalog/row/ACL/backups/provider preflight.
+- [x] Explicit permission for one additional QA TEST full-payment/full-refund return observation.
+- [ ] Additional QA TEST observation completed; currently blocked at Driver authentication before any fixture/payment change.
+- [x] Permission for and completion of production catalog/aggregate/ACL, current physical-backup/PITR and masked deployment-reference reads.
+- [ ] Actual production binding/Live-mode signal and complete automation/domain/worker controls verified.
 - [ ] Final cutover preservation baseline and verified deployment/maintenance controls.
 - [ ] Separate approval to change the production database and publish the reviewed release.
 
