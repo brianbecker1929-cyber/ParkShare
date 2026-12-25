@@ -51,12 +51,16 @@ export function validatePreviewRates(options) {
   for (const { unit } of RATE_OPTIONS) {
     values[unit] = options[unit].enabled ? options[unit].price : null;
     if (!options[unit].enabled) continue;
+    if (typeof values[unit] === 'string' && !values[unit].trim()) {
+      errors[unit] = `Enter a ${unit} price in CAD.`;
+      continue;
+    }
     try { createParkingTariff({ [unit]: values[unit] }); }
     catch (error) { errors[unit] = error.message; }
   }
   if (Object.keys(errors).length) return { tariff: null, errors, message: 'Enter a valid price for each enabled option.' };
   try { return { tariff: createParkingTariff(values), errors, message: '' }; }
-  catch { return { tariff: null, errors, message: 'Turn on at least one booking option to preview a price.' }; }
+  catch { return { tariff: null, errors, message: 'Turn on at least one booking option and set its price.' }; }
 }
 
 export function previewArrival(fields) {

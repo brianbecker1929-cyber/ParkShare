@@ -9827,7 +9827,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
                   ["🚗", "Demand", "How many Drivers need parking nearby."],
                   ["🕐", "Availability", "When your space can be booked."],
                   ["🎟️", "Events", "Nearby events can create periods of increased demand."],
-                  ["💵", "Pricing", "The hourly rate you choose."],
+                  ["💵", "Pricing", "The hourly, daily, weekly and monthly prices you choose to offer."],
                 ].map(([icon, title, desc]) => (
                   <div key={title}><span>{icon}</span><strong>{title}</strong><small>{desc}</small></div>
                 ))}
@@ -9852,7 +9852,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
           <div className="ps-host-control-grid" style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
             {[
               { icon: "🕐", t: "Choose your availability", d: "Decide when your parking space is available for Drivers to reserve." },
-              { icon: "💵", t: "Set your price", d: "Choose the hourly rate for your space using MyParkShare's available pricing options." },
+              { icon: "💵", t: "Set your price", d: "Choose which hourly, daily, weekly or monthly options to offer, and set a price for each." },
               { icon: "📍", t: "Set your parking instructions", d: "Show Drivers where to park and provide the information they need before arriving." },
               { icon: "📋", t: "Manage your listing", d: "Keep your photos, space details, restrictions and other important information up to date." },
             ].map((row, i) => (
@@ -9873,7 +9873,7 @@ function HostPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
           <div className="ps-host-steps-grid" style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 16 }}>
             {[
               { n: 1, icon: "🏠", word: "List", t: "Create your parking listing.", d: "Add your space, photos, parking details and instructions so Drivers know what you're offering." },
-              { n: 2, icon: "🎛️", word: "Set", t: "Choose when it's available and what it costs.", d: "Set your availability and hourly rate, and keep your listing information current." },
+              { n: 2, icon: "🎛️", word: "Set", t: "Choose when it's available and what it costs.", d: "Set your availability, booking options and prices, and keep your listing information current." },
               { n: 3, icon: "💰", word: "Earn", t: "Get paid when Drivers book your space.", d: "When your available space is reserved, eligible Host earnings are paid according to MyParkShare's applicable payout process and terms." },
             ].map(step => (
               <div className="ps-host-step-card" key={step.n} style={{ display: "flex", gap: 12, background: C.white, border: "1.5px solid " + C.concrete, borderRadius: 14, padding: "14px 16px" }}>
