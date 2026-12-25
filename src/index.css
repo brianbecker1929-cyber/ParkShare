@@ -9889,6 +9889,14 @@ div:has(> button[aria-label="ParkShare help"])
 .ps-host-pricing-fields .ps-pricing-rate-unit,.ps-host-pricing-fields .ps-pricing-off-label {font-size:10px;color:#71695A}
 .ps-host-pricing-fields .ps-pricing-field-error {color:#C53030;font-size:11px}
 .ps-host-pricing-fields input:focus-visible {outline:3px solid #FFC107;outline-offset:2px}
+@supports (grid-template-rows: subgrid) {
+  .ps-host-pricing-fields .ps-pricing-rate {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+}
 @media(max-width:360px){.ps-host-pricing-fields .ps-pricing-rates{grid-template-columns:minmax(0,1fr)}}
 /* Dates and immutable receipts share the existing navy/amber booking style. */
 .ps-search-dates { margin: 6px 0 9px; color: #0E1B2E; font-size: 12px; }
