@@ -3635,15 +3635,16 @@ function EditListingModal({ listing, onClose, onSave, isContextCurrent = () => f
   return (
     <Modal nativeModal title={"Edit — " + listing.title} onClose={close} returnFocus={returnFocus}>
       <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-        <label htmlFor={`edit-title-${listing.rawId}`} style={{fontSize:12,color:C.navy,fontWeight:600}}>Listing title
-          <input id={`edit-title-${listing.rawId}`} value={title} disabled={saving} maxLength={200} onChange={event=>setTitle(event.target.value)} style={{width:"100%",minHeight:44,boxSizing:"border-box"}} />
-        </label>
+        <HostPricingPanel value={pricingOptions} onChange={value=>{setPricingOptions(value);setErr("");}} disabled={saving} />
         <label htmlFor={`edit-pause-${listing.rawId}`} className="ps-tap-target" style={{display:"flex",alignItems:"center",gap:10,color:C.navy}}>
           <input id={`edit-pause-${listing.rawId}`} type="checkbox" checked={paused} disabled={saving} onChange={event=>setPaused(event.target.checked)} />Pause this listing
         </label>
         <p style={{fontSize:12,color:C.muted,margin:0}}>Pausing stops new reservations and additional time. Existing reservations and checkouts already in progress keep their booked times. Uncheck to resume using your saved schedule.</p>
         <ListingAvailabilityEditor value={availability} onChange={setAvailability} paused={paused} disabled={saving} C={C} />
-        <HostPricingPanel value={pricingOptions} onChange={value=>{setPricingOptions(value);setErr("");}} disabled={saving} />
+
+        <label htmlFor={`edit-title-${listing.rawId}`} style={{fontSize:12,color:C.navy,fontWeight:600}}>Listing title
+          <input id={`edit-title-${listing.rawId}`} value={title} disabled={saving} maxLength={200} onChange={event=>setTitle(event.target.value)} style={{width:"100%",minHeight:44,boxSizing:"border-box"}} />
+        </label>
 
         <div>
           <label style={{ fontSize: 12, color: C.muted, fontWeight: 600, display: "block", marginBottom: 5 }}>Description</label>

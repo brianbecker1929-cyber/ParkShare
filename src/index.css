@@ -426,7 +426,15 @@ button, input, select, textarea { font: inherit; }
 .ps-host-earn-factors span { font-size: 21px; margin-bottom: 6px; }
 .ps-host-earn-factors strong { color: #0E1B2E; font-size: 12.5px; margin-bottom: 4px; }
 .ps-host-earn-factors small { color: #71695A; font-size: 10.5px; line-height: 1.4; }
-.ps-host-earn-transition { margin-bottom: 18px !important; }
+.ps-host-earn-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ps-host-earn-copy,
+.ps-host-earn-calculator-column { min-width: 0; }
+.ps-host-earn-transition { margin-bottom: 0 !important; }
 .ps-host-card-icon { font-size: 20px; line-height: 1; margin-bottom: 8px; }
 .ps-host-control-grid,
 .ps-host-flexible-grid,
@@ -591,12 +599,12 @@ button, input, select, textarea { font: inherit; }
   .ps-host-great { box-shadow: 0 12px 28px rgba(14,27,46,.10); }
   .ps-host-value > * { max-width: 780px; }
 
-  .ps-host-earn { padding: 18px 0 12px; }
+  .ps-host-earn { padding: 0; }
   .ps-host-earn-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(380px, .92fr);
     gap: 42px;
-    align-items: center;
+    align-items: start;
   }
   .ps-host-earn-copy { min-width: 0; }
   .ps-host-calculator {
@@ -701,7 +709,8 @@ button, input, select, textarea { font: inherit; }
   .ps-host-intro p { line-height: 1.65 !important; }
 
   .ps-host-content > section { margin-bottom: 40px !important; }
-  .ps-host-value { margin-bottom: 40px !important; }
+  .ps-host-content > .ps-host-value,
+  .ps-host-content > .ps-host-earn { margin-bottom: 24px !important; }
 
   .ps-host-earn-factors {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -742,7 +751,8 @@ button, input, select, textarea { font: inherit; }
 }
 
 @media (min-width: 820px) and (max-width: 1050px) {
-  .ps-host-earn-layout { grid-template-columns: minmax(0, 1fr) minmax(350px, .95fr); gap: 26px; }
+  .ps-host-earn-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .ps-host-earn-calculator-column { width: min(100%, 640px); justify-self: center; }
 }
 
 /* Host page closing sections ------------------------------------------------ */
