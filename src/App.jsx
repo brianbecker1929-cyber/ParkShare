@@ -8248,6 +8248,7 @@ function DiscoverNav({ tab, onTabChange, signedIn = false }) {
 
 function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, onHostClick, onAboutClick, onTrustClick, onHelpClick, isLandingPage = false }) {
   const [dashboardMenuOpen, setDashboardMenuOpen] = useState(false);
+  const [dashboardNavOpen, setDashboardNavOpen] = useState(false);
   const roleTabs = user?.role === "host"
     ? ["Browse", "Discover", "Host Dashboard", "List Your Driveway", "Messages", "My Bookings", "Transactions", "Profile"]
     : ["Browse", "Discover", "My Bookings", "Messages", "Transactions", "Profile"];
@@ -8257,7 +8258,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
   // when the last selected app tab was Host Dashboard.
   const dashboardMobileHeader = !isLandingPage && !!user && tab === "Host Dashboard";
 
-  useEffect(() => { setDashboardMenuOpen(false); }, [tab, user?.id]);
+  useEffect(() => { setDashboardMenuOpen(false); setDashboardNavOpen(false); }, [tab, user?.id]);
 
   return (
     <header className={`ps-header${dashboardMobileHeader ? " ps-header-dashboard" : ""}`} style={{ background: C.navy, fontFamily: "'Poppins', sans-serif", position: "sticky", top: 0, zIndex: 100, boxShadow: "0 2px 10px rgba(0,0,0,0.2)" }}>
@@ -8343,7 +8344,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
             font-size: 10px !important;
           }
 
-          /* Keep page navigation visible; only account details are on demand. */
+          /* Mobile page navigation and account details have separate menus. */
           .ps-header-dashboard .ps-mobile-header-row {
             display: none !important;
           }
@@ -8361,6 +8362,17 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
             display: none !important;
           }
 
+          .ps-header-dashboard .ps-signed-nav {
+            display: none !important;
+            flex-wrap: wrap;
+            gap: 7px !important;
+            padding: 4px 12px 12px !important;
+          }
+
+          .ps-header-dashboard .ps-signed-nav.is-open {
+            display: flex !important;
+          }
+
           .ps-header-dashboard .ps-dashboard-menu-account.is-open {
             width: 100%;
             display: flex !important;
@@ -8376,10 +8388,13 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
       `}} />
       {dashboardMobileHeader && (
         <div className="ps-dashboard-mobile-header-row">
-          <button onClick={onLogoClick} aria-label="MyParkShare home" style={{ width: 190, maxWidth: "62vw", minHeight: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "flex-start" }}>
+          <button onClick={onLogoClick} aria-label="MyParkShare home" style={{ width: 190, maxWidth: "62vw", minWidth: 0, flex: "0 1 190px", minHeight: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "flex-start" }}>
             <img src="/brand/myparkshare-logo-hd.webp" alt="MyParkShare" style={{ display: "block", width: "100%", height: 80, objectFit: "contain", objectPosition: "left center" }} />
           </button>
-          <button type="button" onClick={() => setDashboardMenuOpen(v => !v)} aria-label="Account menu" aria-controls="ps-dashboard-account" aria-expanded={dashboardMenuOpen} style={{ minWidth: 76, minHeight: 44, padding: "8px 10px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardMenuOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Account {dashboardMenuOpen ? "▴" : "▾"}</button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <button type="button" onClick={() => { setDashboardNavOpen(v => !v); setDashboardMenuOpen(false); }} aria-label="Navigation menu" aria-controls="ps-account-navigation" aria-expanded={dashboardNavOpen} style={{ width: 44, minHeight: 44, padding: 0, borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardNavOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 22, lineHeight: 1, cursor: "pointer" }}>{dashboardNavOpen ? "×" : "☰"}</button>
+            <button type="button" onClick={() => { setDashboardMenuOpen(v => !v); setDashboardNavOpen(false); }} aria-label="Account menu" aria-controls="ps-dashboard-account" aria-expanded={dashboardMenuOpen} style={{ minWidth: 76, minHeight: 44, padding: "8px 10px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardMenuOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Account {dashboardMenuOpen ? "▴" : "▾"}</button>
+          </div>
         </div>
       )}
       {/* Top row: logo + user */}
@@ -8581,11 +8596,11 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
         </div>
       )}
       {user && (
-        <nav className="ps-signed-nav" aria-label="Account navigation" style={{ display: "flex", justifyContent: "center", overflowX: "auto", gap: 6, padding: "0 12px 10px", scrollbarWidth: "none" }}>
+        <nav id="ps-account-navigation" className={`ps-signed-nav${dashboardMobileHeader && dashboardNavOpen ? " is-open" : ""}`} aria-label="Page navigation" style={{ display: "flex", justifyContent: "center", overflowX: "auto", gap: 6, padding: "0 12px 10px", scrollbarWidth: "none" }}>
           {tabs.map(t => t === "Discover" ? (
-            <DiscoverNav key={t} tab={tab} signedIn onTabChange={nextTab => { setDashboardMenuOpen(false); onTabChange(nextTab); }} />
+            <DiscoverNav key={t} tab={tab} signedIn onTabChange={nextTab => { setDashboardMenuOpen(false); setDashboardNavOpen(false); onTabChange(nextTab); }} />
           ) : (
-            <button key={t} aria-label={t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile — setup incomplete" : t} onClick={() => { setDashboardMenuOpen(false); onTabChange(t); }} style={{ flexShrink: 0, minHeight: 36, background: tab === t ? C.amber : "transparent", color: tab === t ? C.navy : "rgba(255,255,255,0.8)", border: "2px solid " + (tab === t ? C.white : "rgba(255,255,255,0.35)"), borderRadius: 20, padding: "5px 13px", fontSize: 11, fontWeight: tab === t ? 700 : 500, cursor: "pointer", whiteSpace: "nowrap" }}>{t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile •" : t}</button>
+            <button key={t} aria-label={t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile — setup incomplete" : t} onClick={() => { setDashboardMenuOpen(false); setDashboardNavOpen(false); onTabChange(t); }} style={{ flexShrink: 0, minHeight: 36, background: tab === t ? C.amber : "transparent", color: tab === t ? C.navy : "rgba(255,255,255,0.8)", border: "2px solid " + (tab === t ? C.white : "rgba(255,255,255,0.35)"), borderRadius: 20, padding: "5px 13px", fontSize: 11, fontWeight: tab === t ? 700 : 500, cursor: "pointer", whiteSpace: "nowrap" }}>{t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile •" : t}</button>
           ))}
         </nav>
       )}
