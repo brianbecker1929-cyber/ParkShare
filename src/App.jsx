@@ -8831,7 +8831,7 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
             <div className="ps-home-v2-how-title"><span>🏠</span><strong>For Hosts</strong></div>
             <div className="ps-home-v2-steps">
               <div><b>1</b><strong>List</strong><p>Add your driveway or available parking space to MyParkShare.</p></div>
-              <div><b>2</b><strong>Set</strong><p>Choose your availability and hourly rate.</p></div>
+              <div><b>2</b><strong>Set</strong><p>Choose your availability, booking options and prices.</p></div>
               <div><b>3</b><strong>Earn</strong><p>Get paid when Drivers book your space.</p></div>
             </div>
           </article>
@@ -8855,7 +8855,7 @@ function LandingPage({ onSearchAddress, onUseLocation, tab, onTabChange, onLogoC
           <button onClick={onTrustClick}>Explore Trust &amp; Safety →</button>
         </div>
         <div className="ps-home-v2-trust-grid">
-          <div><span>🎛️</span><strong>Host Control</strong><p>Hosts choose when their space is available and set their own hourly rate.</p></div>
+          <div><span>🎛️</span><strong>Host Control</strong><p>Hosts choose when their space is available and which hourly, daily, weekly or monthly prices to offer.</p></div>
           <div><span>🔒</span><strong>Secure Payments</strong><p>Payments are handled securely through MyParkShare.</p></div>
           <div><span>📋</span><strong>Clear Booking Details</strong><p>Drivers know where they're parking and Hosts know when to expect them.</p></div>
           <div><span>⭐</span><strong>Ratings &amp; Reviews</strong><p>Community feedback helps Drivers and Hosts make informed decisions.</p></div>
@@ -9138,7 +9138,7 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
             <LegalP>By using MyParkShare's payment features, you also agree to Stripe's <LegalLink href="https://stripe.com/connect-account/legal">Connected Account Agreement</LegalLink> and <LegalLink href="https://stripe.com/legal">Terms of Service</LegalLink>, as applicable.</LegalP>
 
             <LegalH2>2. How Charges Work (Drivers)</LegalH2>
-            <LegalP>Your total charge is calculated as (hourly rate × hours booked) + service fee, and charged in full via Stripe Checkout at booking confirmation. You'll receive a receipt via email. All charges are in CAD unless otherwise indicated.</LegalP>
+            <LegalP>Your parking subtotal is calculated for your selected arrival and departure using the Host's enabled hourly, daily, weekly and monthly prices. Your total includes that subtotal plus the service fee, and is charged in full via Stripe Checkout at booking confirmation. You'll receive a receipt via email. All charges are in CAD unless otherwise indicated.</LegalP>
 
             <LegalH2>3. Service Fees</LegalH2>
             <LegalP>MyParkShare charges an applicable service fee on each booking. The fee is disclosed before you confirm payment and is included in the total shown at checkout. Service fees are non-refundable except where a booking is cancelled or refunded per Section 5.</LegalP>
@@ -9719,7 +9719,7 @@ const HOST_SECTIONS = [
 
 const HOST_FAQS = [
   { group: "Your Space", q: "Do I decide when my driveway is available?", a: "Yes. You choose when your parking space is available for Drivers to reserve. Keep your availability current so your space is only bookable when it works for you." },
-  { group: "Your Space", q: "Do I set my own price?", a: "Yes. You can choose the hourly rate for your space using MyParkShare's available pricing options. Your location, availability and nearby parking demand can help you decide what makes sense." },
+  { group: "Your Space", q: "Do I set my own price?", a: "Yes. You choose which hourly, daily, weekly or monthly options to offer, and set a price for each. Your location, availability and nearby parking demand can help you decide what makes sense." },
   { group: "Your Space", q: "What if I need my driveway for myself?", a: "Update your availability whenever you know you'll need the space. Existing confirmed reservations should be handled according to MyParkShare's applicable booking and cancellation policies." },
   { group: "Your Space", q: "What type of parking space can I list?", a: "Eligible private parking spaces must meet MyParkShare's listing requirements and any applicable property, municipal, condominium, lease or other requirements. You must have the authority to offer the space." },
   { group: "Bookings & Earnings", q: "What happens after a Driver books my space?", a: "You'll have the reservation information available through MyParkShare. Make sure the reserved space is available during the confirmed time and that your parking instructions are clear and up to date." },
@@ -10464,7 +10464,7 @@ const HELP_DATA = [
         { q: "Who can become a MyParkShare Host?", a: "People who have the authority to offer an eligible parking space may be able to list it through MyParkShare, subject to MyParkShare's applicable terms and policies. Hosts are responsible for ensuring they're permitted to offer the space." },
         { q: "What types of parking spaces can I list?", a: "Eligible spaces may include residential driveways and other suitable private parking spaces where the Host has the authority to offer parking. Listings should accurately describe the space and any relevant restrictions." },
         { q: "How do I create a listing?", a: "Provide the requested information about your parking space, including its location, photographs, availability, pricing, vehicle restrictions and parking instructions. Clear information makes it easier for Drivers to book confidently." },
-        { q: "How much should I charge?", a: "Consider your location, nearby destinations, local parking options, availability and demand when choosing your price. As the MyParkShare marketplace develops, additional pricing tools may become available to help Hosts make informed decisions." },
+        { q: "How much should I charge?", a: "Choose which hourly, daily, weekly or monthly options to offer, and set a price for each. Consider your location, nearby destinations, local parking options, availability and demand when choosing your prices." },
       ]},
       { sub: "Availability & Bookings", items: [
         { q: "Do I have to make my space available every day?", a: "No. You decide when your parking space is available." },
