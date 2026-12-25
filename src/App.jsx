@@ -3791,7 +3791,7 @@ function money(n) {
 
 // ─── Transactions tab — full history for both what you've spent and, if
 // you host any listings, what you've earned and been paid out. ────────────
-function TransactionsView({ user }) {
+function TransactionsView({ user, onManageRefunds }) {
   const { data, loading, error, retry } = useTransactions(user);
   const [section, setSection] = useState("spent"); // "spent" | "earned" | "payouts"
 
@@ -3802,7 +3802,10 @@ function TransactionsView({ user }) {
 
   return (
     <div style={{ padding: "24px 20px", fontFamily: "'Poppins', sans-serif", maxWidth: 640, margin: "0 auto" }}>
-      <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 22, marginBottom: 20 }}>Transactions</h2>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 20 }}>
+        <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 22, margin: 0 }}>Transactions</h2>
+        {(user?.role === "host" || user?.isParkShareStaff) && onManageRefunds && <button type="button" onClick={onManageRefunds} style={{ minHeight: 44, padding: "10px 16px", border: "2px solid " + C.navy, borderRadius: 8, background: C.navy, color: C.white, fontWeight: 700, cursor: "pointer" }}>Manage refunds</button>}
+      </div>
 
       <div role="tablist" aria-label="Transaction categories" style={{ display: "flex", gap: 8, marginBottom: 18 }}>
           {sections.map(s => (
@@ -8249,7 +8252,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
     ? ["Browse", "Discover", "Host Dashboard", "List Your Driveway", "Messages", "My Bookings", "Transactions", "Profile"]
     : ["Browse", "Discover", "My Bookings", "Messages", "Transactions", "Profile"];
   const tabs = user?.canReviewHostApplications ? [...roleTabs, "Host approvals"] : roleTabs;
-  // The compact hamburger header belongs only to the in-app Host Dashboard.
+  // The compact account header belongs only to the in-app Host Dashboard.
   // Returning home must always restore the shared branded site header, even
   // when the last selected app tab was Host Dashboard.
   const dashboardMobileHeader = !isLandingPage && !!user && tab === "Host Dashboard";
@@ -8340,7 +8343,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
             font-size: 10px !important;
           }
 
-          /* The Host Dashboard uses a compact app header and an on-demand menu. */
+          /* Keep page navigation visible; only account details are on demand. */
           .ps-header-dashboard .ps-mobile-header-row {
             display: none !important;
           }
@@ -8354,24 +8357,18 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
             padding: 8px 14px;
           }
 
-          .ps-header-dashboard .ps-signed-nav {
-            display: none !important;
-            flex-wrap: wrap;
-            gap: 7px !important;
-            padding: 4px 12px 12px !important;
-          }
-
-          .ps-header-dashboard .ps-signed-nav.is-open {
-            display: flex !important;
-          }
-
           .ps-header-dashboard .ps-dashboard-menu-account {
+            display: none !important;
+          }
+
+          .ps-header-dashboard .ps-dashboard-menu-account.is-open {
             width: 100%;
             display: flex !important;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 8px 2px 10px;
+            box-sizing: border-box;
+            padding: 4px 14px 12px;
             border-bottom: 1px solid rgba(255,255,255,0.16);
             margin-bottom: 2px;
           }
@@ -8382,7 +8379,7 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
           <button onClick={onLogoClick} aria-label="MyParkShare home" style={{ width: 190, maxWidth: "62vw", minHeight: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "flex-start" }}>
             <img src="/brand/myparkshare-logo-hd.webp" alt="MyParkShare" style={{ display: "block", width: "100%", height: 80, objectFit: "contain", objectPosition: "left center" }} />
           </button>
-          <button onClick={() => setDashboardMenuOpen(v => !v)} aria-label="Open account and navigation menu" aria-expanded={dashboardMenuOpen} style={{ width: 44, height: 44, borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardMenuOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 22, lineHeight: 1, cursor: "pointer" }}>{dashboardMenuOpen ? "×" : "☰"}</button>
+          <button type="button" onClick={() => setDashboardMenuOpen(v => !v)} aria-label="Account menu" aria-controls="ps-dashboard-account" aria-expanded={dashboardMenuOpen} style={{ minWidth: 76, minHeight: 44, padding: "8px 10px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.28)", background: dashboardMenuOpen ? "rgba(255,255,255,0.14)" : "transparent", color: C.white, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Account {dashboardMenuOpen ? "▴" : "▾"}</button>
         </div>
       )}
       {/* Top row: logo + user */}
@@ -8574,23 +8571,23 @@ function Header({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, on
         </div>
       )}
       {/* Nav tabs — only shown once signed in; guests reach Browse via the landing page actions instead */}
+      {dashboardMobileHeader && (
+        <div id="ps-dashboard-account" className={`ps-dashboard-menu-account${dashboardMenuOpen ? " is-open" : ""}`} style={{ display: "none" }}>
+          <div>
+            <div style={{ color: C.white, fontSize: 12, fontWeight: 700 }}>{user.name}</div>
+            <div style={{ color: C.amber, fontSize: 10, fontWeight: 600 }}>🏠 Host</div>
+          </div>
+          <button onClick={() => { setDashboardMenuOpen(false); onSignOut?.(); }} style={{ minHeight: 38, padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.1)", color: C.white, fontSize: 10, fontWeight: 600, cursor: "pointer" }}>Sign out</button>
+        </div>
+      )}
       {user && (
-        <div className={`ps-signed-nav${dashboardMobileHeader && dashboardMenuOpen ? " is-open" : ""}`} style={{ display: "flex", justifyContent: "center", overflowX: "auto", gap: 6, padding: "0 12px 10px", scrollbarWidth: "none" }}>
-          {dashboardMobileHeader && (
-            <div className="ps-dashboard-menu-account" style={{ display: "none" }}>
-              <div>
-                <div style={{ color: C.white, fontSize: 12, fontWeight: 700 }}>{user.name}</div>
-                <div style={{ color: C.amber, fontSize: 10, fontWeight: 600 }}>🏠 Host</div>
-              </div>
-              <button onClick={() => { setDashboardMenuOpen(false); onSignOut?.(); }} style={{ minHeight: 38, padding: "6px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.1)", color: C.white, fontSize: 10, fontWeight: 600, cursor: "pointer" }}>Sign out</button>
-            </div>
-          )}
+        <nav className="ps-signed-nav" aria-label="Account navigation" style={{ display: "flex", justifyContent: "center", overflowX: "auto", gap: 6, padding: "0 12px 10px", scrollbarWidth: "none" }}>
           {tabs.map(t => t === "Discover" ? (
             <DiscoverNav key={t} tab={tab} signedIn onTabChange={nextTab => { setDashboardMenuOpen(false); onTabChange(nextTab); }} />
           ) : (
             <button key={t} aria-label={t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile — setup incomplete" : t} onClick={() => { setDashboardMenuOpen(false); onTabChange(t); }} style={{ flexShrink: 0, minHeight: 36, background: tab === t ? C.amber : "transparent", color: tab === t ? C.navy : "rgba(255,255,255,0.8)", border: "2px solid " + (tab === t ? C.white : "rgba(255,255,255,0.35)"), borderRadius: 20, padding: "5px 13px", fontSize: 11, fontWeight: tab === t ? 700 : 500, cursor: "pointer", whiteSpace: "nowrap" }}>{t === "Profile" && user.role === "driver" && !user.profileComplete ? "Profile •" : t}</button>
           ))}
-        </div>
+        </nav>
       )}
       {/* Lane-line divider */}
       <div style={{ borderTop: "3px solid " + C.amber, opacity: 0.55 }} />
@@ -11706,6 +11703,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [signOutNotice, setSignOutNotice] = useState(null);
   const [showRefundManager, setShowRefundManager] = useState(false);
+  const openRefundManager = () => setShowRefundManager(true);
   useEffect(() => setShowRefundManager(false), [user?.id]);
   const signOutAttempt = useRef(null);
   const signOutAccount = useRef(user?.id || null);
@@ -12136,7 +12134,6 @@ export default function App() {
         </div>
       )}
       {/* End sign-out feedback */}
-      {user && (user.role === "host" || user.isParkShareStaff) && screen === "app" && <button type="button" onClick={() => setShowRefundManager(true)} style={{position:"fixed",bottom:80,right:16,zIndex:100,minHeight:44,padding:12,borderRadius:8,background:C.navy,color:C.white}}>Manage refunds</button>}
       {showRefundManager && user && (user.role === "host" || user.isParkShareStaff) && <Modal title="Refund management" onClose={() => setShowRefundManager(false)}><React.Suspense fallback={<p role="status">Loading refund management…</p>}><RefundManager key={user.id} user={user} client={supabase}/></React.Suspense></Modal>}
       {screen === "not-found" ? <NotFoundPage /> : screen === "landing" ? (
         <LandingPage
@@ -12311,8 +12308,8 @@ export default function App() {
           {tab === "Host Dashboard" && requireHost(<HostDashboard key={user?.id} user={user} setTab={changeTab} />)}
           {tab === "Host approvals" && requireAuth(user?.canReviewHostApplications ? <HostApplicationsView key={user.id} client={supabase} user={user} review /> : <p role="alert">Sign in with the MyParkShare approval account to review Host applications.</p>, "Sign in to review Host applications.")}
           {tab === "Transactions" && requireAuth(user?.role === "driver"
-            ? <TransactionsView key={"driver:" + user?.id} user={user} />
-            : requireHost(<TransactionsView key={"host:" + user?.id} user={user} />), "Sign in to view your transactions.")}
+            ? <TransactionsView key={"driver:" + user?.id} user={user} onManageRefunds={openRefundManager} />
+            : requireHost(<TransactionsView key={"host:" + user?.id} user={user} onManageRefunds={openRefundManager} />), "Sign in to view your transactions.")}
           {tab !== "Profile" && <ParkerHelp onHelpClick={openHelp} onContactClick={openContact} />}
           </main>
           {messageThread && <MessagingPanel key={messageConversationKey(user?.id, messageThread)} listing={messageThread} onClose={() => setMessageThread(null)} user={user} />}
