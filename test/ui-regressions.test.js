@@ -102,7 +102,7 @@ test("mobile parking previews include a dismiss control", () => {
   const listingsMap = functionSource("ListingsMap", "MessagingPanel");
 
   assert.match(listingsMap, /className="ps-mobile-map-listing-close"/);
-  assert.match(listingsMap, /aria-label="Close parking preview"/);
+  assert.match(listingsMap, /aria-label=\{demoMode \? "Close example preview" : "Close parking preview"\}/);
   assert.match(listingsMap, /onClick=\{\(\) => onSelect\(null\)\}/);
 });
 
