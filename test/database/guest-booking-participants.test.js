@@ -15,7 +15,7 @@ const CONCURRENT_DRIVER='00000000-0000-4000-8000-00000000e108';
 const tariff=createParkingTariff({hourly:3,daily:15,weekly:75,monthly:250});
 const FUTURE=new Date(Math.floor(Date.now()/900000)*900000+86400000).toISOString(),NEXT=new Date(Math.floor(Date.now()/900000)*900000+2*86400000).toISOString();
 const vehicle={id:'primary',vehicleType:'sedan',vehicleMake:'Toyota',vehicleModel:'Corolla',vehicleColour:'White',licensePlate:'GUEST123'};
-let db,client,listing,legacyId,legacyBefore,originalCounts,signupWasBlocked=false;
+let db,client,listing,legacyId,legacyBefore,originalCounts,signupWasBlocked=false,signupBlockedAtAuth=false;
 const sql=name=>readFile(new URL('../../supabase/migrations/'+name,import.meta.url),'utf8');
 const first=async(query,args=[])=>(await db.query(query,args)).rows[0];
 async function denied(fn,code){await db.exec('savepoint denied');try{await assert.rejects(fn,e=>!code||e.code===code);}finally{await db.exec('rollback to savepoint denied;release savepoint denied');}}
@@ -43,7 +43,7 @@ async function installGuestMigration(migration){
  if(!url)return db.exec(migration);
  // Pause the real migration transaction immediately before its backfill and
  // attempt an actual Auth signup from a second PostgreSQL connection. This
- // exercises the lock/trigger handover, not merely the SQL's text or catalog.
+ // exercises the Auth -> profile lock/trigger handover, not merely SQL text.
  const boundary=migration.indexOf('\nINSERT INTO parkshare_private.booking_participants(id,kind,registered_profile_id)');
  assert.ok(boundary>0);const peer=new pg.Client({connectionString:url});await peer.connect();let signup;
  try{
@@ -53,11 +53,16 @@ async function installGuestMigration(migration){
   signup=peer.query("insert into auth.users(id,email,raw_user_meta_data)values($1,'concurrentdriver@example.invalid','{\"name\":\"Concurrent driver\",\"role\":\"driver\"}')",[CONCURRENT_DRIVER]);
   signup.catch(()=>{});
   for(let attempt=0;attempt<200;attempt++){
-   signupWasBlocked=(await first('select $1::int=any(pg_blocking_pids($2::int)) blocked',[migrationPid,signupPid])).blocked;
+   const locks=await first(`select $1::int=any(pg_blocking_pids($2::int)) blocked,
+    exists(select 1 from pg_locks where pid=$2 and relation='auth.users'::regclass and not granted) at_auth,
+    exists(select 1 from pg_locks where pid=$1 and relation='auth.users'::regclass and mode='AccessExclusiveLock' and granted) auth_exclusive`,[migrationPid,signupPid]);
+   signupWasBlocked=locks.blocked;signupBlockedAtAuth=locks.at_auth;
+   assert.equal(locks.auth_exclusive,true,'The migration must take its final Auth FK-removal lock before waiting for profile writes');
    if(signupWasBlocked)break;
    await new Promise(resolve=>setTimeout(resolve,10));
   }
   assert.equal(signupWasBlocked,true,'Concurrent profile creation must wait for the backfill/trigger transaction');
+  assert.equal(signupBlockedAtAuth,true,'Signup must queue before taking an Auth lock, rather than hold Auth while waiting for profiles');
   await db.exec(migration.slice(boundary));await signup;
   originalCounts.auth_count++;originalCounts.profile_count++;
  }catch(error){await db.exec('rollback');await signup?.catch(()=>{});throw error;}
@@ -101,7 +106,7 @@ test('new legitimate profiles automatically receive their same registered reserv
  const person=(await first('select public.guest_resolve_participant($1) data',[id])).data;assert.equal(person.id,id);assert.equal(person.kind,'registered');assert.equal(person.email,'newdriver@example.invalid');
 });
 test('native concurrent signup waits for migration and can book with its registered identity',{skip:!url},async()=>{
- assert.equal(signupWasBlocked,true);
+ assert.equal(signupWasBlocked,true);assert.equal(signupBlockedAtAuth,true);
  const person=(await first('select public.guest_resolve_participant($1) data',[CONCURRENT_DRIVER])).data;
  assert.equal(person.id,CONCURRENT_DRIVER);assert.equal(person.kind,'registered');assert.equal(person.email,'concurrentdriver@example.invalid');
  assert.ok(await hold(quote(FUTURE),CONCURRENT_DRIVER));

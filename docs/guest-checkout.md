@@ -37,6 +37,8 @@ Required server configuration:
 
 Apply `supabase/migrations/20261231142427_guest_booking_participants.sql` after both multi-rate/cancellation migrations. The guest participant resolver is used for registered webhook/email contact resolution too, so the schema must precede publication even when new guest checkout is disabled.
 
+The migration briefly locks Auth and profile tables during its atomic backfill, trigger and foreign-key handover. Concurrent signups wait for that transaction; lock/statement timeouts abort the transaction if the database is busy. Include this step in the database release window before publishing the app.
+
 Test in an isolated database with synthetic records and Stripe Test configuration before any requested Live release. Do not point test callbacks or keys at Production. No Production database/provider mutation is included in the development work.
 
 Rollback new entry by disabling `GUEST_CHECKOUT_ENABLED`; retain the schema and signing secret so existing paid guest reservations remain manageable. Do not drop guest identities or retarget their foreign keys to profiles after guest financial records exist. Capability revocation/version changes must not erase financial/contact history needed for receipts.

@@ -3,6 +3,11 @@
 BEGIN;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
+-- Retargeting the legacy Auth renter foreign keys removes their referenced
+-- RI triggers and needs ACCESS EXCLUSIVE on auth.users. Take that final mode
+-- before profiles, following signup's Auth -> profile order and avoiding a
+-- later lock upgrade while a signup holds Auth and waits for its profile.
+LOCK TABLE auth.users IN ACCESS EXCLUSIVE MODE;
 -- Keep profile creation behind the same transaction until its backfill and
 -- INSERT trigger are both installed. Make this boundary explicit rather than
 -- relying on the lock acquired by the new foreign key below.
