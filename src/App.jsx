@@ -3,6 +3,8 @@ import HostPricingPanel from "./components/HostPricingPanel.jsx";
 import ParkingSearchDates from "./components/ParkingSearchDates.jsx";
 import BookingPricingDetails from "./components/BookingPricingDetails.jsx";
 import GuestBookingPage from "./components/GuestBookingPage.jsx";
+import HostDemoPreview from "./components/HostDemoPreview.jsx";
+import "./parkingEmptyState.css";
 import {emptyGuestCheckout,validateGuestCheckout,guestVehiclePreview} from './lib/guestCheckout.js';
 import {bookingPricingSummary} from "./lib/bookingPricingPresentation.js";
 import {parkingSearchSelection,searchParkingQuote,compareSearchParkingTotals} from "./lib/parkingSearchPricing.js";
@@ -731,7 +733,7 @@ const MAP_STYLE = [
 
 // Compact ParkShare locator: the pin stays visually anchored by its pointed
 // tip, while the selected state reveals the listing's hourly price.
-function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRoute }) {
+function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRoute, demoMode = false }) {
   return (
     <div
       className="ps-map-parking-pin"
@@ -750,7 +752,7 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
         <div
           className="ps-map-pin-popover"
           role="dialog"
-          aria-label={`Preview of ${listing.title || "parking spot"}`}
+          aria-label={`${demoMode ? "Demo preview" : "Preview"} of ${listing.title || "parking spot"}`}
           onClick={e => e.stopPropagation()}
           onPointerDown={e => e.stopPropagation()}
           onPointerUp={e => e.stopPropagation()}
@@ -771,24 +773,25 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 38, height: 38, borderRadius: 8, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: C.amberLight }}>
-              <ListingThumb listing={listing} size={38} fontSize={23} />
+              {demoMode ? <img src={listing.img} alt="" width={38} height={38} style={{ objectFit: "cover" }} /> : <ListingThumb listing={listing} size={38} fontSize={23} />}
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: 10.5, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{listing.title || "Parking spot"}</div>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 5, marginTop: 2 }}>
-                <span style={{ color: C.muted, fontSize: 9, fontWeight: 700 }}>★ {listing.rating ?? "New"}</span>
+                <span style={{ color: C.muted, fontSize: 9, fontWeight: 700 }}>{demoMode ? "Example listing" : <>★ {listing.rating ?? "New"}</>}</span>
                 <span style={{ color: C.navy, fontSize: 12, fontWeight: 900 }}>{money(displayListingRate(listing).amount)}<span style={{ fontSize: 8, fontWeight: 700 }}>/{displayListingRate(listing).suffix}</span></span>
               </div>
             </div>
           </div>
-          {listing.searchPeriod && <p className="ps-search-quote-note">{listing.searchPricingError || `Selected dates · ${listing.timeZone || listing.time_zone} local time`}</p>}
-          {listing.walkLabel && (
+          {demoMode && <p style={{ margin: "6px 0 0", color: C.navy, fontSize: 9, fontWeight: 700 }}>Demo — unavailable to book · Illustrative pricing</p>}
+          {!demoMode && listing.searchPeriod && <p className="ps-search-quote-note">{listing.searchPricingError || `Selected dates · ${listing.timeZone || listing.time_zone} local time`}</p>}
+          {!demoMode && listing.walkLabel && (
             <div className="ps-map-pin-walk-time">
               <WalkingTimeLabel label={listing.walkLabel} />
             </div>
           )}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5, marginTop: 7 }}>
-            <button
+          <div style={{ display: "grid", gridTemplateColumns: demoMode ? "1fr" : "1fr 1fr", gap: 5, marginTop: 7 }}>
+            {!demoMode && <button
               type="button"
               onClick={e => { e.stopPropagation(); onPreviewRoute(listing); }}
               onPointerDown={e => e.stopPropagation()}
@@ -798,7 +801,7 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
               style={{ padding: "6px 5px", border: `1.5px solid ${C.navy}`, borderRadius: 8, background: C.white, color: C.navy, fontFamily: "'Poppins', sans-serif", fontSize: 8.5, fontWeight: 800, cursor: "pointer" }}
             >
               ↗ Route
-            </button>
+            </button>}
             <button
               type="button"
               onClick={e => { e.stopPropagation(); onViewListing(listing); }}
@@ -808,7 +811,7 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
               onTouchEnd={e => e.stopPropagation()}
               style={{ padding: "6px 5px", border: 0, borderRadius: 8, background: C.amber, color: C.navy, fontFamily: "'Poppins', sans-serif", fontSize: 8.5, fontWeight: 800, cursor: "pointer" }}
             >
-              View parking
+              {demoMode ? "View example" : "View parking"}
             </button>
           </div>
         </div>
@@ -817,9 +820,9 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
       <button
         type="button"
         onClick={e => { e.stopPropagation(); onSelect(listing); }}
-        aria-label={`${listing.title || "Parking spot"}, ${money(displayListingRate(listing).amount)} ${listing.searchQuote ? "total for selected dates" : `per ${displayListingRate(listing).unit}`}${selected ? ", preview open" : ""}`}
+        aria-label={`${demoMode ? "Demo example, illustrative price, " : ""}${listing.title || "Parking spot"}, ${money(displayListingRate(listing).amount)} ${listing.searchQuote ? "total for selected dates" : `per ${displayListingRate(listing).unit}`}${demoMode ? ", unavailable to book" : ""}${selected ? ", preview open" : ""}`}
         aria-expanded={selected}
-        title={selected ? `${money(displayListingRate(listing).amount)}/${displayListingRate(listing).suffix} preview open` : "Preview parking spot"}
+        title={demoMode ? "Preview example — unavailable to book" : selected ? `${money(displayListingRate(listing).amount)}/${displayListingRate(listing).suffix} preview open` : "Preview parking spot"}
         style={{
           width: "100%", height: "100%", padding: 0, border: 0, background: "transparent",
           cursor: "pointer", filter: "drop-shadow(0 3px 4px rgba(14,27,46,0.28))",
@@ -857,7 +860,7 @@ function ParkingMapPin({ listing, selected, onSelect, onViewListing, onPreviewRo
   );
 }
 
-function ListingsMap({ listings, selected, onSelect, onViewListing, onPreviewRoute, userLoc, onSearchCenterChange }) {
+function ListingsMap({ listings, selected, onSelect, onViewListing, onPreviewRoute, userLoc, onSearchCenterChange, demoMode = false }) {
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
     libraries: GOOGLE_MAPS_LIBRARIES,
@@ -869,7 +872,7 @@ function ListingsMap({ listings, selected, onSelect, onViewListing, onPreviewRou
   // makes Google Maps jump back to the first listing after a selection.
   const initialCenter = useRef(userLoc || (withCoords[0]
     ? { lat: withCoords[0].lat, lng: withCoords[0].lng }
-    : { lat: 40.7128, lng: -74.006 }));
+    : { lat: 43.6532, lng: -79.3832 }));
   const coordinateKey = withCoords.map(l => `${l.id}:${l.lat}:${l.lng}`).sort().join("|");
 
   useEffect(() => {
@@ -910,12 +913,9 @@ function ListingsMap({ listings, selected, onSelect, onViewListing, onPreviewRou
   if (!isLoaded) {
     return <div style={{ width: "100%", height: "100%", borderRadius: 12, background: "#F4F1E8", display: "flex", alignItems: "center", justifyContent: "center", color: C.muted, fontSize: 13 }}>Loading map…</div>;
   }
-  if (withCoords.length === 0 && !userLoc) {
-    return <div style={{ width: "100%", height: "100%", borderRadius: 12, background: "#F4F1E8", display: "flex", alignItems: "center", justifyContent: "center", color: C.muted, fontSize: 13 }}>No driveways to show on the map</div>;
-  }
 
   return (
-    <div className="ps-listings-map" style={{ width: "100%", height: "100%", borderRadius: 12, overflow: "hidden", position: "relative" }}>
+    <div className="ps-listings-map" role={demoMode ? "region" : undefined} aria-label={demoMode ? "Demonstration map — illustrative locations only" : undefined} style={{ width: "100%", height: "100%", borderRadius: 12, overflow: "hidden", position: "relative" }}>
       <style>{`
         .ps-map-parking-pin {
           --ps-pin-width: 36px;
@@ -962,37 +962,37 @@ function ListingsMap({ listings, selected, onSelect, onViewListing, onPreviewRou
           const on = activeSelected?.id === l.id;
           return (
             <OverlayView key={l.id} position={{ lat: l.lat, lng: l.lng }} mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}>
-              <ParkingMapPin listing={l} selected={on} onSelect={onSelect} onViewListing={onViewListing} onPreviewRoute={onPreviewRoute} />
+              <ParkingMapPin listing={l} selected={on} onSelect={onSelect} onViewListing={onViewListing} onPreviewRoute={onPreviewRoute} demoMode={demoMode} />
             </OverlayView>
           );
         })}
       </GoogleMap>
       {activeSelected && (
-        <div className="ps-mobile-map-listing-preview" role="dialog" aria-label={`Preview of ${activeSelected.title || "parking spot"}`}>
+        <div className="ps-mobile-map-listing-preview" role="dialog" aria-label={`${demoMode ? "Demo preview" : "Preview"} of ${activeSelected.title || "parking spot"}`}>
           <button
             type="button"
             className="ps-mobile-map-listing-close"
-            aria-label="Close parking preview"
+            aria-label={demoMode ? "Close example preview" : "Close parking preview"}
             onClick={() => onSelect(null)}
           >
             ×
           </button>
           <div className="ps-mobile-map-listing-summary">
-            <div className="ps-mobile-map-listing-thumb"><ListingThumb listing={activeSelected} fontSize={28} /></div>
+            <div className="ps-mobile-map-listing-thumb">{demoMode ? <img src={activeSelected.img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ListingThumb listing={activeSelected} fontSize={28} />}</div>
             <div className="ps-mobile-map-listing-copy">
               <strong>{activeSelected.title || "Parking spot"}</strong>
-              <span>{activeSelected.address}</span>
+              <span>{demoMode ? "Illustrative location — unavailable to book" : activeSelected.address}</span>
               <div>
                 <b>{money(displayListingRate(activeSelected).amount)}<small>/{displayListingRate(activeSelected).suffix}</small></b>
-                <span>★ {activeSelected.rating || "New"}{activeSelected.reviewCount ? ` (${activeSelected.reviewCount})` : ""}</span>
+                <span>{demoMode ? "Demo · illustrative pricing" : <>★ {activeSelected.rating || "New"}{activeSelected.reviewCount ? ` (${activeSelected.reviewCount})` : ""}</>}</span>
               </div>
-              {activeSelected.searchPeriod && <p className="ps-search-quote-note">{activeSelected.searchPricingError || `Selected dates · ${activeSelected.timeZone || activeSelected.time_zone} local time`}</p>}
-              {activeSelected.walkLabel && <WalkingTimeLabel label={activeSelected.walkLabel} className="ps-mobile-map-walk-time" />}
+              {!demoMode && activeSelected.searchPeriod && <p className="ps-search-quote-note">{activeSelected.searchPricingError || `Selected dates · ${activeSelected.timeZone || activeSelected.time_zone} local time`}</p>}
+              {!demoMode && activeSelected.walkLabel && <WalkingTimeLabel label={activeSelected.walkLabel} className="ps-mobile-map-walk-time" />}
             </div>
           </div>
-          <div className="ps-mobile-map-listing-actions">
-            <button type="button" onClick={() => onPreviewRoute(activeSelected)}>↗ Preview route</button>
-            <button type="button" onClick={() => onViewListing(activeSelected)}>View parking</button>
+          <div className="ps-mobile-map-listing-actions" style={demoMode ? { gridTemplateColumns: "1fr" } : undefined}>
+            {!demoMode && <button type="button" onClick={() => onPreviewRoute(activeSelected)}>↗ Preview route</button>}
+            <button type="button" onClick={() => onViewListing(activeSelected)}>{demoMode ? "View example" : "View parking"}</button>
           </div>
         </div>
       )}
@@ -3078,6 +3078,16 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
   // A successful, complete empty inventory is different from a search that
   // filters out otherwise available listings or a page still being loaded.
   const inventoryEmpty = !listingsLoading && !listingsError && !hasMore && allListings.length === 0;
+  const [hostDemoOpen, setHostDemoOpen] = useState(false);
+  const demoEntryRef = useRef(null);
+  const previousDemoOpen = useRef(false);
+  useEffect(() => {
+    if (previousDemoOpen.current && !hostDemoOpen) demoEntryRef.current?.focus?.();
+    previousDemoOpen.current = hostDemoOpen;
+  }, [hostDemoOpen]);
+  useEffect(() => {
+    if (hostDemoOpen && !inventoryEmpty) setHostDemoOpen(false);
+  }, [hostDemoOpen, inventoryEmpty]);
   const [query, setQuery] = useState("");
   const [locatedSearch, setLocatedSearch] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
@@ -3406,6 +3416,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     ? filtered.find(listing => String(listing.id) === String(selected.id)) || selected
     : null;
 
+  if (hostDemoOpen && inventoryEmpty) return <HostDemoPreview MapComponent={ListingsMap} onClose={() => setHostDemoOpen(false)} onHostClick={onHostClick} />;
   if (selectedListing) return <ListingDetail key={selectedListing.id} onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
 
   const parkingStatusIcon = <img src="/icons/icon-192x192.png" alt="" width={56} height={56} style={{ display: "block", margin: "0 auto", objectFit: "contain" }} />;
@@ -3421,8 +3432,22 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     ? { kind: "more", icon: parkingStatusIcon, title: "More parking to explore", message: "Load more parking to continue checking available spaces." }
     : null;
 
+  const browseStatusCard = browseStatus && (
+    <div className="ps-browse-status-card" role={browseStatus.kind === "error" ? "alert" : "status"}
+      style={{ maxWidth: browseStatus.kind === "empty" ? 390 : 360, background: C.white, border: "1.5px solid " + C.concrete, borderRadius: 16, padding: "24px 22px", textAlign: "center", boxShadow: "0 6px 18px rgba(14,27,46,0.08)" }}>
+      <div aria-hidden="true" style={{ fontSize: 34, marginBottom: 10 }}>{browseStatus.icon}</div>
+      <h2 style={{ color: C.navy, fontWeight: 800, fontSize: 16, margin: "0 0 7px" }}>{browseStatus.title}</h2>
+      <p style={{ color: C.muted, fontSize: 12.5, lineHeight: 1.6, margin: ["error", "empty"].includes(browseStatus.kind) ? "0 0 14px" : 0 }}>{browseStatus.message}</p>
+      {browseStatus.kind === "error" && <Btn small variant="outline" onClick={refreshListings}>Try again</Btn>}
+      {browseStatus.kind === "empty" && <div className="ps-empty-parking-actions">
+        <button type="button" ref={demoEntryRef} className="ps-empty-parking-preview" onClick={() => setHostDemoOpen(true)}>Preview a sample driveway</button>
+        <Btn small onClick={onHostClick}>Become a Host</Btn>
+      </div>}
+    </div>
+  );
+
   return (
-    <div className="ps-browse-view" style={{ fontFamily: "'Poppins', sans-serif", display: "flex", flexDirection: "column", height: "calc(100vh - 88px)" }}>
+    <div className={`ps-browse-view${inventoryEmpty ? " ps-browse-view-empty" : ""}`} style={{ fontFamily: "'Poppins', sans-serif", display: "flex", flexDirection: "column", height: "calc(100vh - 88px)" }}>
 
       {/* Toolbar */}
       <div className="ps-browse-toolbar" style={{ background: C.white, borderBottom: "1px solid "+C.concrete, padding: "8px 12px", flexShrink: 0 }}>
@@ -3508,20 +3533,17 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
         Showing {allListings.length} listings. Search and sorting apply to loaded listings. {" "}
         <button type="button" disabled={listingsLoading} onClick={loadMore}>Load more parking</button>
       </div>}
-      <div className={`ps-browse-content ps-browse-content-${view}`} style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+      <div className={`ps-browse-content ps-browse-content-${view}${inventoryEmpty ? " ps-browse-content-empty" : ""}`} style={{ flex: 1, display: "flex", overflow: "hidden" }}>
 
-        {browseStatus ? (
-          <div role={browseStatus.kind === "error" ? "alert" : "status"} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
-            <div style={{ maxWidth: 360, background: C.white, border: "1.5px solid " + C.concrete, borderRadius: 16, padding: "24px 22px", boxShadow: "0 6px 18px rgba(14,27,46,0.08)" }}>
-              <div aria-hidden="true" style={{ fontSize: 34, marginBottom: 10 }}>{browseStatus.icon}</div>
-              <h2 style={{ color: C.navy, fontWeight: 800, fontSize: 16, margin: "0 0 7px" }}>{browseStatus.title}</h2>
-              <p style={{ color: C.muted, fontSize: 12.5, lineHeight: 1.6, margin: ["error", "empty"].includes(browseStatus.kind) ? "0 0 14px" : 0 }}>
-                {browseStatus.message}
-              </p>
-              {browseStatus.kind === "error" && <Btn small variant="outline" onClick={refreshListings}>Try again</Btn>}
-              {browseStatus.kind === "empty" && <Btn small onClick={onHostClick}>Become a Host</Btn>}
+        {browseStatus?.kind === "empty" ? (
+          <div className="ps-empty-parking-scene">
+            <div className="ps-empty-parking-map" aria-label="Parking area map">
+              <ListingsMap listings={[]} selected={null} demoMode={false} onSelect={() => {}} onViewListing={() => {}} userLoc={userLoc} />
             </div>
+            <div className="ps-empty-parking-overlay">{browseStatusCard}</div>
           </div>
+        ) : browseStatus ? (
+          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>{browseStatusCard}</div>
         ) : (<>
 
         {/* Listing column */}

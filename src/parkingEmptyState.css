@@ -1,0 +1,59 @@
+.ps-browse-view.ps-browse-view-empty {
+  height: auto !important;
+  min-height: calc(100dvh - 88px);
+}
+.ps-browse-content.ps-browse-content-empty {
+  flex: 1 0 auto !important;
+  overflow: visible !important;
+}
+.ps-empty-parking-scene {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-width: 0;
+  min-height: 440px;
+  flex: 1 1 auto;
+  background: #F4F1E8;
+}
+.ps-empty-parking-map { position: absolute; inset: 0; z-index: 0; }
+.ps-empty-parking-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.ps-empty-parking-overlay .ps-browse-status-card {
+  width: 100%;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+.ps-empty-parking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+.ps-empty-parking-actions > button { min-height: 44px; }
+.ps-empty-parking-preview {
+  border: 1.5px solid #0E1B2E;
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #FAF7F0;
+  color: #0E1B2E;
+  font: 700 12px 'Poppins', sans-serif;
+  cursor: pointer;
+}
+.ps-empty-parking-preview:focus-visible { outline: 3px solid #FFC107; outline-offset: 3px; }
+@media (max-width: 899px) {
+  .ps-browse-view.ps-browse-view-empty { min-height: calc(100svh - 88px); }
+  .ps-browse-content.ps-browse-content-empty { flex: 0 0 auto !important; overflow: visible !important; }
+  .ps-empty-parking-scene { height: 560px; min-height: 560px; flex: 0 0 auto; }
+  .ps-empty-parking-overlay { align-items: flex-end; padding: 24px 14px 46px; }
+  .ps-empty-parking-actions { flex-direction: column; align-items: stretch; }
+}

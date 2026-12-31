@@ -17,7 +17,7 @@ before(async()=>{
   factory=new Function('deps',`const {${[
     'searchParkingQuote','compareSearchParkingTotals','listingRateSummary','ParkingSearchDates','React','useMemo','useState','useRef','useEffect','useLayoutEffect','useJsApiLoader','GOOGLE_MAPS_LIBRARIES','useAllListings',
     'computeWalkingRoutes','buildWalkingLabel','estimateWalkingMinutes',...Object.keys(search),
-    'milesBetween','C','ListingsMap','ListingThumb','PriceTag','WalkingTimeLabel','ListingDetail','Btn','normalizeEventRow',
+    'milesBetween','C','ListingsMap','ListingThumb','PriceTag','WalkingTimeLabel','ListingDetail','HostDemoPreview','Btn','normalizeEventRow',
     'supabase','window','google','navigator','setTimeout','clearTimeout',
   ].join(',')}}=deps;${compiled.code};return {BrowseView,ParkingSearchEmptyState:typeof ParkingSearchEmptyState === "function" ? ParkingSearchEmptyState : null};`);
 });
@@ -37,6 +37,7 @@ function harness({listings=[near,far],props={},route=async()=>({}),place=null,au
   const routesCalled=[];
   const Stub=({children})=>React.createElement('span',null,children);
   const Maps=props=>{mapProps=props;return React.createElement('div',{'data-testid':'map','data-ids':props.listings.map(l=>l.id).join(',')});};
+  const HostPreview=()=>React.createElement('section',{'data-testid':'host-demo-preview'},'Demo — unavailable to book');
   const google={maps:{importLibrary:async()=>({AutocompleteSessionToken:class {},AutocompleteSuggestion:{fetchAutocompleteSuggestions:autocomplete || (async()=>({suggestions:place?[{placePrediction:place}]:[]}))}})}};
   const deps={React,searchParkingQuote,compareSearchParkingTotals,listingRateSummary,ParkingSearchDates:()=>null,useMemo:fn=>fn(),...search,buildWalkingLabel,estimateWalkingMinutes,
     useState(initial){const index=si++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;dirty=true;}];},
@@ -48,7 +49,7 @@ function harness({listings=[near,far],props={},route=async()=>({}),place=null,au
     computeWalkingRoutes:async(items,destination)=>{routesCalled.push({items,destination});return route(items,destination);},
     milesBetween:(lat,lng,otherLat,otherLng)=>search.parkingDistanceKm({lat,lng},{lat:otherLat,lng:otherLng})/1.60934,
     C:{white:'#fff',navy:'#000',concrete:'#ddd',muted:'#777',warmWhite:'#fafafa',red:'#f00'},
-    ListingsMap:Maps,ListingThumb:Stub,PriceTag:Stub,WalkingTimeLabel:({label})=>React.createElement('span',null,label),ListingDetail:Stub,Btn:Stub,
+    ListingsMap:Maps,HostDemoPreview:HostPreview,ListingThumb:Stub,PriceTag:Stub,WalkingTimeLabel:({label})=>React.createElement('span',null,label),ListingDetail:Stub,Btn:Stub,
     normalizeEventRow:x=>x,
     supabase:{from:()=>({select:()=>({eq:async()=>({data:[]})})})},
     window:{google,getComputedStyle:column=>({overflowY:column.overflowY||'auto'})},google,navigator:{geolocation:{getCurrentPosition:(ok,fail)=>{positionSuccess=ok;positionError=fail;}}},
@@ -63,6 +64,7 @@ function harness({listings=[near,far],props={},route=async()=>({}),place=null,au
     nodes:()=>treeNodes(root),
     html:()=>{settle();mapProps=null;return renderToStaticMarkup(root);},
     map:()=>{settle();renderToStaticMarkup(root);return mapProps;},
+    demo:()=>{settle();return treeNodes(root).find(node=>node.type===HostPreview)?.props;},
     input(value){treeNodes(root).find(n=>n.type==='input').props.onChange({target:{value}});settle();},
     async suggest(){for(const [key,fn] of [...timers]){timers.delete(key);await fn();}settle();},
     pick(){const node=treeNodes(root).find(n=>n.props?.onClick&&treeNodes(n).some(c=>c.props?.children==='📍')&&n.type==='div');assert.ok(node,'suggestion exists');const promise=node.props.onClick();settle();return promise;},
@@ -274,12 +276,15 @@ for(const view of ['Split map and list view','List view','Map view'])for(const [
   assert.match(html,/No bookable parking spaces are available yet/);assert.match(html,/Please check back soon/);
   assert.match(html,/Become a Host/);assert.match(html,/role="status"/);
   assert.doesNotMatch(html,/No parking nearby|No parking matches|ps-browse-listing-card|Sign in to browse/);
-  assert.equal(h.map(),null,'Complete empty inventory never supplies invented map markers');
+  assert.deepEqual(h.map().listings,[],'The real background map has no invented markers');
+  assert.equal(h.map().demoMode,false);
+  assert.match(html,/Preview a sample driveway/);
 });
 
 test('device location does not replace the complete-empty inventory message with a local no-match',()=>{
   const h=harness({listings:[]});h.locate();h.position(toronto);
-  assert.match(h.html(),/Parking spaces are coming soon/);assert.doesNotMatch(h.html(),/No parking nearby/);assert.equal(h.map(),null);
+  assert.match(h.html(),/Parking spaces are coming soon/);assert.doesNotMatch(h.html(),/No parking nearby/);
+  assert.deepEqual(h.map().listings,[]);assert.deepEqual(h.map().userLoc,toronto);
 });
 
 test('Become a Host uses its existing route callback without requiring a browsing account',()=>{
@@ -289,13 +294,50 @@ test('Become a Host uses its existing route callback without requiring a browsin
   assert.equal(hosted,1);assert.equal(signedIn,0);
 });
 
+test('signed-out visitors explicitly enter and leave a separate read-only sample preview',()=>{
+  let hosted=0,signedIn=0;
+  const h=harness({listings:[],props:{user:null,onHostClick:()=>hosted++,onRequestSignIn:()=>signedIn++}});
+  assert.equal(h.demo(),undefined);
+  const entry=h.nodes().find(node=>node.type==='button'&&node.props.children==='Preview a sample driveway');
+  let focused=0;entry.ref.current={focus:()=>focused++};
+  entry.props.onClick();h.render();
+  const preview=h.demo();assert.ok(preview);assert.equal(typeof preview.MapComponent,'function');
+  assert.match(h.html(),/host-demo-preview/);assert.equal(h.map(),null);
+  assert.equal(h.nodes().some(node=>node.props?.listing),false,'Examples never enter the real detail component');
+  preview.onHostClick();assert.equal(hosted,1);assert.equal(signedIn,0);
+  preview.onClose();h.render();
+  assert.equal(h.demo(),undefined);assert.deepEqual(h.map().listings,[]);
+  assert.equal(focused,1);assert.equal(signedIn,0);assert.deepEqual(h.routesCalled,[]);
+});
+
+test('returning from a sample preview preserves the real empty map destination',()=>{
+  const h=harness({listings:[],props:{initialQuery:'Toronto',initialLocation:toronto}});
+  h.chooseView('Map view');
+  h.nodes().find(node=>node.type==='button'&&node.props.children==='Preview a sample driveway').props.onClick();h.render();
+  h.demo().onClose();h.render();
+  assert.deepEqual(h.map().userLoc,toronto);assert.deepEqual(h.map().listings,[]);
+  assert.equal(h.map().demoMode,false);assert.deepEqual(h.routesCalled,[]);
+});
+
+test('genuine inventory arriving during a preview resumes real parking without mixing examples',()=>{
+  const h=harness({listings:[]});
+  h.nodes().find(node=>node.type==='button'&&node.props.children==='Preview a sample driveway').props.onClick();h.render();
+  assert.ok(h.demo());
+  h.inventory({listings:[near]});
+  assert.equal(h.demo(),undefined);assert.deepEqual(h.map().listings.map(row=>row.id),[near.id]);
+  assert.doesNotMatch(h.html(),/host-demo-preview|example-driveway-|Preview a sample driveway/);
+  h.inventory({listings:[]});assert.equal(h.demo(),undefined,'An old preview cannot reopen when live inventory changes');
+});
+
 test('empty loading and failed requests retain their separate states and a working retry',()=>{
   const props={initialQuery:'Toronto',initialLocation:toronto};
   const loading=harness({listings:[],listingLoading:true,props});
   assert.match(loading.html(),/Loading available driveways/);assert.doesNotMatch(loading.html(),/Parking spaces are coming soon/);
+  assert.doesNotMatch(loading.html(),/Preview a sample driveway/);
   const error=harness({listings:[],listingError:'Connection interrupted. Please retry.',props});
   assert.match(error.html(),/Driveways couldn&#x27;t be loaded/);assert.match(error.html(),/Connection interrupted/);assert.match(error.html(),/role="alert"/);
   assert.doesNotMatch(error.html(),/Parking spaces are coming soon/);
+  assert.doesNotMatch(error.html(),/Preview a sample driveway/);
   error.nodes().find(node=>node.props?.children==='Try again').props.onClick();assert.equal(error.refreshCount(),1);
 });
 
