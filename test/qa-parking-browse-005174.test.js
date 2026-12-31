@@ -270,6 +270,7 @@ for(const view of ['Split map and list view','List view','Map view'])for(const [
   const h=harness({listings:[],props});h.chooseView(view);
   const html=h.html();
   assert.match(html,/Parking spaces are coming soon/);assert.match(html,/welcoming our first Hosts/);
+  assert.match(html,/src="\/icons\/icon-192x192\.png"/);assert.doesNotMatch(html,/🅿️/);
   assert.match(html,/No bookable parking spaces are available yet/);assert.match(html,/Please check back soon/);
   assert.match(html,/Become a Host/);assert.match(html,/role="status"/);
   assert.doesNotMatch(html,/No parking nearby|No parking matches|ps-browse-listing-card|Sign in to browse/);

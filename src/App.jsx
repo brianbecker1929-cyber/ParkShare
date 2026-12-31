@@ -3408,16 +3408,17 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
 
   if (selectedListing) return <ListingDetail key={selectedListing.id} onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
 
+  const parkingStatusIcon = <img src="/icons/icon-192x192.png" alt="" width={56} height={56} style={{ display: "block", margin: "0 auto", objectFit: "contain" }} />;
   const browseStatus = listingsLoading
     ? { kind: "loading", icon: "⏳", title: "Loading available driveways…", message: "We're checking MyParkShare for nearby parking." }
     : listingsError
     ? { kind: "error", icon: "⚠️", title: "Driveways couldn't be loaded", message: listingsError }
     : inventoryEmpty
-    ? { kind: "empty", icon: "🅿️", title: "Parking spaces are coming soon", message: "We're welcoming our first Hosts. No bookable parking spaces are available yet. Please check back soon." }
+    ? { kind: "empty", icon: parkingStatusIcon, title: "Parking spaces are coming soon", message: "We're welcoming our first Hosts. No bookable parking spaces are available yet. Please check back soon." }
     : resolvingDestination
     ? { kind: "destination", icon: "⏳", title: "Finding your destination…", message: "We're checking MyParkShare for nearby parking." }
     : allListings.length === 0 && hasMore
-    ? { kind: "more", icon: "🅿️", title: "More parking to explore", message: "Load more parking to continue checking available spaces." }
+    ? { kind: "more", icon: parkingStatusIcon, title: "More parking to explore", message: "Load more parking to continue checking available spaces." }
     : null;
 
   return (
