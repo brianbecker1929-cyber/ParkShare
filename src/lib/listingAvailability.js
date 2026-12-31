@@ -143,8 +143,11 @@ function isMinuteInsideWindows(minuteOfDay, windows = []) {
   });
 }
 
+const localFormatters = new Map();
 function localParts(date, timezone) {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
+  if (!localFormatters.has(timezone)) {
+    if (localFormatters.size >= 32) localFormatters.delete(localFormatters.keys().next().value);
+    localFormatters.set(timezone,new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
     year: "numeric",
     month: "2-digit",
@@ -153,7 +156,9 @@ function localParts(date, timezone) {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  });
+    }));
+  }
+  const formatter = localFormatters.get(timezone);
   const parts = Object.fromEntries(formatter.formatToParts(date).filter(part => part.type !== "literal").map(part => [part.type, part.value]));
   return {
     date: `${parts.year}-${parts.month}-${parts.day}`,
@@ -219,11 +224,12 @@ export function isListingAvailableForWindow(input, startValue, endValue, propert
   const end = new Date(endValue);
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return false;
 
-  // Booking and Host schedule inputs are on 15-minute boundaries. Checking
-  // every five minutes plus the final instant avoids accepting a window that
-  // crosses a closed period or an exception boundary.
-  const stepMs = 5 * 60 * 1000;
-  for (let cursor = start.getTime(); cursor < end.getTime(); cursor += stepMs) {
+  // Host hours may use any minute, including a closure shorter than five
+  // minutes. Check every minute boundary and both endpoints, reusing the zone
+  // formatter so a month-long window remains bounded and inexpensive.
+  if (end-start > 32*24*3600_000 || !isInstantAvailable(availability,start)) return false;
+  const stepMs = 60 * 1000;
+  for (let cursor = Math.floor(start.getTime()/stepMs)*stepMs+stepMs; cursor < end.getTime(); cursor += stepMs) {
     if (!isInstantAvailable(availability, new Date(cursor))) return false;
   }
   return isInstantAvailable(availability, new Date(end.getTime() - 1));

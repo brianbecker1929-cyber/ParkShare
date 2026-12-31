@@ -426,7 +426,15 @@ button, input, select, textarea { font: inherit; }
 .ps-host-earn-factors span { font-size: 21px; margin-bottom: 6px; }
 .ps-host-earn-factors strong { color: #0E1B2E; font-size: 12.5px; margin-bottom: 4px; }
 .ps-host-earn-factors small { color: #71695A; font-size: 10.5px; line-height: 1.4; }
-.ps-host-earn-transition { margin-bottom: 18px !important; }
+.ps-host-earn-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.ps-host-earn-copy,
+.ps-host-earn-calculator-column { min-width: 0; }
+.ps-host-earn-transition { margin-bottom: 0 !important; }
 .ps-host-card-icon { font-size: 20px; line-height: 1; margin-bottom: 8px; }
 .ps-host-control-grid,
 .ps-host-flexible-grid,
@@ -591,12 +599,12 @@ button, input, select, textarea { font: inherit; }
   .ps-host-great { box-shadow: 0 12px 28px rgba(14,27,46,.10); }
   .ps-host-value > * { max-width: 780px; }
 
-  .ps-host-earn { padding: 18px 0 12px; }
+  .ps-host-earn { padding: 0; }
   .ps-host-earn-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(380px, .92fr);
     gap: 42px;
-    align-items: center;
+    align-items: start;
   }
   .ps-host-earn-copy { min-width: 0; }
   .ps-host-calculator {
@@ -701,7 +709,8 @@ button, input, select, textarea { font: inherit; }
   .ps-host-intro p { line-height: 1.65 !important; }
 
   .ps-host-content > section { margin-bottom: 40px !important; }
-  .ps-host-value { margin-bottom: 40px !important; }
+  .ps-host-content > .ps-host-value,
+  .ps-host-content > .ps-host-earn { margin-bottom: 24px !important; }
 
   .ps-host-earn-factors {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -742,7 +751,8 @@ button, input, select, textarea { font: inherit; }
 }
 
 @media (min-width: 820px) and (max-width: 1050px) {
-  .ps-host-earn-layout { grid-template-columns: minmax(0, 1fr) minmax(350px, .95fr); gap: 26px; }
+  .ps-host-earn-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .ps-host-earn-calculator-column { width: min(100%, 640px); justify-self: center; }
 }
 
 /* Host page closing sections ------------------------------------------------ */
@@ -9862,3 +9872,53 @@ div:has(> button[aria-label="ParkShare help"])
 .ps-browse-bookability-note { display: block; color: #0E1B2E; font-size: 12px; font-weight: 700; margin-top: 6px; }
 .ps-listing-bookability-notice { padding: 14px; margin-bottom: 14px; border: 1px solid #A77D00; border-radius: 10px; background: #FFF8E1; color: #0E1B2E; }
 .ps-listing-bookability-notice p { margin: 6px 0; font-size: 13px; line-height: 1.5; }
+
+/* Saved-listing pricing controls. */
+.ps-host-pricing-fields {border:0;padding:0;margin:0;min-width:0;color:#0E1B2E;font-family:'Poppins',sans-serif}
+.ps-host-pricing-fields legend {font-size:15px;font-weight:800;margin-bottom:6px}
+.ps-host-pricing-fields p {font-size:11px;line-height:1.65;margin:6px 0 12px}
+.ps-host-pricing-fields .ps-pricing-rates {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ps-host-pricing-fields .ps-pricing-rate {padding:12px;background:#FAF7F0;border:1.5px solid #E3DDC9;border-radius:12px;min-width:0}
+.ps-host-pricing-fields .ps-pricing-rate.is-enabled {border-color:#0E1B2E;background:#FFF8E1}
+.ps-host-pricing-fields .ps-pricing-rate-toggle {display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:13px;font-weight:700;gap:6px;cursor:pointer}
+.ps-host-pricing-fields .ps-pricing-rate-toggle input {width:21px;height:21px;accent-color:#0E1B2E}
+.ps-host-pricing-fields .ps-pricing-switch {display:none}
+.ps-host-pricing-fields .ps-pricing-field-label {display:block;font-size:10px;font-weight:600;margin:8px 0 4px}
+.ps-host-pricing-fields .ps-pricing-money-input {display:flex;align-items:center;gap:5px;background:white;border:1px solid #0E1B2E;border-radius:8px;padding:0 8px;min-width:0}
+.ps-host-pricing-fields .ps-pricing-money-input input {font:700 17px 'Poppins',sans-serif;min-width:0;width:100%;min-height:44px;border:0;background:transparent;color:#0E1B2E}
+.ps-host-pricing-fields .ps-pricing-rate-unit,.ps-host-pricing-fields .ps-pricing-off-label {font-size:10px;color:#71695A}
+.ps-host-pricing-fields .ps-pricing-field-error {color:#C53030;font-size:11px}
+.ps-host-pricing-fields input:focus-visible {outline:3px solid #FFC107;outline-offset:2px}
+@supports (grid-template-rows: subgrid) {
+  .ps-host-pricing-fields .ps-pricing-rate {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+}
+@media(max-width:360px){.ps-host-pricing-fields .ps-pricing-rates{grid-template-columns:minmax(0,1fr)}}
+/* Dates and immutable receipts share the existing navy/amber booking style. */
+.ps-search-dates { margin: 6px 0 9px; color: #0E1B2E; font-size: 12px; }
+.ps-search-dates summary, .ps-booking-pricing summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.ps-search-date-fields { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.ps-search-date-fields label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; flex: 1 1 195px; }
+.ps-search-date-fields input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; border: 1px solid #E3DDC9; border-radius: 8px; padding: 8px; background: #FAF7F0; color: #0E1B2E; font: inherit; }
+.ps-search-date-fields button { min-height: 44px; border: 1px solid #0E1B2E; border-radius: 8px; padding: 8px 12px; background: #FFC107; color: #0E1B2E; font: inherit; font-weight: 700; cursor: pointer; }
+.ps-search-dates p { margin: 6px 0; font-size: 11px; }
+.ps-search-dates [role="alert"] { color: #C53030; }
+.ps-listing-rate-summary, .ps-search-quote-note { font-size: 10px; color: #71695A; overflow-wrap: anywhere; }
+.ps-booking-pricing { margin: 10px 0; padding: 8px 12px; border: 1px solid #E3DDC9; border-radius: 9px; color: #0E1B2E; background: #FAF7F0; font-size: 12px; }
+.ps-booking-pricing dl { margin: 8px 0; }
+.ps-booking-pricing dl > div { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0; }
+.ps-booking-pricing dt { overflow-wrap: anywhere; }
+.ps-booking-pricing dd { margin: 0; white-space: nowrap; font-weight: 600; }
+.ps-booking-pricing p { color: #71695A; font-size: 11px; line-height: 1.5; }
+
+/* Keep the host contact action and booking shortcuts usable on narrow phones. */
+.ps-listing-host-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.ps-listing-host-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ps-listing-host-copy { min-width: 0; overflow-wrap: anywhere; }
+.ps-listing-host-row > button { min-height: 44px; white-space: nowrap; }
+.ps-booking-length-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.ps-booking-length-options > button { width: 100%; min-width: 0; white-space: nowrap; }

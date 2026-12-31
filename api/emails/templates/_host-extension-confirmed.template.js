@@ -2,7 +2,7 @@ import { bookingTicketTemplate } from "./_booking-ticket.template.js";
 export default bookingTicketTemplate({
   header: "extension",
   title: "Parking extended", accent: "confirmed!", preheader: "Your Driver added [ADDED_TIME]. New departure: [NEW_END_TIME].",
-  name: "[HOST_NAME]", message: "[DRIVER_NAME] has paid for extra time in your driveway.",
+  name: "[HOST_NAME]", message: "[HOST_EXTENSION_PAYMENT_MESSAGE]",
   status: "Parking extension confirmed", reference: "Reservation #[CONFIRMATION_NUMBER]",
   addressLabel: "Your property",
   portrait: "[HOST_PORTRAIT_URL]", portraitAlt: "William supporting MyParkShare Hosts",

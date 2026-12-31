@@ -6,8 +6,8 @@ import {formatBookingEmailTimes} from '../api/_booking-email-times.js';
 import {deriveEmailSpotStates} from '../api/_driveway-image.js';
 import {buildEmailPayload, extensionConfirmedHtml, hostExtensionConfirmedHtml} from '../api/_email.js';
 
-const source = await readFile(new URL('../api/stripe-webhook.js', import.meta.url), 'utf8');
-const code = source.slice(source.indexOf('async function sendExtensionConfirmedEmail('), source.indexOf('async function sendBookingConfirmationEmail('));
+const source = await readFile(new URL('../api/_extension-confirmation.js', import.meta.url), 'utf8');
+const code = source.slice(source.indexOf('export async function sendExtensionReceipt(')).replace('export async function sendExtensionReceipt(', 'async function sendExtensionConfirmedEmail(');
 function harness({hostEmail = 'host@example.invalid', hostError = false, missingListing = false, missingDriver = false, missingBooking = false, failAudience = null, halfHour = false, imageFailure = false} = {}) {
   const sent = [], reads = [], errors = [];
   const booking = {id:42, listing_id:7, renter_id:'driver', hours:2, paid_at:'2026-10-21T13:00:00Z', spot_label:'H', property_time_zone:'America/Toronto', vehicle_make:'Honda', vehicle_model:'Civic', vehicle_colour:'Blue', license_plate:'QA 116'};

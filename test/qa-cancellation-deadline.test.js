@@ -1,3 +1,4 @@
+import * as bookingCancellation from '../src/lib/bookingCancellation.js';
 import {CANCELLATION_REASONS} from '../src/lib/cancellationReasons.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -13,14 +14,14 @@ const begin=source.indexOf('function CancellationModal(');
 const code=source.slice(begin,source.indexOf('function MyBookingsView(',begin));
 const compiled=await transform(code,{loader:'jsx'});
 const nodes=node=>!React.isValidElement(node)?[]:[node,...React.Children.toArray(node.props.children).flatMap(nodes)];
-function modal({deadline=1000,busy=false,actor='driver',error='',reasonCode}={}){
+function modal({deadline=1000,busy=false,actor='driver',error='',reasonCode,cancellationPolicyVersion}={}){
   let now=999;
   let stateSlot=0;
-  const values={React,CANCELLATION_REASONS,useEffect:()=>{},useState:initial=>[(stateSlot++%2===0?(reasonCode??(actor==='host'?'host_unavailable':'driver_plans')):'') ,()=>{}],C:{navy:'#000',muted:'#777',red:'#c00'},Modal:({children})=>React.createElement('section',null,children),
+  const values={...bookingCancellation,React,CANCELLATION_REASONS,useEffect:()=>{},useState:initial=>[(stateSlot++%2===0?(reasonCode??(actor==='host'?'host_unavailable':'driver_plans')):'') ,()=>{}],C:{navy:'#000',muted:'#777',red:'#c00'},Modal:({children})=>React.createElement('section',null,children),
     Btn:({children,onClick,disabled})=>React.createElement('button',{type:'button',onClick,disabled},children),
     cancellationDeadlineError:value=>cancellationDeadlineError(value,now)};
   const View=new Function(...Object.keys(values),compiled.code+';return CancellationModal;')(...Object.values(values));
-  const props={title:'Cancel fixture booking?',actor,busy,error,cancellationDeadline:deadline,onClose:()=>{},onConfirm:()=>{}};
+  const props={title:'Cancel fixture booking?',actor,busy,error,cancellationDeadline:deadline,cancellationPolicyVersion,onClose:()=>{},onConfirm:()=>{}};
   const tree=()=>{stateSlot=0;return View(props);};
   return {setTime:value=>{now=value;},html:()=>renderToStaticMarkup(tree()),button:label=>nodes(tree()).find(n=>n.props.children===label)};
 }
@@ -53,7 +54,7 @@ test('a previously sent cancellation stays pending rather than reporting expiry 
 });
 test('Host confirmation without a Driver deadline preserves the original refund guidance',()=>{
   let slot=0;
-  const values={React,CANCELLATION_REASONS,useEffect:()=>{},useState:()=>[slot++===0?'host_unavailable':'',()=>{}],C:{navy:'#000',muted:'#777',red:'#c00'},Modal:({children})=>React.createElement('section',null,children),Btn:({children})=>React.createElement('button',null,children),cancellationDeadlineError};
+  const values={...bookingCancellation,React,CANCELLATION_REASONS,useEffect:()=>{},useState:()=>[slot++===0?'host_unavailable':'',()=>{}],C:{navy:'#000',muted:'#777',red:'#c00'},Modal:({children})=>React.createElement('section',null,children),Btn:({children})=>React.createElement('button',null,children),cancellationDeadlineError};
   const View=new Function(...Object.keys(values),compiled.code+';return CancellationModal;')(...Object.values(values));
   const html=renderToStaticMarkup(View({actor:'host',busy:false,onClose:()=>{},onConfirm:()=>{}}));assert.match(html,/Driver will receive a full refund/);assert.doesNotMatch(html,/Contact support/);
 });
@@ -62,7 +63,7 @@ function liveModal({deadline=1000,busy=false,actor='driver'}={}) {
   let now=900, cursor=0, dirty=false, result, nextTimer=0;
   const slots=[], effects=[], timers=new Map(), listeners=new Map();
   const listen=(kind,fn)=>listeners.set(kind,fn), unlisten=kind=>listeners.delete(kind);
-  const values={React,CANCELLATION_REASONS,C:{navy:'#000',muted:'#777',red:'#c00'},
+  const values={...bookingCancellation,React,CANCELLATION_REASONS,C:{navy:'#000',muted:'#777',red:'#c00'},
     Date:{now:()=>now},cancellationDeadlineError:(value)=>cancellationDeadlineError(value,now),
     Modal:({children})=>React.createElement('section',null,children),Btn:({children,disabled})=>React.createElement('button',{disabled},children),
     window:{setTimeout:(fn,delay)=>{timers.set(++nextTimer,{fn,at:now+delay});return nextTimer;},clearTimeout:id=>timers.delete(id),addEventListener:listen,removeEventListener:unlisten},
@@ -130,4 +131,18 @@ test('access report excludes card-refund timing and keeps the support-review act
 
 test('ordinary Driver and Host cancellation dialogs retain card-refund timing',()=>{
   for(const actor of ['driver','host'])assert.match(modal({actor}).html(),/Stripe usually returns card refunds within 5–10 business days/);
+});
+
+
+test('the long-stay dialog displays its accepted 24-hour terms and expires at that saved deadline',()=>{
+ const h=modal({cancellationPolicyVersion:bookingCancellation.LONG_STAY_CANCELLATION_POLICY});
+ assert.match(h.html(),/at least 24 hours/);assert.doesNotMatch(h.html(),/one hour/);
+ h.setTime(1001);assert.equal(h.button('Confirm cancellation').props.disabled,true);
+ assert.match(h.html(),/24 hours of notice/);assert.doesNotMatch(h.html(),/receive a full refund/);
+});
+
+test('the cancellation dialog never promises a refund for unknown accepted terms',()=>{
+ const h=modal({cancellationPolicyVersion:'unknown'});
+ assert.equal(h.button('Confirm cancellation').props.disabled,true);
+ assert.match(h.html(),/support review/);assert.doesNotMatch(h.html(),/null|receive a full refund/);
 });

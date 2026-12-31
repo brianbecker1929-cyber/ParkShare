@@ -3,7 +3,8 @@
 import {normalizeBookingStatus} from './bookingReadiness.js';
 import {publicDrivewayPhotoUrl} from './publicListings.js';
 import {LISTING_FEATURE_OPTIONS} from './listingSettings.js';
-export const PUBLIC_DISCOVERY_COLUMNS = "id,title,address,features,lat,lng";
+import {listingTariff} from './listingPricing.js';
+export const PUBLIC_DISCOVERY_COLUMNS = "id,title,address,features,lat,lng,pricing_tariff";
 
 export function publicParkingCoordinate(value, limit) {
   if (value === null || value === undefined || value === "") return null;
@@ -22,6 +23,7 @@ export function publicDiscoveryListing(listing, reviews = []) {
     title: typeof listing.title === 'string' && listing.title.trim() ? listing.title.slice(0,200) : "Parking space",
     address: typeof listing.address === 'string' ? listing.address.slice(0,1000) : "",
     price: Number.isFinite(Number(listing.price)) ? Number(listing.price) : 0,
+    ...(listing.pricing_tariff ? {pricingTariff:listingTariff(listing)} : {}),
     spaces: Number.isSafeInteger(Number(listing.spaces)) && Number(listing.spaces) > 0 ? Number(listing.spaces) : 1,
     features: Array.isArray(listing.features) ? LISTING_FEATURE_OPTIONS.filter(feature => listing.features.includes(feature)) : [],
     description: "",

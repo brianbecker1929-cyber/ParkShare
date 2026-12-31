@@ -10,6 +10,7 @@ import {normaliseVehicleType} from "../src/lib/vehicleTypes.js";
 
 const bookingColumns = [
   "id","listing_id","renter_id","hours","total","status","paid_at","application_state",
+  "pricing_quote","accepted_pricing_quote","cancellation_policy_version",
   // Keep the canonical instant/zone through the privacy-safe projection:
   // omitting them makes both dashboards reinterpret Toronto local time as UTC.
   "booking_date","start_hour","scheduled_starts_at","property_time_zone",
@@ -22,7 +23,7 @@ const bookingColumns = [
   "stripe_checkout_session_id",
 ].join(",");
 
-const listingColumns = "id,host_id,title,address,price,description,features,spaces,spots,lat,lng,time_zone,availability,is_paused";
+const listingColumns = "id,host_id,title,address,price,pricing_tariff,description,features,spaces,spots,lat,lng,time_zone,availability,is_paused";
 
 function publicBookingShape(row, listing, participantName, fullLocation, historicalTitle = false) {
   const { stripe_checkout_session_id, ...safeBooking } = row;

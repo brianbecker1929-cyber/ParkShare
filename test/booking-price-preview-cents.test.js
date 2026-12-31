@@ -20,7 +20,7 @@ test("scheduled fractional hours and cent-level rates match server checkout", ()
 test("Driver pricing preview and review modal both use server integer cents", async () => {
   const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /import \{ calculateBookingAmounts \} from "\.\.\/api\/_booking-rules\.js";/);
-  assert.match(app, /const \{ subtotalCents, serviceFeeCents, totalCents \} = calculateBookingAmounts\(listing\.price, hours\)/);
-  assert.match(app, /\{money\(calculateBookingAmounts\(listing\.price, hours\)\.totalCents \/ 100\)\}/);
+  assert.match(app, /const \{ subtotalCents, serviceFeeCents, totalCents \} = pricingQuote \|\| calculateBookingAmounts\(listing\.price, hours\)/);
+  assert.match(app, /\{money\(\(pricingQuote \|\| calculateBookingAmounts\(listing\.price, hours\)\)\.totalCents \/ 100\)\}/);
   assert.doesNotMatch(app, /money\(Math\.round\(listing\.price \* hours \* 1\.15\)\)/);
 });

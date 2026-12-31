@@ -1,3 +1,5 @@
+import * as bookingCancellation from '../src/lib/bookingCancellation.js';
+import {listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension} from '../src/lib/listingPricing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -11,15 +13,15 @@ const ready={details_submitted:true,charges_enabled:true,payouts_enabled:true};
 function fixture(kind,account=ready,{lookupFails=false,connected=true,paused=false,holdPaused=false}={}){
   const effects=[];
   const listing={is_paused:paused,id:7,host_id:'host',title:'Synthetic parking',price:15,spaces:1,spots:[{forRent:true}],availability:null,time_zone:'America/Toronto'};
-  const booking={id:42,listing_id:7,renter_id:'driver',hours:2,status:'confirmed',paid_at:new Date(Date.now()-600000).toISOString(),spot_label:'A'};
+  const booking={id:42,listing_id:7,renter_id:'driver',hours:2,subtotal:30,status:'confirmed',paid_at:new Date(Date.now()-600000).toISOString(),spot_label:'A'};
   // Deliberately stale-ready cache: only the live Stripe result may authorize payment.
   const host={stripe_account_id:connected?'acct_fixture':null,stripe_onboarding_complete:true,stripe_payouts_enabled:true};
   const db={from(table){const chain={select(){return chain;},eq(){return chain;},is(){return chain;},single:async()=>({data:table==='listings'?listing:table==='bookings'?booking:host,error:null}),
     update(){effects.push('write');return chain;},insert(){effects.push('write');return chain;},delete(){effects.push('write');return chain;},maybeSingle:async()=>({data:{id:'hold'},error:null}),then(resolve){resolve({data:null,error:null});}};return chain;},
-    rpc:async name=>{effects.push('hold');if(holdPaused)return {error:{code:'P0063'}};return {data:name==='create_booking_hold'?'hold':[{hold_id:'hold',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+3600000).toISOString()}],error:null};}};
+    rpc:async name=>{effects.push('hold');if(holdPaused)return {error:{code:'P0063'}};return {data:['create_booking_hold','reserve_priced_booking_hold'].includes(name)?'hold':[{hold_id:'hold',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+3600000).toISOString()}],error:null};}};
   const stripe={accounts:{retrieve:async id=>{assert.equal(id,'acct_fixture');effects.push('account_read');if(lookupFails)throw Error('Provider unavailable');return account;}},
     checkout:{sessions:{create:async()=>{effects.push('checkout');return {id:'cs_fixture',url:'https://checkout.stripe.com/synthetic',currency:'cad',amount_total:1725,adaptive_pricing:{enabled:false}};},expire:async()=>effects.push('expire')}}};
-  const values={stripe,supabaseAdmin:db,jsonMethod:()=>true,requireUser:async()=>({id:'driver',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'TEST 123'}}),getOrigin:()=>'https://qa.example.invalid',
+  const values={...bookingCancellation,listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,stripe,supabaseAdmin:db,jsonMethod:()=>true,requireUser:async()=>({id:'driver',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'TEST 123'}}),getOrigin:()=>'https://qa.example.invalid',
     getSessionWindow:b=>({start:new Date(b.paid_at),end:new Date(new Date(b.paid_at).getTime()+b.hours*3600000)}),
     calculateBookingAmounts,getBookableVehicles,validateHourlyRate,CAD_CHECKOUT_API_VERSION,requireCadCheckout,isRentableSpot:()=>true,isValidBookingDuration:()=>true,isListingAvailableForWindow:()=>true,
     resolveLocalBookingStart:()=>new Date(Date.now()+86400000),validExtensionHours:()=>true,checkAvailability:async()=>({available:true}),checkSpotAvailability:async()=>({available:true}),console:{error(){}}};

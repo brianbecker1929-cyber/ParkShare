@@ -1,3 +1,5 @@
+import {listingRateOptions,listingPricingWrite,tariffFromOptions} from '../src/lib/listingPricing.js';
+import {validatePreviewRates} from '../src/lib/parkingPricingPreview.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -22,7 +24,7 @@ function text(node){return typeof node==='string'||typeof node==='number'?String
 function harness({mapKey=''}={}){
   const state=[],refs=[],published=[];let stateCursor=0,refCursor=0;
   const journal={pending:false,publish:async()=>{published.push(true);throw Error('No real publication in this test');}};
-  const deps={submitHostApplication:()=>{},React,MAP_KEY:mapKey,C:{},supabase:{},createListingPublication:()=>journal,
+  const deps={listingRateOptions,listingPricingWrite,tariffFromOptions,validatePreviewRates,HostPricingPanel:'host-pricing',submitHostApplication:()=>{},React,MAP_KEY:mapKey,C:{},supabase:{},createListingPublication:()=>journal,
     hasListingCoordinates,changeListingAddress,validateCanadianPostalCode,AVAILABILITY_DAYS,createAvailabilityPreset,normalizeAvailability,
     formatAvailabilitySummary,hasAnyAvailability,validateHostAvailabilityExceptions,validateHourlyRate,NEW_LISTING_MAX_HOURLY_RATE_CAD,
     MAX_LISTING_PHOTOS:6,PriceTag:'price-tag',DrivewaySpotPreview:'spot-preview',Btn:'button',Badge:'span',ParkerTip:'aside',PinAdjustMap:'pin-map',SpotMapBoundary:'map-boundary',
@@ -35,7 +37,7 @@ function harness({mapKey=''}={}){
   const set=(name,value)=>{assert.ok(stateNames.includes(name),name);state[stateNames.indexOf(name)]=value;};
   const render=()=>{stateCursor=0;refCursor=0;return View({user:{id:'synthetic-host',role:'host'}});};
   render();
-  return {render,get,set,published,form:patch=>set('form',{...get('form'),...patch}),
+  return {render,get,set,published,form:patch=>set('form',{...get('form'),...patch,...(patch.price!==undefined ? {pricing:{...listingRateOptions(),hourly:{enabled:true,price:String(patch.price)}}} : {})}),
     button:label=>{const found=nodes(render(),n=>n.type==='button'&&text(n)===label)[0];assert.ok(found,`Button ${label}`);return found;},
     ready(){this.form({street:'123 Test Street',city:'Toronto',region:'Ontario',postal:'M5V 2T6',lat:43.65,lng:-79.38,
       ownershipApplicationId:'00000000-0000-4000-8000-000000000001',photos:[{name:'driveway.jpg',url:'blob:synthetic'}],price:'4'});set('zoneResult',{key:'43.65:-79.38',timeZone:'America/Toronto'});}};

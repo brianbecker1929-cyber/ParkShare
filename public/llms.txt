@@ -8,7 +8,7 @@ Review the driveway photos, full street address, map location, vehicle suitabili
 
 ## Hosts
 
-Hosts describe their parking space, set availability and hourly rates, and manage reservations through their account. Offering a space does not guarantee bookings or income.
+Hosts describe their parking space, set availability, choose hourly, daily, weekly or monthly prices, and manage reservations through their account. Offering a space does not guarantee bookings or income.
 
 ## Pricing and coverage
 

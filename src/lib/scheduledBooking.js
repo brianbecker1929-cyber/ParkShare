@@ -4,7 +4,7 @@ import {validateBookingDuration} from './bookingDuration.js';
 export function validateScheduledBooking(selection) {
   try {
     const window = resolveLocalBookingWindow(selection);
-    return {...validateBookingDuration(window.hours), window};
+    return {...validateBookingDuration(window.hours,{maximumHours:selection.maximumHours}), window};
   } catch (error) {
     return {hours: null, error: error.message || 'Choose valid times in the parking property’s time zone.', window: null};
   }
