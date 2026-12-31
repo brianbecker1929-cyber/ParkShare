@@ -948,6 +948,7 @@ function ListingsMap({ listings, selected, onSelect, onViewListing, onPreviewRou
           styles: MAP_STYLE,
           disableDefaultUI: true,
           zoomControl: true,
+          ...(withCoords.length === 0 && window.google?.maps?.ControlPosition ? { zoomControlOptions: { position: window.google.maps.ControlPosition.RIGHT_TOP } } : {}),
           clickableIcons: false,
         }}
       >

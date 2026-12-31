@@ -29,7 +29,7 @@ function harness({mobile=false,loaded=true,loadError=null,selected=null,listings
     useRef(initial){const i=ri++;return refs[i] ||= {current:initial};},
     useEffect(fn,dependencies){const i=ei++,old=effects[i];if(!old||dependencies.some((d,j)=>!Object.is(d,old.dependencies[j])))effects[i]={fn,dependencies,pending:true,cleanup:old?.cleanup};},
     useJsApiLoader:()=>({isLoaded:loaded,loadError}),
-    window:{google:{maps:{LatLngBounds:class{points=[];extend(p){this.points.push(p);}}}},matchMedia:()=>({matches:mobile}),
+    window:{google:{maps:{ControlPosition:{RIGHT_TOP:3},LatLngBounds:class{points=[];extend(p){this.points.push(p);}}}},matchMedia:()=>({matches:mobile}),
       requestAnimationFrame:fn=>{frames.set(++frame,fn);return frame;},cancelAnimationFrame:id=>frames.delete(id)},
   };
   const MapView=factory(deps);
@@ -95,6 +95,7 @@ test('a complete empty inventory renders a real Toronto basemap with no invented
   const h=harness({listings:[]});
   assert.deepEqual(h.google().center,{lat:43.6532,lng:-79.3832});
   assert.equal(h.google().zoom,13);assert.deepEqual(h.pins(),[]);
+  assert.equal(h.google().options.zoomControlOptions.position,3,'Empty-map controls stay above the welcome card');
   assert.match(h.html(),/ps-listings-map/);
   assert.doesNotMatch(h.html(),/No driveways to show on the map|View parking|View example/);
   h.ready();assert.deepEqual(h.calls,[],'An empty overview does not invent a listing camera');
