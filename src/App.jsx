@@ -4,7 +4,6 @@ import ParkingSearchDates from "./components/ParkingSearchDates.jsx";
 import BookingPricingDetails from "./components/BookingPricingDetails.jsx";
 import GuestBookingPage from "./components/GuestBookingPage.jsx";
 import HostDemoPreview from "./components/HostDemoPreview.jsx";
-import "./parkingEmptyState.css";
 import {emptyGuestCheckout,validateGuestCheckout,guestVehiclePreview} from './lib/guestCheckout.js';
 import {bookingPricingSummary} from "./lib/bookingPricingPresentation.js";
 import {parkingSearchSelection,searchParkingQuote,compareSearchParkingTotals} from "./lib/parkingSearchPricing.js";

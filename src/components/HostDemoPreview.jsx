@@ -1,6 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {HOST_DEMO_LISTINGS, HOST_DEMO_RATE_LABELS} from '../lib/hostDemoListings.js';
-import './HostDemoPreview.css';
 
 const cad = value => new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD', maximumFractionDigits: 0}).format(value);
 
