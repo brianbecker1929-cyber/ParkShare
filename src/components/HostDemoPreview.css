@@ -20,7 +20,9 @@
   position: sticky;
   top: 0;
   z-index: 25;
-  display: flex;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-areas: "icon copy back";
   align-items: center;
   gap: 12px;
   padding: 14px 24px;
@@ -28,20 +30,20 @@
   color: white;
   background: var(--demo-navy);
 }
-.ps-host-demo-banner img { flex: 0 0 40px; border-radius: 10px; }
-.ps-host-demo-banner > div { flex: 1; min-width: 0; }
-.ps-host-demo-banner strong { font-size: 15px; }
-.ps-host-demo-banner p { margin: 3px 0 0; font-size: 12px; line-height: 1.5; }
+.ps-host-demo-banner img { grid-area: icon; width: 40px; height: 40px; border-radius: 10px; }
+.ps-host-demo-banner > div { grid-area: copy; min-width: 0; }
+.ps-host-demo-banner strong { display: block; font-size: 15px; }
+.ps-host-demo-banner p { margin: 3px 0 0; font-size: 12px; line-height: 1.5; overflow-wrap: break-word; }
 .ps-host-demo-back,
 .ps-host-demo-primary { padding: 10px 15px; border-radius: 12px; font-weight: 800 !important; font-size: 12px !important; }
 .ps-host-demo-back { color: var(--demo-navy); border: 1.5px solid var(--demo-navy); background: white; }
 .ps-host-demo-primary { border: 1.5px solid var(--demo-navy); color: var(--demo-navy); background: var(--demo-amber); }
-.ps-host-demo-banner > button { flex: 0 0 auto; border-color: var(--demo-amber); }
-.ps-host-demo[data-compact="true"] .ps-host-demo-banner { padding: 6px 10px; gap: 7px; flex-wrap: nowrap; }
+.ps-host-demo-banner > button { grid-area: back; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: break-word; border-color: var(--demo-amber); }
+.ps-host-demo[data-compact="true"] .ps-host-demo-banner { grid-template-columns: minmax(0, 1fr) minmax(0, 145px); grid-template-areas: "copy back"; padding: 6px 10px; gap: 7px; }
 .ps-host-demo[data-compact="true"] .ps-host-demo-banner img,
 .ps-host-demo[data-compact="true"] .ps-host-demo-banner p { display: none; }
 .ps-host-demo[data-compact="true"] .ps-host-demo-banner strong { font-size: 11px; line-height: 1.35; }
-.ps-host-demo[data-compact="true"] .ps-host-demo-banner > button { margin: 0; min-height: 34px; max-width: 145px; padding: 5px 8px; font-size: 10px !important; }
+.ps-host-demo[data-compact="true"] .ps-host-demo-banner > button { margin: 0; min-height: 44px; max-width: 145px; padding: 5px 8px; font-size: 10px !important; }
 .ps-host-demo-intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 26px 28px; max-width: 1460px; margin: auto; }
 .ps-host-demo-intro > div { max-width: 760px; }
 .ps-host-demo-intro h1 { margin: 0 0 8px; font-size: clamp(22px, 2.8vw, 30px); line-height: 1.25; }
@@ -82,10 +84,13 @@
 .ps-host-demo-detail-pricing > .ps-host-demo-primary { width: 100%; margin-top: 14px; }
 .ps-host-demo-no-booking { display: flex; flex-direction: column; gap: 4px; background: #FFF1BB; border: 1px solid #B58700; border-radius: 10px; padding: 13px; font-size: 12px; line-height: 1.6; }
 @media (max-width: 899px) {
-  .ps-host-demo-banner { padding: 12px 16px; flex-wrap: wrap; gap: 9px; }
-  .ps-host-demo-banner > button { margin-left: 49px; }
+  .ps-host-demo-banner { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "icon copy" "back back"; padding: 12px 16px; gap: 9px; }
+  .ps-host-demo-banner > button { width: 100%; margin: 0; }
   .ps-host-demo-banner strong { font-size: 13px; }
   .ps-host-demo-banner p { font-size: 10px; }
+  .ps-host-demo[data-compact="true"] .ps-host-demo-banner { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "back"; padding: 8px 14px; gap: 6px; }
+  .ps-host-demo[data-compact="true"] .ps-host-demo-banner strong { font-size: 12px; }
+  .ps-host-demo[data-compact="true"] .ps-host-demo-banner > button { width: 100%; max-width: none; min-height: 44px; font-size: 11px !important; }
   .ps-host-demo-intro { padding: 23px 16px; align-items: flex-start; flex-direction: column; gap: 14px; }
   .ps-host-demo-explore { display: flex; flex-direction: column; gap: 16px; padding: 0 14px 24px; }
   .ps-host-demo-map { position: relative; top: auto; width: 100%; height: 390px; min-height: 390px; }
