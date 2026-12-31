@@ -2,6 +2,7 @@
 import {supabaseAdmin,jsonMethod} from './_lib.js';
 import {validId} from '../src/lib/privateListingAccess.js';
 import {publishedPhotoUrls} from './_public-listing-photo.js';
+import {isPublicListingExcluded} from './_public-inventory.js';
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
@@ -9,6 +10,7 @@ export default async function handler(req,res) {
   const id = typeof req.query?.listingId === 'string' ? validId(req.query.listingId) : null;
   if (!id) return res.status(400).end();
   try {
+    if (await isPublicListingExcluded(supabaseAdmin,id)) return res.status(404).end();
     const result = await supabaseAdmin.from('listings').select('id,host_id,img,photos').eq('id',id).maybeSingle();
     if (result.error) throw result.error;
     if (!result.data) return res.status(404).end();

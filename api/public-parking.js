@@ -2,8 +2,10 @@
 import { supabaseAdmin, jsonMethod } from "./_lib.js";
 import { PUBLIC_DISCOVERY_COLUMNS, publicDiscoveryListing } from "../src/lib/publicDiscovery.js";
 import { publicListingBookability } from './_listing-bookability.js';
+import {excludedPublicListingIds} from './_public-inventory.js';
 const PAGE_SIZE = 50;
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control','no-store');
   if (!jsonMethod(req, res, "GET")) return;
   const cursor = req.query?.cursor;
   if (cursor !== undefined && (typeof cursor !== "string" || !/^[1-9]\d*$/.test(cursor) || !Number.isSafeInteger(Number(cursor)))) {
@@ -13,7 +15,9 @@ export default async function handler(req, res) {
     const { data, error } = await supabaseAdmin.rpc("public_parking_page", { p_before_id: cursor ? Number(cursor) : null });
     if (error) throw error;
     const rows = data || [];
-    const page = rows.slice(0, PAGE_SIZE);
+    const candidatePage = rows.slice(0, PAGE_SIZE);
+    const excluded = await excludedPublicListingIds(supabaseAdmin,candidatePage.map(row=>row.id));
+    const page = candidatePage.filter(row=>!excluded.has(Number(row.id)));
     // The bounded RPC retains review aggregates and pagination. A lightweight
     // service-side lookup supplies the owner-approved exact listing locations.
     // Neither query sends raw photos, Host profiles or private notes to visitors.

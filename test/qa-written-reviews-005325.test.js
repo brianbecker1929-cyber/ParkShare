@@ -9,7 +9,12 @@ const response=()=>({code:200,headers:{},status(n){this.code=n;return this;},set
 const call=async({auth=true,method='GET',listingId='7',anonymous=false}={})=>{const res=response();await (anonymous?publicHandler:handler)({method,query:{listingId},headers:auth?{authorization:'Bearer synthetic'}:{}},res);return res;};
 before(async()=>{
  mock.method(globalThis,'fetch',async(input,options={})=>{
-  const url=new URL(typeof input==='string'?input:input.url);assert.equal(url.origin,'https://written-reviews.invalid');assert.equal(options.method||'GET','GET');requests.push(url);
+  const url=new URL(typeof input==='string'?input:input.url);assert.equal(url.origin,'https://written-reviews.invalid');requests.push(url);
+  if(url.pathname==='/rest/v1/rpc/excluded_public_listing_ids') {
+   assert.equal(options.method,'POST');
+   return Response.json([]);
+  }
+  assert.equal(options.method||'GET','GET');
   if(url.pathname==='/auth/v1/user')return Response.json({id:actor});
   if(url.pathname==='/rest/v1/listings')return Response.json({id:7,host_id:HOST});
   if(url.pathname==='/rest/v1/bookings'){

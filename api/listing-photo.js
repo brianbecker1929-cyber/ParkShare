@@ -5,6 +5,7 @@ import {supabaseAdmin,jsonMethod} from './_lib.js';
 import {validId} from '../src/lib/privateListingAccess.js';
 import {embeddedPhotoData} from '../src/lib/publicListings.js';
 import {listingPhotoStoragePath} from './_public-listing-photo.js';
+import {isPublicListingExcluded} from './_public-inventory.js';
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
@@ -14,6 +15,7 @@ export default async function handler(req,res) {
   if (!id || rawPhoto !== undefined && (typeof rawPhoto !== 'string' || !/^[0-5]$/.test(rawPhoto))) return res.status(400).end();
   const photo = Number(rawPhoto || 0);
   try {
+    if (await isPublicListingExcluded(supabaseAdmin,id)) return res.status(404).end();
     const result = await supabaseAdmin.from('listings').select(`id,host_id,${photo === 0 ? 'img,' : ''}photo:photos->${photo}`).eq('id',id).maybeSingle();
     if (result.error) throw result.error;
     const listing = result.data;

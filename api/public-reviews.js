@@ -2,12 +2,15 @@
 // fields, or user-provided free-text that can disclose a residential address.
 import { supabaseAdmin, jsonMethod } from "./_lib.js";
 import { validId } from "../src/lib/privateListingAccess.js";
+import {isPublicListingExcluded} from './_public-inventory.js';
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control','no-store');
   if (!jsonMethod(req, res, "GET")) return;
   const listingId = validId(req.query?.listingId);
   if (!listingId) return res.status(400).json({ error: "Invalid listing ID." });
   try {
+    if (await isPublicListingExcluded(supabaseAdmin,listingId)) return res.status(404).json({error:'Listing unavailable.'});
     const { data, error } = await supabaseAdmin.from("reviews")
       .select("rating,created_at").eq("listing_id", listingId)
       .order("created_at", { ascending: false }).limit(100);

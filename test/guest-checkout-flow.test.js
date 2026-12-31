@@ -1,3 +1,4 @@
+import {isPublicListingExcluded} from '../api/_public-inventory.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -21,7 +22,7 @@ const details=()=>({email:'Guest@Example.Invalid',vehicle:{...vehicle},acceptTer
 const source=(await readFile(new URL('../api/create-checkout-session.js',import.meta.url),'utf8'))
   .replace(/^import .*\n/gm,'').replace('export default async function handler','return async function handler');
 
-function fixture({enabled=true,paused=false,ready=true,authValid=true,actorFailure=null,holdFailure=null,saveFailure=false,missingHost=false,hostEmail='host@example.invalid',tariff=null}={}){
+function fixture({enabled=true,paused=false,ready=true,authValid=true,actorFailure=null,holdFailure=null,saveFailure=false,missingHost=false,excluded=false,inventoryError=false,hostEmail='host@example.invalid',tariff=null}={}){
   const calls=[],holds=[],sessions=[],saved=[],deleted=[],selections=[];
   const listing={id:7,host_id:HOST,title:'Synthetic driveway',address:'Synthetic location',price:5,spaces:2,
     spots:[{forRent:true},{forRent:true}],availability:null,time_zone:'America/Toronto',is_paused:paused,
@@ -38,11 +39,12 @@ function fixture({enabled=true,paused=false,ready=true,authValid=true,actorFailu
     return q;
   },rpc:async(name,args)=>{
     calls.push(name);
+    if(name==='excluded_public_listing_ids')return inventoryError?{error:{code:'synthetic_failure'}}:{data:excluded?[{listing_id:7}]:[],error:null};
     if(name==='scheduled_cancellation_policy_version')return {data:bookingCancellation.LONG_STAY_CANCELLATION_POLICY,error:null};
     assert.equal(name,'reserve_priced_booking_hold');holds.push(args);
     return holdFailure?{error:holdFailure}:{data:'00000000-0000-4000-8000-00000000b204',error:null};
   }};
-  const values={...bookingCancellation,listingTariff,quoteListing,sameTariff,getBookableVehicles,isRentableSpot,isValidBookingDuration,
+  const values={isPublicListingExcluded,...bookingCancellation,listingTariff,quoteListing,sameTariff,getBookableVehicles,isRentableSpot,isValidBookingDuration,
     getSessionWindow,isListingAvailableForWindow,resolveLocalBookingWindow,checkoutRateLimit,CAD_CHECKOUT_API_VERSION,requireCadCheckout,
     jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({error:'Method not allowed'});return false;},
     getOrigin:()=>ORIGIN,supabaseAdmin:db,guestCheckoutEnabled:()=>enabled,parseGuestDetails,
@@ -113,6 +115,29 @@ for(const {unit,hours,rate,subtotalCents,policy} of [
 test('guest checkout remains disabled by default until deliberately configured',async()=>{
   const f=fixture({enabled:false}),r=await f.call({body:{guest:details()}});
   assert.equal(r.code,503);assert.equal(r.body.code,'guest_disabled');assert.deepEqual(f.calls,[]);
+});
+
+test('excluded listings reject registered and guest checkout before identity, holds or Stripe reads',async()=>{
+  for (const registered of [false,true]) {
+    const f=fixture({excluded:true});
+    const r=await f.call(registered?{headers:{authorization:'Bearer valid'}}:{body:{guest:details()}});
+    assert.equal(r.code,404);assert.equal(r.body.code,'listing_unavailable');
+    assert.ok(!f.calls.includes('verify-host'));assert.ok(!f.calls.includes('create-guest'));
+    assert.equal(f.holds.length,0);assert.equal(f.sessions.length,0);assert.deepEqual(f.saved,[]);
+  }
+});
+
+test('inventory lookup outages fail closed without being reported as missing parking',async()=>{
+  const f=fixture({inventoryError:true}),r=await f.call({body:{guest:details()}});
+  assert.equal(r.code,503);assert.equal(r.body.code,'public_inventory_unavailable');
+  assert.ok(!f.calls.includes('verify-host'));assert.ok(!f.calls.includes('create-guest'));
+  assert.equal(f.holds.length,0);assert.equal(f.sessions.length,0);
+});
+
+test('an exclusion committed after checkout validation rejects the initial hold without creating a Stripe session',async()=>{
+  const f=fixture({holdFailure:{code:'P0081'}}),r=await f.call({body:{guest:details()}});
+  assert.equal(r.code,409);assert.equal(r.body.code,'listing_unavailable');
+  assert.equal(f.sessions.length,0);assert.deepEqual(f.saved,[]);
 });
 
 test('an unverified guest email neither identifies the Host nor links the guest to that account',async()=>{

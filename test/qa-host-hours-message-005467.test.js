@@ -13,7 +13,7 @@ const apiSource = (await readFile(process.env.QA_HOST_HOURS_API_SOURCE || new UR
 async function checkClosedHours(schedule) {
   let capacityReads = 0;
   const listing = { id: 7, spaces: 2, spots: [{forRent:true},{forRent:true}], availability: schedule, time_zone: 'America/Toronto' };
-  const values = {supabaseAdmin: {from:()=>({select:()=>({eq:()=>({single:async()=>({data:listing})})})})}, jsonMethod:()=>true,
+  const values = {isPublicListingExcluded:async()=>false,supabaseAdmin: {from:()=>({select:()=>({eq:()=>({single:async()=>({data:listing})})})})}, jsonMethod:()=>true,
     isValidBookingDuration, getSessionWindow, resolveLocalBookingStart, getListingSpotLayout, isListingAvailableForWindow, formatAvailabilityForDate,
     checkAvailability:()=>{capacityReads++;throw Error('A closed schedule must not query occupancy');}, checkAllSpotAvailability:()=>assert.fail('No occupancy query')};
   const handler = new Function(...Object.keys(values), apiSource)(...Object.values(values));
