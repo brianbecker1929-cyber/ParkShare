@@ -4,7 +4,8 @@ import { checkoutRateLimit } from "./_checkout-rate-limit.js";
 // POST /api/create-extend-session
 // Extends an in-progress booking through Stripe Checkout.
 
-import { checkAvailability, checkSpotAvailability, getOrigin, getSessionWindow, jsonMethod, requireUser, stripe, supabaseAdmin } from "./_lib.js";
+import {requireUser} from './_booking-actor.js';
+import { checkAvailability, checkSpotAvailability, getOrigin, getSessionWindow, jsonMethod, stripe, supabaseAdmin } from "./_lib.js";
 import { validExtensionHours } from "./_extension-safety.js";
 import { quoteBookingExtension, quoteLegacyExtension } from "../src/lib/listingPricing.js";
 import { isListingAvailableForWindow } from "../src/lib/listingAvailability.js";
@@ -139,6 +140,9 @@ export default async function handler(req, res) {
     let session;
     try {
       const origin = getOrigin(req);
+      const guestReturnScope = user.isGuest
+        ? `&guest_booking=${encodeURIComponent(booking.id)}${user.initialHoldId ? `&guest_checkout=${encodeURIComponent(user.initialHoldId)}` : ''}`
+        : '';
       session = await stripe.checkout.sessions.create({
       mode: "payment",
         adaptive_pricing: { enabled: false },
@@ -149,8 +153,8 @@ export default async function handler(req, res) {
       ],
       payment_intent_data: { application_fee_amount: serviceFeeCents, metadata },
       metadata,
-      success_url: `${origin}/?extension_success=1`,
-      cancel_url: `${origin}/?extension_cancelled=1&extension_hold=${encodeURIComponent(holdId)}`,
+      success_url: user.isGuest ? `${origin}/guest-booking?checkout=extension_returned${guestReturnScope}` : `${origin}/?extension_success=1`,
+      cancel_url: user.isGuest ? `${origin}/guest-booking?checkout=extension_cancelled${guestReturnScope}&extension_hold=${encodeURIComponent(holdId)}` : `${origin}/?extension_cancelled=1&extension_hold=${encodeURIComponent(holdId)}`,
       expires_at: Math.floor(holdExpiresAt.getTime() / 1000),
     }, { stripeAccount: host.stripe_account_id, apiVersion: CAD_CHECKOUT_API_VERSION });
       requireCadCheckout(session, totalCents);

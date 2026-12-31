@@ -1,3 +1,5 @@
+import {resolveBookingRecipient} from './_guest-booking.js';
+import {guestBookingEmailLinks} from './_guest-email.js';
 // GET /api/send-reminders — authenticated Vercel Cron, once per minute.
 // Halfway and 15-minute ending reminders use canonical session times.
 // Delivery snapshots, leases and provider idempotency live in
@@ -114,11 +116,15 @@ async function sendReminder(booking, kind) {
     .eq("id", booking.listing_id)
     .single();
   if (listingError || !listing) throw new Error("Reminder listing could not be loaded");
-  const { data: renter, error: renterError } = await supabaseAdmin
+  let { data: renter, error: renterError } = await supabaseAdmin
     .from("profiles")
     .select("name, email")
     .eq("id", booking.renter_id)
     .single();
+  if (!renter && (!renterError || renterError.code === 'PGRST116')) {
+    renter = await resolveBookingRecipient(supabaseAdmin,booking.renter_id);
+    if (renter?.isGuest) renterError = null;
+  }
   if (renterError || !renter?.email) throw new Error("Reminder Driver email is missing");
 
   const nowDate = new Date();
@@ -196,7 +202,8 @@ async function sendReminder(booking, kind) {
   const subject = isHalfway
     ? "Halfway through your parking session"
     : "Your parking session ends soon";
-  const html = isHalfway ? halfwayReminderHtml(commonFields) : endingReminderHtml(commonFields);
+  const driverFields = {...commonFields,...(renter?.isGuest ? guestBookingEmailLinks(renter) : {})};
+  const html = isHalfway ? halfwayReminderHtml(driverFields) : endingReminderHtml(driverFields);
   return deliverReminder(supabaseAdmin, booking, kind,
     { to: renter.email, subject, html, attachments });
 }

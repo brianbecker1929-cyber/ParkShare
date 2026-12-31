@@ -60,7 +60,8 @@ test("SpotPicker renders the selected primary vehicle immediately without generi
   const app=await read("../src/App.jsx");
   const listing=app.slice(app.indexOf("function ListingDetail("),app.indexOf("function DrivewayFrame("));
   const picker=app.slice(app.indexOf("function SpotPicker("),app.indexOf("// Read-only booking view shared"));
-  assert.match(listing,/const \[selectedVehicleId, setSelectedVehicleId\] = useState\(""\)/);
+  assert.match(listing,/const \[savedVehicleId, setSelectedVehicleId\] = useState\(""\)/);
+  assert.match(listing,/const selectedVehicleId=guestMode && !user \? 'guest-checkout' : savedVehicleId/,'Registered drivers retain their selected saved vehicle');
   assert.match(listing,/const defaultVehicle = existingVehicle/);
   assert.match(listing,/bookableVehicles\.find\(vehicle => vehicle\.id === "primary"\)/);
   assert.match(listing,/if \(!existingVehicle && defaultVehicle\) setSelectedVehicleId\(defaultVehicle\.id\)/);

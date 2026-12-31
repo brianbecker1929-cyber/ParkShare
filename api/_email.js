@@ -104,8 +104,10 @@ export function messageNotificationHtml({bookingId} = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>New MyParkShare message</title></head><body style="font-family:Arial,sans-serif;color:#0E1B2E;background:#FAF7F0;padding:24px"><main style="max-width:560px;margin:auto;background:#fff;padding:24px"><h1 style="font-size:24px">New MyParkShare message</h1><p>You have a new message on MyParkShare.</p><p><a href="${href}" style="color:#0E1B2E;font-weight:bold">Open your messages</a></p><p>Sign in to read and reply securely. The message is available in your MyParkShare account.</p><p style="font-size:12px">This is an automatic notification. Replies to this email are not monitored.</p></main></body></html>`;
 }
 
-function renderEnvironmentEmail(template, variables) {
-  const html = fillTemplate(template, variables);
+function renderEnvironmentEmail(template, variables, guest = false, contactOnly = false) {
+  let scopedTemplate = guest ? template.replace(/<!--ps-message-action-->[\s\S]*?<!--\/ps-message-action-->/g, "") : template;
+  if (contactOnly) scopedTemplate = scopedTemplate.replace(/>(?:View Booking|Add More Time|Add Additional Time)<\/a>/g,'>Contact support</a>');
+  const html = fillTemplate(scopedTemplate, variables);
   const origin = emailOrigin();
   if (origin === LIVE_EMAIL_ORIGIN) return html;
   // Apply to footer CTA, booking/extension/reminder buttons, host dashboard,
@@ -198,7 +200,7 @@ function driverTicketFields(args) {
     DIRECTIONS_URL: e(actionUrl(args.directionsUrl)),
     MANAGE_RESERVATION_URL: e(actionUrl(args.manageReservationUrl)),
     EXTEND_URL: e(actionUrl(args.extendUrl)),
-    MESSAGE_URL: e(bookingMessageUrl(args)),
+    MESSAGE_URL: e(args.guest ? actionUrl(args.manageReservationUrl) : bookingMessageUrl(args)),
   };
 }
 
@@ -231,19 +233,19 @@ export function hostBookingNotificationHtml(args) {
     SPOT_MAP_BLOCK: mapBlock(args, `Top-down diagram showing the ${colour} ${car} in ${label}`),
     HOST_DASHBOARD_URL: "https://www.myparkshare.ca/host-dashboard",
     MESSAGE_URL: e(bookingMessageUrl(args)),
-  });
+  },args.guestRenter === true);
 }
 export function confirmationEmailHtml(args) {
-  return renderEnvironmentEmail(confirmationTemplate, driverTicketFields(args));
+  return renderEnvironmentEmail(confirmationTemplate, driverTicketFields(args),args.guest === true,args.guestAccessUnavailable === true);
 }
 export function halfwayReminderHtml(args) {
-  return renderEnvironmentEmail(halfwayReminderTemplate, driverTicketFields(args));
+  return renderEnvironmentEmail(halfwayReminderTemplate, driverTicketFields(args),args.guest === true,args.guestAccessUnavailable === true);
 }
 export function endingReminderHtml(args) {
-  return renderEnvironmentEmail(endingReminderTemplate, driverTicketFields(args));
+  return renderEnvironmentEmail(endingReminderTemplate, driverTicketFields(args),args.guest === true,args.guestAccessUnavailable === true);
 }
 export function extensionConfirmedHtml(args) {
-  return renderEnvironmentEmail(extensionConfirmedTemplate, driverTicketFields(args));
+  return renderEnvironmentEmail(extensionConfirmedTemplate, driverTicketFields(args),args.guest === true,args.guestAccessUnavailable === true);
 }
 
 export function hostExtensionConfirmedHtml(args) {
@@ -253,7 +255,7 @@ export function hostExtensionConfirmedHtml(args) {
     DRIVER_NAME: escapeBookingHtml(args.driverName || "MyParkShare Driver"),
     HOST_PORTRAIT_URL: escapeBookingHtml(portraitUrl(args, true)),
     HOST_DASHBOARD_URL: "https://www.myparkshare.ca/host-dashboard",
-  });
+  },args.guestRenter === true);
 }
 
 export function refundConfirmedHtml(args) {
@@ -284,8 +286,8 @@ export function refundConfirmedHtml(args) {
     PAYMENT_NOTE: e(host
       ? "The amount above is the customer refund, not a Host payout statement. Other charges are separate. Check Transactions for the reconciled earnings."
       : "The refund is returning to the original payment method. Your bank determines when it appears. This receipt covers only the refund above; other charges, including paid extensions, are separate."),
-    BOOKING_URL: args.rejected ? "https://www.myparkshare.ca/transactions" : host ? "https://www.myparkshare.ca/host-dashboard" : "https://www.myparkshare.ca/my-bookings",
-    BOOKING_ACTION_LABEL: args.rejected ? "View Transactions" : "View Booking",
+    BOOKING_URL: !host && args.guest ? e(actionUrl(args.manageReservationUrl)) : args.rejected ? "https://www.myparkshare.ca/transactions" : host ? "https://www.myparkshare.ca/host-dashboard" : "https://www.myparkshare.ca/my-bookings",
+    BOOKING_ACTION_LABEL: !host && args.guestAccessUnavailable ? "Contact support" : !host && args.guest ? "Manage Guest Booking" : args.rejected ? "View Transactions" : "View Booking",
     SUPPORT_EMAIL: e(args.supportEmail),
   });
 }

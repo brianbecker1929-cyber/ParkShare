@@ -71,6 +71,8 @@
     }
   ],
   "rewrites": [
+    {"source":"/guest-booking","destination":"/guest-booking/index.html"},
+    {"source":"/guest-booking/","destination":"/guest-booking/index.html"},
     {
       "source": "/driveway-template.png",
       "destination": "/driveway-template.png"
