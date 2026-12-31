@@ -35,6 +35,8 @@ Required server configuration:
 - `GUEST_CHECKOUT_ENABLED=true`: enables new guest checkouts only after the schema is installed and the intended test/live environment is verified.
 - Existing trusted `APP_URL`, Supabase, Stripe, signing and email settings remain required. The browser must enter guest checkout on that exact canonical origin.
 
+The guest QA branch uses `https://parkshare-qa-git-feat-guest-checkout-20261231-eska-technologies.vercel.app` and a dedicated `GUEST_QA_WEBHOOK_SECRET`. Its guard requires the QA project, Preview, Recovery database and Stripe Test key. Other branches retain `STRIPE_WEBHOOK_SECRET`; the frozen Recovery alias and shared signing key are unchanged.
+
 Apply `supabase/migrations/20261231142427_guest_booking_participants.sql` after both multi-rate/cancellation migrations. The guest participant resolver is used for registered webhook/email contact resolution too, so the schema must precede publication even when new guest checkout is disabled.
 
 The migration briefly locks Auth and profile tables during its atomic backfill, trigger and foreign-key handover. Concurrent signups wait for that transaction; lock/statement timeouts abort the transaction if the database is busy. Include this step in the database release window before publishing the app.

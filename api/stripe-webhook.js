@@ -4,6 +4,7 @@
 
 import {resolveBookingRecipient} from './_guest-booking.js';
 import {guestBookingEmailLinks} from './_guest-email.js';
+import {guestQaWebhookSecret} from './_guest-qa-webhook-secret.js';
 import {sendExtensionReceipt} from "./_extension-confirmation.js";
 import { SUPPORT_EMAIL } from "../src/lib/supportContact.js";
 import {quoteParking} from '../src/lib/parkingPricing.js';
@@ -682,7 +683,9 @@ export default async function handler(req, res) {
   let event;
   try {
     const rawBody = await readRawBody(req);
-    event = stripe.webhooks.constructEvent(rawBody, req.headers["stripe-signature"], process.env.STRIPE_WEBHOOK_SECRET);
+    const signingSecret=process.env.VERCEL_GIT_COMMIT_REF==='feat/guest-checkout-20261231'
+      ? guestQaWebhookSecret(process.env) : process.env.STRIPE_WEBHOOK_SECRET;
+    event = stripe.webhooks.constructEvent(rawBody, req.headers["stripe-signature"], signingSecret);
   } catch (error) {
     console.error("Webhook signature verification failed:", error.message);
     return res.status(400).send(`Webhook Error: ${error.message}`);

@@ -135,13 +135,14 @@ test('multi-rate checkout readiness requires the exact new cancellation policy s
 });
 
 const guestEnv={...pricingEnv,VERCEL_GIT_COMMIT_REF:'feat/guest-checkout-20261231',
- GUEST_CHECKOUT_ENABLED:'true',GUEST_BOOKING_SECRET:'synthetic-guest-secret-with-at-least-32-bytes'};
-test('guest review pins the Recovery return origin and requires pricing, cancellation and private-participant readiness',async()=>{
+ GUEST_CHECKOUT_ENABLED:'true',GUEST_BOOKING_SECRET:'synthetic-guest-secret-with-at-least-32-bytes',
+ GUEST_QA_WEBHOOK_SECRET:'whsec_guest_test_synthetic'};
+test('guest review pins its separate return origin and requires pricing, cancellation and private-participant readiness',async()=>{
  const result=await run(guestEnv);assert.equal(result.code,200);
- for(const name of ['multiRatePricingReady','cancellationPolicyReady','guestCheckoutConfigured','guestBookingParticipantsReady']){
+ for(const name of ['multiRatePricingReady','cancellationPolicyReady','guestCheckoutConfigured','guestBookingParticipantsReady','guestQaWebhookConfigured']){
   assert.equal(result.value.checks[name],true);
  }
- assert.equal(deploymentAppUrl({...qa,...guestEnv}),'https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app');
+ assert.equal(deploymentAppUrl({...qa,...guestEnv}),'https://parkshare-qa-git-feat-guest-checkout-20261231-eska-technologies.vercel.app');
  assert.equal((await run(guestEnv,null,{code:'42703'})).value.checks.multiRatePricingReady,false);
  assert.equal((await run(guestEnv,null,null,'scheduled-full-refund-1h-v1')).value.checks.cancellationPolicyReady,false);
  for(const ready of [false,null,'true']){
@@ -149,10 +150,16 @@ test('guest review pins the Recovery return origin and requires pricing, cancell
   assert.equal(failed.code,503);assert.equal(failed.value.checks.guestBookingParticipantsReady,false);
  }
  assert.doesNotMatch(JSON.stringify(result.value),new RegExp(guestEnv.GUEST_BOOKING_SECRET));
+ assert.doesNotMatch(JSON.stringify(result.value),new RegExp(guestEnv.GUEST_QA_WEBHOOK_SECRET));
+ assert.equal((await run({...guestEnv,STRIPE_WEBHOOK_SECRET:undefined})).code,200,'guest QA uses its own destination secret');
 });
 test('guest review fails closed for missing dedicated credentials, Live mode, wrong project or backend',async()=>{
  for(const change of [{GUEST_CHECKOUT_ENABLED:'false'},{GUEST_BOOKING_SECRET:''},{GUEST_BOOKING_SECRET:'short'}]){
   const failed=await run({...guestEnv,...change});assert.equal(failed.code,503);assert.equal(failed.value.checks.guestCheckoutConfigured,false);
+ }
+ for(const value of [undefined,'','not-a-signing-secret','whsec_bad\nvalue']){
+  const failed=await run({...guestEnv,GUEST_QA_WEBHOOK_SECRET:value});
+  assert.equal(failed.code,503);assert.equal(failed.value.checks.guestQaWebhookConfigured,false);
  }
  for(const change of [{STRIPE_SECRET_KEY:'sk_live_synthetic'},{STRIPE_SECRET_KEY:''},{VERCEL_ENV:'production'},
   {VERCEL_PROJECT_ID:'production-project'},{SUPABASE_URL:qa.SUPABASE_URL},{VITE_SUPABASE_URL:qa.SUPABASE_URL}]){

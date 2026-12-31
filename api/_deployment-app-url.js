@@ -10,8 +10,11 @@ export function deploymentAppUrl(env) {
       || !/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY || '')) {
       throw new Error(`${guestReview ? 'Guest checkout' : 'Pricing'} review requires the isolated QA Recovery database and Stripe Test mode.`);
     }
-    // Keep payment returns on the signed-in Recovery QA entrypoint.
-    return 'https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app';
+    // Guest cookies and payment returns stay on their exact review hostname.
+    // The accepted pricing review retains its frozen Recovery entrypoint.
+    return guestReview
+      ? 'https://parkshare-qa-git-feat-guest-checkout-20261231-eska-technologies.vercel.app'
+      : 'https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app';
   }
   const clockReview = env.VERCEL_ENV === 'preview'
     && env.VERCEL_PROJECT_ID === 'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC'

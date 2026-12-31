@@ -14,6 +14,7 @@ const CLOCK_CHANGE_REVIEW_APP_URL = "https://parkshare-qa-clock-change-review-es
 const PRICING_REVIEW_BRANCH = "feat/long-stay-pricing-foundation-20261223";
 const PRICING_REVIEW_APP_URL = "https://parkshare-qa-git-qa-recovery-preflight-oct27-eska-technologies.vercel.app";
 const GUEST_REVIEW_BRANCH = "feat/guest-checkout-20261231";
+const GUEST_REVIEW_APP_URL = "https://parkshare-qa-git-feat-guest-checkout-20261231-eska-technologies.vercel.app";
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   if (!QA_URLS.has(process.env.SUPABASE_URL) || (process.env.VERCEL_PROJECT_ID && process.env.VERCEL_PROJECT_ID !== "prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC")) return res.status(404).json({ error: "Not found" });
@@ -21,7 +22,7 @@ export default async function handler(req, res) {
   let appUrl;
   try { appUrl = deploymentAppUrl(process.env)?.replace(/\/$/, ""); } catch { appUrl = null; }
   const guestReview=process.env.VERCEL_GIT_COMMIT_REF === GUEST_REVIEW_BRANCH;
-  const expectedReviewAppUrl = guestReview || process.env.VERCEL_GIT_COMMIT_REF === PRICING_REVIEW_BRANCH
+  const expectedReviewAppUrl = guestReview ? GUEST_REVIEW_APP_URL : process.env.VERCEL_GIT_COMMIT_REF === PRICING_REVIEW_BRANCH
     ? PRICING_REVIEW_APP_URL : process.env.VERCEL_GIT_COMMIT_REF === CLOCK_CHANGE_REVIEW_BRANCH
     ? CLOCK_CHANGE_REVIEW_APP_URL
     : process.env.VERCEL_GIT_COMMIT_REF === REVIEW_BRANCH ? REVIEW_APP_URL : null;
@@ -34,7 +35,7 @@ export default async function handler(req, res) {
     qaDatabase: process.env.VITE_SUPABASE_URL === process.env.SUPABASE_URL
       && (!reviewBranch || process.env.SUPABASE_URL === RECOVERY_URL),
     stripeTestMode: /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || ""),
-    webhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+    webhookConfigured: Boolean(guestReview ? process.env.GUEST_QA_WEBHOOK_SECRET : process.env.STRIPE_WEBHOOK_SECRET),
     emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
     mapsConfigured: Boolean(process.env.VITE_GOOGLE_MAPS_API_KEY),
     qaLinks: reviewBranch
@@ -57,6 +58,8 @@ export default async function handler(req, res) {
     checks.cancellationPolicyReady = !cancellationPolicy.error && cancellationPolicy.data === 'scheduled-full-refund-24h-7d-v2';
   }
   if (guestReview) {
+    checks.guestQaWebhookConfigured = typeof process.env.GUEST_QA_WEBHOOK_SECRET === 'string'
+      && /^whsec_[^\s]+$/.test(process.env.GUEST_QA_WEBHOOK_SECRET);
     checks.guestCheckoutConfigured = process.env.GUEST_CHECKOUT_ENABLED === 'true'
       && typeof process.env.GUEST_BOOKING_SECRET === 'string'
       && Buffer.byteLength(process.env.GUEST_BOOKING_SECRET,'utf8') >= 32;
