@@ -1,6 +1,7 @@
 export const SITE_ORIGIN = "https://www.myparkshare.ca";
 
 const ROUTES = [
+  {path:'/guest-booking',screen:'guest-booking',title:'Your Guest Booking | MyParkShare',description:'Manage your guest parking reservation securely without an account.',private:true},
   {path:"/host-applications",screen:"app",tab:"Host approvals",title:"Host Application Approvals | MyParkShare",description:"Privately review MyParkShare Host applications.",private:true},
   {
     path: "/",

@@ -2,6 +2,8 @@ import HostEarningsEstimator from "./components/HostEarningsEstimator.jsx";
 import HostPricingPanel from "./components/HostPricingPanel.jsx";
 import ParkingSearchDates from "./components/ParkingSearchDates.jsx";
 import BookingPricingDetails from "./components/BookingPricingDetails.jsx";
+import GuestBookingPage from "./components/GuestBookingPage.jsx";
+import {emptyGuestCheckout,validateGuestCheckout,guestVehiclePreview} from './lib/guestCheckout.js';
 import {bookingPricingSummary} from "./lib/bookingPricingPresentation.js";
 import {parkingSearchSelection,searchParkingQuote,compareSearchParkingTotals} from "./lib/parkingSearchPricing.js";
 import {useExtensionPrice} from "./lib/useExtensionPrice.js";
@@ -1099,15 +1101,15 @@ function MessagingPanel({ listing, onClose, user }) {
 }
 
 // ─── Payment Flow ─────────────────────────────────────────────────────────────
-function bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHour, selectedEvent, user, selectedVehicleId }) {
-  const vehicle = getBookableVehicles(user || {}).find(item => item.id === selectedVehicleId);
+function bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHour, selectedEvent, user, selectedVehicleId, guest = null }) {
+  const vehicle = guest ? guestVehiclePreview(guest.vehicle) : getBookableVehicles(user || {}).find(item => item.id === selectedVehicleId);
   return JSON.stringify([user?.id || null, listing.id, listing.title, listing.price, listing.pricingTariff || listing.pricing_tariff, hours, chosenSpot ?? null,
     date instanceof Date ? localCalendarDate(date) : null, startHour ?? null, endHour ?? null,
     selectedVehicleId || null, vehicle ? [vehicle.vehicleType, vehicle.vehicleMake, vehicle.vehicleModel, vehicle.vehicleColour, vehicle.licensePlate] : null,
-    selectedEvent?.id ?? null]);
+    selectedEvent?.id ?? null, guest ? [guest.email,guest.acceptTerms] : null]);
 }
 
-function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHour, endHour, selectedEvent, onClose, onSuccess, user, selectedVehicleId, onVehicleChange, availableData = null }) {
+function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHour, endHour, selectedEvent, onClose, onSuccess, user, selectedVehicleId, onVehicleChange, availableData = null, guest = null }) {
   const [step, setStep] = useState(1); // 1=summary, 2=card, 3=processing, 4=done
   const [card, setCard] = useState({ number: "", expiry: "", cvv: "", name: "" });
   const [errors, setErrors] = useState({});
@@ -1115,7 +1117,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
   const [redirecting, setRedirecting] = useState(false);
   const checkoutModalActive = useRef(false);
   const checkoutAttempt = useRef(null);
-  const checkoutKey = bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHour, selectedEvent, user, selectedVehicleId });
+  const checkoutKey = bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHour, selectedEvent, user, selectedVehicleId, guest });
   const checkoutOwner = useRef({ key: checkoutKey, active: true });
   if (checkoutOwner.current.key !== checkoutKey) {
     checkoutOwner.current.active = false;
@@ -1143,7 +1145,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
     checkoutAttempt.current = null;
     onClose();
   };
-  const bookableVehicles = getBookableVehicles(user || {});
+  const bookableVehicles = guest ? [guestVehiclePreview(guest.vehicle)].filter(Boolean) : getBookableVehicles(user || {});
   const selectedVehicle = bookableVehicles.find(vehicle => vehicle.id === selectedVehicleId) || null;
   const [changeVehicleOpen, setChangeVehicleOpen] = useState(false);
   const spotLabel = (i) => String.fromCharCode(65 + i);
@@ -1169,7 +1171,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
     if (!canAct() || checkoutAttempt.current?.busy) return;
     setStripeError("");
 
-    if (!user) {
+    if (!user && !guest) {
       setStripeError("Please sign in before booking.");
       return;
     }
@@ -1187,7 +1189,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
     const attempt = { owner, active: true, busy: true };
     checkoutAttempt.current = attempt;
     const current = () => canAct() && attempt.active && checkoutAttempt.current === attempt;
-    const accountId = user.id;
+    const accountId = user?.id || null;
     let redirected = false;
     setRedirecting(true);
 
@@ -1200,7 +1202,10 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
         spotLabel: chosenSpot !== null && chosenSpot !== undefined ? spotLabel(chosenSpot) : undefined,
         bookingDate: date instanceof Date ? localCalendarDate(date) : undefined,
         startHour, endHour, vehicleId: selectedVehicle.id, eventId: selectedEvent?.id || undefined,
+        ...(guest ? {guest} : {}),
       });
+      let authorization;
+      if (!guest) {
       let { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (!current()) return;
       let session = sessionData?.session;
@@ -1212,23 +1217,28 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
         session = refreshedData?.session;
       }
       if (!session?.access_token || session.user?.id !== accountId) throw new Error("Your account changed or session expired. Please sign in again.");
+      authorization = `Bearer ${session.access_token}`;
+      }
 
       // A sent request may create a hold; never replay it automatically.
       const res = await fetch("/api/create-checkout-session", {
         method: "POST", cache: "no-store",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        credentials:'same-origin',
+        headers: { "Content-Type": "application/json", ...(authorization ? {Authorization:authorization} : {}) },
         body,
       });
       if (!current()) return;
       const data = await res.json().catch(() => ({}));
       if (!current()) return;
-      if (res.status === 401) throw new Error("Your session is invalid or expired. Please sign out and sign in again.");
+      if (res.status === 401) throw new Error(guest ? "Your guest checkout expired. Close this window and review the booking again." : "Your session is invalid or expired. Please sign out and sign in again.");
       if (!res.ok) throw new Error(data?.error || "Couldn't start Stripe checkout. Please try again.");
       if (typeof data?.url !== "string" || !data.url) throw new Error("Stripe checkout did not return a payment link.");
 
+      if (!guest) {
       const { data: latestData, error: latestError } = await supabase.auth.getSession();
       if (!current()) return;
       if (latestError || !latestData?.session?.access_token || latestData.session.user?.id !== accountId) throw new Error("Your account changed. Reopen the booking after signing in.");
+      }
       if (!checkoutModalActive.current) return;
       window.location.assign(data.url); // hand off to Stripe's hosted checkout page
       redirected = true;
@@ -1351,10 +1361,10 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
                   </span>
                   <span className="ps-spot-vehicle-check" aria-hidden="true">✓</span>
                 </div>
-                <button type="button" className="ps-spot-change-vehicle" aria-expanded={changeVehicleOpen}
+                {!guest && <button type="button" className="ps-spot-change-vehicle" aria-expanded={changeVehicleOpen}
                   aria-controls="payment-vehicle-choices" disabled={redirecting} onClick={() => { if (canAct() && !checkoutAttempt.current?.busy) setChangeVehicleOpen(open => !open); }}>
                   {changeVehicleOpen ? "Hide vehicles" : "Switch vehicle"} <span aria-hidden="true">{changeVehicleOpen ? "▴" : "▾"}</span>
-                </button>
+                </button>}
                 {changeVehicleOpen && (
                   <div id="payment-vehicle-choices" className="ps-booking-vehicle-options ps-spot-vehicle-dropdown" role="radiogroup" aria-labelledby="booking-vehicle-label">
                     {bookableVehicles.map(vehicle => {
@@ -1383,6 +1393,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
             </div>
           )}
           {stripeError && <div role="alert" style={{ color: C.red, fontSize: 12, marginBottom: 10, textAlign: "center" }}>{stripeError}</div>}
+          {guest && <p role="note" style={{fontSize:13,color:C.navy}}>Guest booking · confirmation and a secure management link will be emailed to {guest.email}. No account is created.</p>}
           {isRealListing ? (
             <>
               <Btn onClick={payWithStripe} full disabled={redirecting || !selectedVehicle}>
@@ -1821,6 +1832,20 @@ const formatHour = (h) => {
   return `${h12}:${String(minutes).padStart(2, "0")} ${period}${Number(h) >= 24 ? " (+1 day)" : ""}`;
 };
 function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRoute, onNavigateToParking, onChangeNavigationApp, onRequestSignIn, onVehicleUpdated, user, initialSpotPickerOpen = true }) {
+  const [guestAvailable,setGuestAvailable]=useState(false);
+  const [guestMode,setGuestMode]=useState(false);
+  const [guestDraft,setGuestDraft]=useState(emptyGuestCheckout);
+  const guestValidation=useMemo(()=>guestMode ? validateGuestCheckout(guestDraft) : null,[guestMode,guestDraft]);
+  const guest=guestMode && !user && guestValidation?.valid ? guestValidation.guest : null;
+  useEffect(()=>{
+    let active=true; const controller=new AbortController();
+    if(user){setGuestMode(false);setGuestDraft(emptyGuestCheckout());setGuestAvailable(false);return;}
+    fetch('/api/guest-session',{cache:'no-store',credentials:'same-origin',signal:controller.signal})
+      .then(response=>response.ok ? response.json() : null)
+      .then(data=>{if(active)setGuestAvailable(data?.enabled===true);})
+      .catch(()=>{if(active)setGuestAvailable(false);});
+    return()=>{active=false;controller.abort();};
+  },[user?.id]);
   // "now" = Book Now (duration only, starts at payment). "advance" = Schedule
   // for Later (pick a date + time window). Two genuinely different booking
   // flows sharing one panel, not one flow pretending to be both.
@@ -1907,8 +1932,9 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   }, [listing.id]);
   const [showSpotPicker, setShowSpotPicker] = useState(initialSpotPickerOpen);
   const spotPickerTrigger = useRef(null);
-  const bookableVehicles = getBookableVehicles(user || {});
-  const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const bookableVehicles = guestMode && !user ? [guestVehiclePreview(guestDraft.vehicle)].filter(Boolean) : getBookableVehicles(user || {});
+  const [savedVehicleId, setSelectedVehicleId] = useState("");
+  const selectedVehicleId=guestMode && !user ? 'guest-checkout' : savedVehicleId;
   const [vehicleEditorOpen, setVehicleEditorOpen] = useState(() => getBookableVehicles(user || {}).length === 0);
   // The selected spot and schedule stay in place across another tab's
   // sign-out/sign-in. Rehydrate a valid saved vehicle when Auth catches up.
@@ -1930,6 +1956,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       : (bookableVehicles.find(vehicle => vehicle.id === "primary") || bookableVehicles[0])?.id || "");
   }, [user]);
   const selectedVehicle = bookableVehicles.find(vehicle => vehicle.id === selectedVehicleId) || null;
+  const bookingVehicleReady=guestMode && !user ? Boolean(guest) : !vehicleEditorOpen;
   const [spotVehiclePickerOpen, setSpotVehiclePickerOpen] = useState(false);
   const spotVehiclePickerRef = useRef(null);
   const spotLayout = getListingSpotLayout(listing);
@@ -2101,6 +2128,16 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
     setBooked(true);
   };
 
+  const guestChoice=!user && <section className="ps-guest-choice" aria-label="Checkout options">
+    {guestAvailable && <>
+      <strong>Pay and park without an account</strong>
+      <p>Use guest checkout, or sign in to use your saved details.</p>
+      {!guestMode && <button type="button" className="ps-guest-primary" onClick={()=>setGuestMode(true)}>Continue as guest</button>}
+      {guestMode && <span role="status">Guest checkout selected · no account required</span>}
+    </>}
+    <button type="button" className="ps-guest-signin" onClick={onRequestSignIn}>Sign in{guestAvailable ? ' instead' : ' to continue'}</button>
+  </section>;
+
   return (
     <div style={{ padding: 24, fontFamily: "'Poppins', sans-serif", maxWidth: 580, margin: "0 auto" }}>
       <button onClick={onBack} style={{ background: C.amber, border: "2px solid "+C.navy, boxShadow: "0 0 0 2px " + C.white, color: C.navy, fontSize: 12, fontWeight: 700, cursor: "pointer", marginBottom: 16, padding: "5px 13px", borderRadius: 8 }}>← Back to Listings</button>
@@ -2200,6 +2237,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       ) : (
         <div style={{ background: C.warmWhite, border: "1px solid "+C.concrete, borderRadius: 12, padding: 18, marginBottom: 20 }}>
           <div style={{ fontWeight: 700, color: C.navy, marginBottom: 12 }}>Book this spot</div>
+          {!showSpotPicker && guestChoice}
 
           {selectedEvent && (
             <div className="ps-event-booking-guidance">
@@ -2357,9 +2395,13 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
               {durationError ? <div style={{ fontSize: 12, color: C.muted }}>Enter a valid duration to see the total.</div>
                 : <div style={{ fontWeight: 800, fontSize: 24, color: C.amber }}>{money((pricingQuote || calculateBookingAmounts(listing.price, hours)).totalCents / 100)}</div>}
             </div>
-            <Btn variant="amber" onClick={() => { if (!durationError && chosenSpotAvailable && selectedVehicle && !vehicleEditorOpen) setShowPayment(true); }} disabled={Boolean(durationError) || !chosenSpotAvailable || !selectedVehicle || vehicleEditorOpen}>Reserve & pay →</Btn>
+            <Btn variant="amber" onClick={() => { if (!durationError && chosenSpotAvailable && selectedVehicle && bookingVehicleReady) setShowPayment(true); }} disabled={Boolean(durationError) || !chosenSpotAvailable || !selectedVehicle || !bookingVehicleReady}>Reserve & pay →</Btn>
           </div>
-          {!user && (
+          {guestMode && !user && !showSpotPicker && <div className="ps-guest-summary">
+            <p>{guest ? `Guest receipt: ${guest.email}` : 'Complete your email and vehicle details to continue as a guest.'}</p>
+            <button type="button" onClick={()=>setShowSpotPicker(true)}>Edit guest details</button>
+          </div>}
+          {!user && !guestMode && !guestAvailable && (
             <div role="status" style={{ marginTop: 12, background: C.amberLight, padding: "12px 14px", borderRadius: 9, color: C.navy, fontSize: 12 }}>
               Your session is signed out. Sign in to continue booking; your chosen parking spot and time will stay selected.
               <button className="ps-tap-target" type="button" onClick={onRequestSignIn}
@@ -2378,6 +2420,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       )}
       {showSpotPicker && bookingReady && !durationError && (
         <Modal nativeModal returnFocus={() => spotPickerTrigger.current} title={"Choose your spot — " + listing.title} onClose={() => setShowSpotPicker(false)}>
+          {guestChoice}
           {isListingImageUrl(listing.img) && (
             <div style={{ borderRadius: 12, overflow: "hidden", marginBottom: 14, height: 140, background: C.concrete }}>
               <ListingThumb listing={listing} size="100%" />
@@ -2417,7 +2460,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
                   <strong>Vehicle for Spot {spotLabel(chosenSpot)}</strong>
                   <small>Select your vehicle to preview it in the driveway.</small>
                 </div>
-                {selectedVehicle && (
+                {selectedVehicle && !guestMode && (
                   <button type="button" className="ps-spot-change-vehicle" aria-expanded={spotVehiclePickerOpen}
                     aria-controls="spot-vehicle-choices" onClick={() => setSpotVehiclePickerOpen(open => !open)}>
                     {spotVehiclePickerOpen ? "Done" : "Switch vehicle"} <span aria-hidden="true">{spotVehiclePickerOpen ? "▴" : "▾"}</span>
@@ -2431,7 +2474,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
                   <span className="ps-spot-vehicle-check" aria-hidden="true">✓</span>
                 </div>
               )}
-              {bookableVehicles.length === 0 ? (
+              {guestMode && !user ? <GuestCheckoutFields value={guestDraft} onChange={setGuestDraft} /> : bookableVehicles.length === 0 ? (
                 <p className="ps-booking-vehicle-missing" role="alert">
                   {user ? "Add a vehicle below before reserving. Make, model, colour and plate are required." : "Sign in to add your vehicle before reserving."}
                 </p>
@@ -2468,9 +2511,9 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
             </section>
           )}
           <Btn variant="amber" full
-            onClick={() => { if (chosenSpotAvailable && selectedVehicle && !vehicleEditorOpen) setShowSpotPicker(false); }}
-            disabled={!chosenSpotAvailable || !selectedVehicle || vehicleEditorOpen}>
-            {chosenSpot === null ? "Pick a spot to continue" : !selectedVehicle ? "Select a vehicle to continue" : "Confirm Spot " + spotLabel(chosenSpot)}
+            onClick={() => { if (chosenSpotAvailable && selectedVehicle && bookingVehicleReady) setShowSpotPicker(false); }}
+            disabled={!chosenSpotAvailable || !selectedVehicle || !bookingVehicleReady}>
+            {chosenSpot === null ? "Pick a spot to continue" : guestMode && !guest ? "Complete guest details to continue" : !selectedVehicle ? "Select a vehicle to continue" : "Confirm Spot " + spotLabel(chosenSpot)}
           </Btn>
         </Modal>
       )}
@@ -2481,7 +2524,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       <PaymentModal
           key={bookingCheckoutKey({ listing, hours, chosenSpot, date: bookingMode === "advance" ? date : undefined,
             startHour: bookingMode === "advance" ? startHour : undefined, endHour: bookingMode === "advance" ? endHour : undefined,
-            selectedEvent, selectedVehicleId, user })}
+            selectedEvent, selectedVehicleId, user, guest })}
           listing={listing}
           hours={hours}
           pricingQuote={pricingQuote}
@@ -2496,6 +2539,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
           onClose={() => setShowPayment(false)}
           onSuccess={confirmBooking}
           user={user}
+          guest={guest}
         />
       )}
       {bookingError && <p style={{ color: C.red, fontSize: 12, textAlign: "center" }}>{bookingError}</p>}
@@ -6975,6 +7019,36 @@ function BookingVehicleForm({ user, onSaved, onCancel }) {
       </div>
     </form>
   );
+}
+
+function GuestCheckoutFields({value,onChange}) {
+  const [touched,setTouched]=useState({});
+  const validation=validateGuestCheckout(value);
+  const errors=Object.fromEntries(Object.entries(validation.errors).filter(([field])=>touched[field]));
+  const update=(field,next)=>{
+    setTouched(current=>({...current,[field]:true}));
+    onChange(current=>field==='email' || field==='acceptTerms' ? {...current,[field]:next}
+      : {...current,vehicle:{...current.vehicle,[field]:next,...(field==='vehicleMake' ? {vehicleModel:''} : {})}});
+  };
+  return <section className="ps-guest-fields" aria-label="Guest checkout details">
+    <h4>Your guest booking details</h4>
+    <p>No account or password. Your email receives the receipt and secure booking link.</p>
+    <div className="ps-profile-field">
+      <label htmlFor="guest-checkout-email">Email <span>Required</span></label>
+      <input id="guest-checkout-email" type="email" autoComplete="email" inputMode="email" required maxLength={254}
+        value={value.email} onChange={event=>update('email',event.target.value)}
+        aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'guest-checkout-email-error' : undefined} />
+      {errors.email && <small id="guest-checkout-email-error" role="alert">{errors.email}</small>}
+    </div>
+    <VehicleProfileFields vehicle={value.vehicle} idPrefix="guest-checkout-vehicle" required errors={errors}
+      onUpdate={update} onMakeChange={next=>update('vehicleMake',next)}
+      helpText="Vehicle details identify your reserved space to the Host. They are saved with this booking." />
+    <label className="ps-guest-consent">
+      <input type="checkbox" checked={value.acceptTerms} onChange={event=>update('acceptTerms',event.target.checked)} />
+      <span>I have read and agree to the <a href="/liability" target="_blank" rel="noopener noreferrer">Disclaimer of Liability</a> and <a href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>, and acknowledge the <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, as a Driver.</span>
+    </label>
+    {errors.acceptTerms && <p role="alert">{errors.acceptTerms}</p>}
+  </section>;
 }
 
 function VehicleProfileFields({ vehicle, idPrefix, errorPrefix = "", errors, onUpdate, onMakeChange, helpText, disabled = false, required = false }) {
@@ -12281,6 +12355,12 @@ export default function App() {
           onHelpClick={openHelp}
           onDriverClick={openDriver}
         />
+      ) : screen === "guest-booking" ? (
+        <div style={{minHeight:'100vh',background:C.warmWhite}}>
+          <Header tab="Browse" onTabChange={changeTab} onLogoClick={goHome} user={user} onShowAuth={()=>setShowAuth(true)} onSignOut={handleSignOut} onHostClick={openHost} onAboutClick={openAbout} onTrustClick={openTrust} onHelpClick={openHelp} />
+          <main id="main-content" tabIndex={-1}><GuestBookingPage onFindParking={handleFindParking} /></main>
+          <HomeFooter onLegalClick={openLegal} onContactClick={openContact} onTrustClick={openTrust} onAboutClick={openAbout} onHelpClick={openHelp} onHostClick={openHost} onDriverClick={openDriver} />
+        </div>
       ) : screen === "contact" ? (
         <ContactPage
           tab={tab}

@@ -2,6 +2,9 @@
 // Configure this endpoint in Stripe to receive BOTH platform events and
 // events from connected accounts. Direct-charge events include event.account.
 
+import {resolveBookingRecipient} from './_guest-booking.js';
+import {guestBookingEmailLinks} from './_guest-email.js';
+import {guestQaWebhookSecret} from './_guest-qa-webhook-secret.js';
 import {sendExtensionReceipt} from "./_extension-confirmation.js";
 import { SUPPORT_EMAIL } from "../src/lib/supportContact.js";
 import {quoteParking} from '../src/lib/parkingPricing.js';
@@ -173,11 +176,16 @@ async function confirmBooking(session, connectedAccountId, hold, event) {
   // A paid checkout can arrive after a Driver's profile was deleted or
   // from a misrouted environment. Check its FK parent before inserting.
   // Never synthesize profiles or auto-refund a genuine charged customer.
-  const { data: renterProfile, error: renterError } = await readCheckoutDb(
+  let { data: renterProfile, error: renterError } = await readCheckoutDb(
     () => supabaseAdmin.from("profiles")
       .select("id").eq("id", hold.renter_id).single(),
     "paid_renter_reference_lookup"
   );
+  if (!renterProfile && (!renterError || isMissingSupabaseRow(renterError))) {
+    const guest = await resolveBookingRecipient(supabaseAdmin,hold.renter_id);
+    // A guest is an explicit private participant, never a fabricated profile.
+    if (guest?.kind === 'guest' && guest.id === hold.renter_id) { renterProfile = guest; renterError = null; }
+  }
   requirePaidCheckoutReference({ data: renterProfile, error: renterError }, "renter_profile_lookup");
 
   const row = {
@@ -334,11 +342,12 @@ async function sendBookingConfirmationEmail(booking) {
     .select("title, address, spaces, spots, host_id")
     .eq("id", booking.listing_id)
     .single();
-  const { data: renter } = await supabaseAdmin
+  let { data: renter } = await supabaseAdmin
     .from("profiles")
     .select("name, email")
     .eq("id", booking.renter_id)
     .single();
+  if (!renter) renter = await resolveBookingRecipient(supabaseAdmin,booking.renter_id);
   let hostEmail = null;
   let hostName = "your host";
   if (listing?.host_id) {
@@ -435,9 +444,8 @@ async function sendBookingConfirmationEmail(booking) {
       logoCid: hostLogoCid,
       portraitCid: driverPortraitCid,
       directionsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`,
-      // TODO: confirm this route actually exists in your app — this is a
-      // guess based on common patterns, not read from your frontend router.
       manageReservationUrl: `https://www.myparkshare.ca/?view_booking=${booking.id}`,
+      ...(renter?.isGuest ? guestBookingEmailLinks(renter) : {}),
       supportEmail: process.env.SUPPORT_EMAIL || SUPPORT_EMAIL,
       supportPhone: process.env.SUPPORT_PHONE || "(555) 123-4567",
     }),
@@ -466,6 +474,7 @@ async function sendBookingConfirmationEmail(booking) {
         hostName,
         address,
         driverName: renter?.name || "MyParkShare Driver",
+        guestRenter:Boolean(renter?.isGuest),
         spotLabel: booking.spot_label,
         vehicle: booking,
         startLabel: formattedTimes.hostStartLabel,
@@ -674,7 +683,9 @@ export default async function handler(req, res) {
   let event;
   try {
     const rawBody = await readRawBody(req);
-    event = stripe.webhooks.constructEvent(rawBody, req.headers["stripe-signature"], process.env.STRIPE_WEBHOOK_SECRET);
+    const signingSecret=process.env.VERCEL_GIT_COMMIT_REF==='feat/guest-checkout-20261231'
+      ? guestQaWebhookSecret(process.env) : process.env.STRIPE_WEBHOOK_SECRET;
+    event = stripe.webhooks.constructEvent(rawBody, req.headers["stripe-signature"], signingSecret);
   } catch (error) {
     console.error("Webhook signature verification failed:", error.message);
     return res.status(400).send(`Webhook Error: ${error.message}`);

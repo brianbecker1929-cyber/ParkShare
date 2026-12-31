@@ -70,7 +70,7 @@ ${bookingHeaderTemplate(header)}
  <p style="margin:12px 0 0;font-size:11px;line-height:15px;color:#617080;">Reserved space and vehicle reference, not confirmation that the vehicle has arrived.</p>
  </td></tr></table>
 </td></tr>
-<tr><td class="ps-ticket-inset" style="padding:0 16px 16px;">${buttons}<p style="margin:6px 0 0;font-size:11px;line-height:16px;text-align:center;color:#617080;">${actionNote}</p><div style="margin-top:10px;">${action(messageLabel, "[MESSAGE_URL]", true)}</div><p style="margin:6px 0 0;font-size:11px;line-height:16px;text-align:center;color:#617080;">Continue the conversation on MyParkShare.</p></td></tr>
+<tr><td class="ps-ticket-inset" style="padding:0 16px 16px;">${buttons}<p style="margin:6px 0 0;font-size:11px;line-height:16px;text-align:center;color:#617080;">${actionNote}</p><!--ps-message-action--><div style="margin-top:10px;">${action(messageLabel, "[MESSAGE_URL]", true)}</div><p style="margin:6px 0 0;font-size:11px;line-height:16px;text-align:center;color:#617080;">Continue the conversation on MyParkShare.</p><!--/ps-message-action--></td></tr>
 <tr><td align="center" style="padding:13px 18px;background:#1b2b3a;border-top:3px solid #f5a623;">
  <p style="margin:0;font-size:12px;line-height:18px;color:#ffd46e;"><a href="mailto:info@myparkshare.ca" style="color:#ffd46e;text-decoration:none;">info@myparkshare.ca</a> · <a href="https://www.myparkshare.ca" style="color:#ffd46e;text-decoration:none;">www.myparkshare.ca</a></p>
  <p style="margin:5px 0 0;font-size:11px;line-height:17px;color:#d7e0e9;"><a href="https://www.youtube.com/@ParkerParksHere" style="color:#d7e0e9;text-decoration:none;">MyParkShare on YouTube</a></p>

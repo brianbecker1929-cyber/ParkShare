@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {parseGuestDetails,GuestBookingError} from '../api/_guest-booking.js';
+import * as bookingCancellation from '../src/lib/bookingCancellation.js';
+import {listingTariff,quoteListing,sameTariff} from '../src/lib/listingPricing.js';
+import {createParkingTariff} from '../src/lib/parkingPricing.js';
+import {getBookableVehicles} from '../src/lib/driverProfile.js';
+import {isRentableSpot,isValidBookingDuration,getSessionWindow} from '../api/_booking-rules.js';
+import {isListingAvailableForWindow} from '../src/lib/listingAvailability.js';
+import {resolveLocalBookingWindow} from '../api/_booking-local-time.js';
+import {checkoutRateLimit} from '../api/_checkout-rate-limit.js';
+import {CAD_CHECKOUT_API_VERSION,requireCadCheckout} from '../api/_checkout-currency.js';
+
+const GUEST='00000000-0000-4000-8000-00000000b201';
+const DRIVER='00000000-0000-4000-8000-00000000b202';
+const HOST='00000000-0000-4000-8000-00000000b203';
+const ORIGIN='https://guest-checkout.invalid';
+const vehicle={vehicleMake:'Honda',vehicleModel:'Civic',vehicleColour:'Blue',licensePlate:'GUEST 12'};
+const details=()=>({email:'Guest@Example.Invalid',vehicle:{...vehicle},acceptTerms:true});
+const source=(await readFile(new URL('../api/create-checkout-session.js',import.meta.url),'utf8'))
+  .replace(/^import .*\n/gm,'').replace('export default async function handler','return async function handler');
+
+function fixture({enabled=true,paused=false,ready=true,authValid=true,actorFailure=null,holdFailure=null,saveFailure=false,missingHost=false,hostEmail='host@example.invalid',tariff=null}={}){
+  const calls=[],holds=[],sessions=[],saved=[],deleted=[],selections=[];
+  const listing={id:7,host_id:HOST,title:'Synthetic driveway',address:'Synthetic location',price:5,spaces:2,
+    spots:[{forRent:true},{forRent:true}],availability:null,time_zone:'America/Toronto',is_paused:paused,
+    ...(tariff?{pricing_tariff:tariff}:{})};
+  const profile={stripe_account_id:missingHost?null:'acct_synthetic',email:hostEmail};
+  const user={id:DRIVER,email:'registered@example.invalid',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'DRIVER 12'}};
+  const actor={id:GUEST,email:'guest@example.invalid',name:'Guest driver',isGuest:true,guest:true,user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'GUEST 12'}};
+  const db={from(table){
+    const q={select(fields){selections.push({table,fields});return q;},eq(){return q;},is(){return q;},
+      update(value){saved.push({table,value});return q;},delete(){deleted.push(table);return q;},
+      single:async()=>({data:table==='listings'?listing:profile,error:null}),
+      maybeSingle:async()=>({data:saveFailure?null:{id:'00000000-0000-4000-8000-00000000b204'},error:saveFailure?{code:'synthetic_failure'}:null}),
+      then(resolve){resolve({data:null,error:null});}};
+    return q;
+  },rpc:async(name,args)=>{
+    calls.push(name);
+    if(name==='scheduled_cancellation_policy_version')return {data:bookingCancellation.LONG_STAY_CANCELLATION_POLICY,error:null};
+    assert.equal(name,'reserve_priced_booking_hold');holds.push(args);
+    return holdFailure?{error:holdFailure}:{data:'00000000-0000-4000-8000-00000000b204',error:null};
+  }};
+  const values={...bookingCancellation,listingTariff,quoteListing,sameTariff,getBookableVehicles,isRentableSpot,isValidBookingDuration,
+    getSessionWindow,isListingAvailableForWindow,resolveLocalBookingWindow,checkoutRateLimit,CAD_CHECKOUT_API_VERSION,requireCadCheckout,
+    jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({error:'Method not allowed'});return false;},
+    getOrigin:()=>ORIGIN,supabaseAdmin:db,guestCheckoutEnabled:()=>enabled,parseGuestDetails,
+    requireUser:async(req,res)=>{calls.push('authenticate');if(authValid)return user;res.status(401).json({error:'Invalid session'});return null;},
+    createGuestActor:async(_req,res,{details:input})=>{calls.push('create-guest');assert.equal(input.email,'guest@example.invalid');assert.equal(input.acceptTerms,true);
+      if(actorFailure)throw actorFailure;res.setHeader('Set-Cookie','__Host-synthetic=access; HttpOnly; Secure; SameSite=Lax; Path=/');return actor;},
+    stripe:{accounts:{retrieve:async(id)=>{calls.push('verify-host');assert.equal(id,'acct_synthetic');return{details_submitted:ready,charges_enabled:ready,payouts_enabled:ready};}},
+      checkout:{sessions:{create:async(params,options)=>{calls.push('stripe-checkout');sessions.push({params,options});
+        return{id:'cs_test_synthetic',url:'https://checkout.stripe.com/synthetic',currency:'cad',amount_total:params.line_items.reduce((sum,item)=>sum+item.price_data.unit_amount*item.quantity,0),adaptive_pricing:{enabled:false}};},
+        expire:async()=>{calls.push('expire-checkout');return{};}}}},console:{error(){}}};
+  const handler=new Function(...Object.keys(values),source)(...Object.values(values));
+  async function call({body={},headers={},method='POST'}={}){
+    const res={code:200,headers:{},status(code){this.code=code;return this;},setHeader(key,value){this.headers[key]=value;},json(body){this.body=body;this.headersSent=true;return this;}};
+    await handler({method,headers:{host:'guest-checkout.invalid',origin:ORIGIN,...headers},socket:{remoteAddress:'127.0.0.1'},
+      body:{listingId:7,hours:2,spotLabel:'B',vehicleId:'primary',...body}},res);return res;
+  }
+  return {call,calls,holds,sessions,saved,deleted,selections,user,actor,listing};
+}
+
+test('guest payment uses server-created reservation identity and the existing CAD price/fee/connected account',async()=>{
+  const f=fixture(),r=await f.call({body:{guest:{...details(),renter_id:DRIVER,host_id:GUEST},renter_id:DRIVER,total:0.01}});
+  assert.equal(r.code,200);assert.equal(r.body.url,'https://checkout.stripe.com/synthetic');
+  assert.equal(f.calls.includes('authenticate'),false,'new guest requires no registered session');
+  assert.ok(f.calls.indexOf('verify-host')<f.calls.indexOf('create-guest'));
+  assert.ok(f.calls.indexOf('create-guest')<f.calls.indexOf('reserve_priced_booking_hold'));
+  assert.equal(f.holds[0].p_renter_id,GUEST);assert.equal(f.holds[0].p_spot_label,'B');
+  const {params,options}=f.sessions[0];
+  assert.equal(params.customer_email,'guest@example.invalid');assert.equal(options.stripeAccount,'acct_synthetic');
+  assert.deepEqual(params.line_items.map(item=>item.price_data.unit_amount),[1000,150]);
+  assert.equal(params.payment_intent_data.application_fee_amount,150);assert.equal(params.metadata.renter_id,GUEST);
+  assert.equal(params.metadata.license_plate,'GUEST 12');assert.equal(params.metadata.total_cents,'1150');
+  assert.equal(params.success_url,ORIGIN+'/guest-booking?checkout=returned&guest_checkout=00000000-0000-4000-8000-00000000b204');
+  assert.ok(!params.success_url.includes('session_id'),'return URL does not authorize a reservation');
+  assert.ok(r.headers['Set-Cookie']);
+  assert.equal(JSON.stringify(r.body).includes(GUEST),false,'public checkout response exposes no principal or cookie');
+});
+
+for(const {unit,hours,rate,subtotalCents,policy} of [
+ {unit:'daily',hours:24,rate:20,subtotalCents:2000,policy:bookingCancellation.SHORT_STAY_CANCELLATION_POLICY},
+ {unit:'weekly',hours:168,rate:90,subtotalCents:9000,policy:bookingCancellation.LONG_STAY_CANCELLATION_POLICY},
+ {unit:'monthly',hours:744,rate:250,subtotalCents:25000,policy:bookingCancellation.LONG_STAY_CANCELLATION_POLICY},
+])test(`scheduled guest ${unit} checkout preserves the accepted tariff, fee, identity and cancellation terms`,async()=>{
+ const tariff=createParkingTariff({[unit]:rate}),f=fixture({tariff});
+ const bookingDate=`${new Date().getUTCFullYear()+1}-01-15`,startHour=12,endHour=startHour+hours;
+ const window=resolveLocalBookingWindow({bookingDate,startHour,endHour,timeZone:'America/Toronto'});
+ const expectedQuote=quoteListing(f.listing,window.start,window.end);
+ assert.equal(tariff.rates.hourly,null,'Disabled hourly pricing must not be reconstructed from the legacy display rate');
+ assert.equal(expectedQuote.subtotalCents,subtotalCents);assert.equal(expectedQuote.breakdown[0].unit,unit);
+ const r=await f.call({body:{guest:details(),bookingDate,startHour,endHour,hours,expectedTariff:tariff,
+  expectedTotalCents:expectedQuote.totalCents,expectedCancellationPolicyVersion:policy,renter_id:DRIVER,total:0.01}});
+ assert.equal(r.code,200);assert.equal(f.calls.includes('authenticate'),false);assert.equal(f.holds.length,1);assert.equal(f.sessions.length,1);
+ const hold=f.holds[0],{params,options}=f.sessions[0],saved=f.saved.find(row=>row.table==='booking_holds').value;
+ assert.equal(hold.p_renter_id,GUEST);assert.equal(hold.p_spot_label,'B');assert.equal(hold.p_starts_at,window.start.toISOString());assert.equal(hold.p_ends_at,window.end.toISOString());
+ assert.deepEqual(hold.p_quote,expectedQuote);assert.deepEqual(saved.pricing_quote,expectedQuote);
+ const feeCents=subtotalCents*15/100;
+ assert.equal(saved.expected_total_cents,subtotalCents+feeCents);assert.equal(saved.expected_connected_account_id,'acct_synthetic');
+ assert.deepEqual(params.line_items.map(item=>item.price_data.unit_amount),[subtotalCents,feeCents]);
+ assert.equal(params.payment_intent_data.application_fee_amount,feeCents);assert.equal(options.stripeAccount,'acct_synthetic');
+ assert.equal(params.customer_email,'guest@example.invalid');assert.equal(params.metadata.renter_id,GUEST);assert.equal(params.metadata.license_plate,'GUEST 12');
+ assert.equal(params.metadata.total_cents,String(expectedQuote.totalCents));assert.equal(params.metadata.cancellation_policy_version,policy);
+ assert.equal(params.metadata.scheduled_starts_at,window.start.toISOString());assert.equal(params.metadata.property_time_zone,'America/Toronto');
+ assert.deepEqual(saved.checkout_metadata,params.metadata);assert.match(params.custom_text.submit.message,policy===bookingCancellation.LONG_STAY_CANCELLATION_POLICY?/24 hours/:/one hour/);
+ assert.equal(f.calls.includes('scheduled_cancellation_policy_version'),policy===bookingCancellation.LONG_STAY_CANCELLATION_POLICY);
+ assert.equal(params.success_url,ORIGIN+'/guest-booking?checkout=returned&guest_checkout=00000000-0000-4000-8000-00000000b204');
+ assert.equal(params.cancel_url,ORIGIN+'/guest-booking?checkout=cancelled&guest_checkout=00000000-0000-4000-8000-00000000b204&checkout_hold=00000000-0000-4000-8000-00000000b204');
+});
+
+test('guest checkout remains disabled by default until deliberately configured',async()=>{
+  const f=fixture({enabled:false}),r=await f.call({body:{guest:details()}});
+  assert.equal(r.code,503);assert.equal(r.body.code,'guest_disabled');assert.deepEqual(f.calls,[]);
+});
+
+test('an unverified guest email neither identifies the Host nor links the guest to that account',async()=>{
+  const f=fixture({hostEmail:'guest@example.invalid'}),r=await f.call({body:{guest:details()}});
+  assert.equal(r.code,200,'contact email is not proof of account ownership');
+  assert.equal(f.holds[0].p_renter_id,GUEST);
+  assert.notEqual(f.holds[0].p_renter_id,HOST);
+  assert.ok(f.selections.filter(item=>item.table==='profiles').every(item=>item.fields==='stripe_account_id'),
+    'the checkout does not read private Host email for identity comparisons');
+});
+
+test('missing terms, malformed email and incomplete vehicle cannot create a participant or payment hold',async()=>{
+  for(const guest of [null,[],{...details(),acceptTerms:false},{...details(),email:'not-an-email'},
+    {...details(),vehicle:{...vehicle,licensePlate:''}}]){
+    const f=fixture(),r=await f.call({body:{guest}});
+    assert.equal(r.code,400);assert.deepEqual(f.calls,[]);assert.deepEqual(f.holds,[]);assert.deepEqual(f.sessions,[]);
+  }
+});
+
+test('an invalid registered Bearer never falls back to guest identity even when guest data is supplied',async()=>{
+  for(const authorization of ['Bearer expired','']){
+    const f=fixture({authValid:false}),r=await f.call({body:{guest:details()},headers:{authorization}});
+    assert.equal(r.code,401);assert.deepEqual(f.calls,['authenticate']);assert.equal(f.holds.length,0);assert.equal(f.sessions.length,0);
+  }
+});
+
+test('paused listings and incomplete Host Stripe setup are denied before creating guest identity',async()=>{
+  for(const options of [{paused:true},{ready:false},{missingHost:true}]){
+    const f=fixture(options),r=await f.call({body:{guest:details()}});
+    assert.equal(r.code,409);assert.ok(!f.calls.includes('create-guest'));assert.equal(f.holds.length,0);assert.equal(f.sessions.length,0);
+  }
+});
+
+test('invalid duration, unavailable spot and stale quote cannot mint guest identities',async()=>{
+  for(const body of [{hours:0},{spotLabel:'Z'},{expectedTotalCents:1}]){
+    const f=fixture(),r=await f.call({body:{guest:details(),...body}});
+    assert.ok([400,409].includes(r.code));assert.ok(!f.calls.includes('create-guest'));assert.equal(f.holds.length,0);assert.equal(f.sessions.length,0);
+  }
+});
+
+test('guest throttling and Origin refusal stop before hold or Stripe creation',async()=>{
+  for(const [status,code] of [[429,'guest_checkout_limited'],[403,'guest_origin_invalid']]){
+    const f=fixture({actorFailure:new GuestBookingError('Synthetic refusal',status,code)}),r=await f.call({body:{guest:details()}});
+    assert.equal(r.code,status);assert.equal(r.body.code,code);assert.equal(f.holds.length,0);assert.equal(f.sessions.length,0);
+  }
+});
+
+test('an occupied spot never creates a Stripe session, and failed hold registration expires the existing session',async()=>{
+  const held=fixture({holdFailure:{code:'P0001'}}),refused=await held.call({body:{guest:details()}});
+  assert.equal(refused.code,409);assert.equal(held.sessions.length,0);
+  const save=fixture({saveFailure:true}),failed=await save.call({body:{guest:details()}});
+  assert.equal(failed.code,500);assert.equal(save.sessions.length,1);assert.ok(save.calls.includes('expire-checkout'));assert.ok(save.deleted.includes('booking_holds'));
+});
+
+test('registered checkout preserves its authenticated owner, saved vehicle and return route',async()=>{
+  const f=fixture(),r=await f.call({headers:{authorization:'Bearer valid'}});
+  assert.equal(r.code,200);assert.equal(f.calls.filter(x=>x==='authenticate').length,1);assert.ok(!f.calls.includes('create-guest'));
+  assert.equal(f.holds[0].p_renter_id,DRIVER);assert.equal(f.sessions[0].params.customer_email,'registered@example.invalid');
+  assert.equal(f.sessions[0].params.metadata.license_plate,'DRIVER 12');
+  assert.equal(f.sessions[0].params.success_url,ORIGIN+'/?booking_success=1&session_id={CHECKOUT_SESSION_ID}');
+});

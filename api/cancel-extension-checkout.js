@@ -1,6 +1,7 @@
 // Expire the owner's unpaid Stripe session before atomically releasing its
 // registered extension hold. A return URL is never proof of non-payment.
-import { jsonMethod, requireUser, stripe, supabaseAdmin } from "./_lib.js";
+import {requireUser} from './_booking-actor.js';
+import { jsonMethod, stripe, supabaseAdmin } from "./_lib.js";
 import { isExpectedCheckoutTermination } from "./_checkout-terminal-safety.js";
 
 export default async function handler(req, res) {

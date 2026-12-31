@@ -1,3 +1,4 @@
+import {isMissingSupabaseRow} from '../api/_webhook-db-retry.js';
 import {normaliseVehicleType} from '../src/lib/vehicleTypes.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -15,12 +16,13 @@ const code=section('function readRawBody(', '// "Today"')
  +section('async function confirmBooking(', '// Only a server-created pending extension')
  +section('async function processPaidCheckout(', '// A signed expired/async-failed')
  +source.slice(source.indexOf('export default async function handler')).replace('export default async function handler','return async function handler');
-function harness({conflict=true,refundStatus='succeeded',history=[],rpcError=null,ledgerError=null,refundError=null}={}){
+function harness({guest=false,missingGuest=false,conflict=true,refundStatus='succeeded',history=[],rpcError=null,ledgerError=null,refundError=null}={}){
  const calls=[],alerts=[],state={booking:null,hold:null,history:structuredClone(history),ledger:[]};
  const session={id:'cs_initial',mode:'payment',payment_status:'paid',payment_intent:'pi_initial',amount_total:1150,currency:'cad',livemode:false,created:1792500000};
  const charge={id:'ch_initial',payment_intent:'pi_initial',amount:1150,amount_captured:1150,amount_refunded:history.filter(r=>['pending','succeeded'].includes(r.status)).reduce((n,r)=>n+r.amount,0),currency:'cad',livemode:false,paid:true,captured:true,status:'succeeded'};
  const hold={id:'initial_hold',listing_id:7,renter_id:'driver',spot_label:'A',starts_at:'2026-10-21T10:00:00Z',ends_at:'2026-10-21T11:00:00Z',expected_total_cents:1150,expected_connected_account_id:'acct_owner',stripe_checkout_session_id:'cs_initial',
  checkout_metadata:{hold_id:'initial_hold',listing_id:'7',renter_id:'driver',host_id:'host',connected_account_id:'acct_owner',hours:'1',total_cents:'1150',subtotal_cents:'1000',service_fee_cents:'150',spot_label:'A'}};
+ if(guest){hold.renter_id='00000000-0000-4000-8000-000000000011';hold.checkout_metadata.renter_id=hold.renter_id;}
  state.hold=hold;
  const event={id:'evt_initial',type:'checkout.session.completed',account:'acct_owner',livemode:false,created:1792500000,data:{object:session}};
  const intent=()=>({id:'pi_initial',currency:'cad',livemode:false,status:'succeeded',amount_received:1150,application_fee_amount:150,latest_charge:'ch_initial'});
@@ -34,7 +36,7 @@ function harness({conflict=true,refundStatus='succeeded',history=[],rpcError=nul
  const db={from(table){const filters=[];const q={select(){return this;},eq(k,v){filters.push([k,v]);return this;},maybeSingle:async()=>get(),single:async()=>get(),upsert(){return {select:async()=>({error:{code:"23P01"}})}},delete(){state.hold=null;return this},then(resolve){return Promise.resolve({error:null}).then(resolve)}};
  function get(){calls.push(['read',table]);if(state.lookupError)return {error:state.lookupError};
   if(table==='bookings')return {data:state.booking};if(table==='booking_holds')return {data:state.hold};
-  if(table==='profiles')return {data:{id:'driver'}};if(['booking_extensions','pending_booking_extensions'].includes(table))return {data:null};throw new Error(table);
+  if(table==='profiles')return guest?{data:null,error:{code:'PGRST116'}}:{data:{id:'driver'}};if(['booking_extensions','pending_booking_extensions'].includes(table))return {data:null};throw new Error(table);
  }return q;},async rpc(name,p){calls.push(['rpc',name,p]);
   if(name==='settle_initial_booking_checkout'){
    if(rpcError)return {error:rpcError};
@@ -51,7 +53,7 @@ function harness({conflict=true,refundStatus='succeeded',history=[],rpcError=nul
    return {data:{applied:true}};
   }throw new Error(name);
  }};
- const deps={normaliseVehicleType,stripe,supabaseAdmin:db,CheckoutIntegrityError,verifyBookingHoldSnapshot,requirePaidCheckoutReference,translatePaidBookingInsertError,paidCheckoutReferenceLog,
+ const deps={isMissingSupabaseRow,resolveBookingRecipient:async(actual,id)=>{assert.equal(actual,db);assert.equal(id,hold.renter_id);calls.push(['guest-reference']);return missingGuest?null:{id,kind:'guest'};},normaliseVehicleType,stripe,supabaseAdmin:db,CheckoutIntegrityError,verifyBookingHoldSnapshot,requirePaidCheckoutReference,translatePaidBookingInsertError,paidCheckoutReferenceLog,
  reportPaymentAlert:async(kind,context)=>{alerts.push({kind,context});return {status:'disabled'};},
  readCheckoutDb:f=>f(),hostAccountForListing:async()=>({hostId:'host',connectedAccountId:'acct_owner'}),
  validatedIntent:async(s,a,e,h,total,fee)=>verifyPaidCheckout({session:s,eventAccount:a,expectedSessionId:'cs_initial',expectedConnectedAccountId:e,actualHostAccountId:h,expectedTotalCents:total,expectedApplicationFeeCents:fee,paymentIntent:intent()}),
@@ -138,4 +140,21 @@ test('BUG-005157 paid settlement keeps selected body class and vehicle ID; legac
   const h=harness({conflict:false});Object.assign(h.state.hold.checkout_metadata,{vehicle_id:'guest-body',vehicle_type:input});
   assert.equal((await h.deliver()).code,200);assert.equal(h.state.booking.vehicle_type,expected);assert.equal(h.state.booking.vehicle_profile_id,'guest-body');assert.equal(h.state.booking.status,'confirmed');
  }
+});
+
+
+test('signed guest payment settles the server-owned reservation without a profile or auth account and safely replays',async()=>{
+ const h=harness({guest:true,conflict:false});
+ assert.equal((await h.deliver()).code,200);assert.equal((await h.deliver()).code,200);
+ assert.equal(h.state.booking.renter_id,'00000000-0000-4000-8000-000000000011');
+ assert.equal(h.state.booking.application_state,'applied');assert.equal(h.state.booking.total,11.5);assert.equal(h.state.hold,null);
+ assert.equal(h.calls.filter(c=>c[0]==='guest-reference').length,1);
+ assert.equal(h.calls.filter(c=>c[0]==='confirmation').length,1);
+ assert.equal(h.calls.some(c=>c[0]==='refund'||c[0]==='integrity_refund'),false);
+});
+test('missing guest participant is a payment reconciliation incident, never a fake account or guessed refund',async()=>{
+ const h=harness({guest:true,missingGuest:true,conflict:false});
+ assert.equal((await h.deliver()).code,500);assert.equal(h.state.booking,null);assert.ok(h.state.hold);
+ assert.equal(h.calls.some(c=>c[0]==='refund'||c[0]==='integrity_refund'||c[0]==='confirmation'),false);
+ assert.equal(h.calls.some(c=>c[0]==='rpc'),false);
 });

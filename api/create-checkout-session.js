@@ -4,7 +4,9 @@ import { checkoutRateLimit } from "./_checkout-rate-limit.js";
 // Creates a direct charge on the Host's connected Stripe account. ParkShare's
 // service fee is collected as an application fee.
 
-import { getOrigin, jsonMethod, requireUser, stripe, supabaseAdmin, getSessionWindow } from "./_lib.js";
+import { getOrigin, jsonMethod, stripe, supabaseAdmin, getSessionWindow } from "./_lib.js";
+import {requireUser} from './_booking-actor.js';
+import {guestCheckoutEnabled,parseGuestDetails,createGuestActor} from './_guest-booking.js';
 import { isRentableSpot, isValidBookingDuration } from "./_booking-rules.js";
 import { getBookableVehicles } from "../src/lib/driverProfile.js";
 import { isListingAvailableForWindow } from "../src/lib/listingAvailability.js";
@@ -16,8 +18,18 @@ export default async function handler(req, res) {
   if (!jsonMethod(req, res)) return;
 
   try {
-    const user = await requireUser(req, res);
-    if (!user) return;
+    const isNewGuest = req.body?.guest !== undefined && req.headers?.authorization === undefined;
+    let user = isNewGuest ? null : await requireUser(req, res);
+    if (!isNewGuest && !user) return;
+    // A management capability never becomes a second unrelated reservation.
+    // Starting another guest checkout creates its own throttled principal.
+    if (!isNewGuest && user?.isGuest) return res.status(400).json({error:'Start a new guest checkout from parking search.'});
+    let guestDetails = null;
+    if (isNewGuest) {
+      if (!guestCheckoutEnabled()) return res.status(503).json({error:'Guest checkout is not available yet.',code:'guest_disabled'});
+      try { guestDetails = parseGuestDetails(req.body.guest); }
+      catch (error) { return res.status(error.status === 400 ? 400 : 503).json({error:error.status === 400 ? error.message : 'Guest checkout is unavailable.',code:error.code || 'guest_details_invalid'}); }
+    }
 
     // Resolve the trusted redirect destination before creating Stripe resources
     // or database holds, so misconfiguration cannot leave orphaned side effects.
@@ -41,8 +53,8 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Invalid event selection." });
     }
 
-    const userMetadata = user.user_metadata || {};
-    const bookingVehicle = getBookableVehicles({
+    const userMetadata = user?.user_metadata || {};
+    const bookingVehicle = guestDetails?.vehicle || getBookableVehicles({
       vehicle_type: userMetadata.vehicle_type,
       vehicle_make: userMetadata.vehicle_make,
       vehicle_model: userMetadata.vehicle_model,
@@ -69,7 +81,7 @@ export default async function handler(req, res) {
     try { tariff = listingTariff(listing); } catch { return res.status(409).json({
       error: "This parking space has an invalid hourly price. Please choose another listing or contact support.",
     }); }
-    if (listing.host_id === user.id) return res.status(400).json({ error: "Hosts can't book their own listing." });
+    if (listing.host_id === user?.id) return res.status(400).json({ error: "Hosts can't book their own listing." });
     if (!isRentableSpot(listing, spotLabel)) {
       return res.status(400).json({ error: "Please select a valid parking spot before checkout." });
     }
@@ -187,6 +199,15 @@ export default async function handler(req, res) {
       return res.status(409).json({ error: "This listing's booking price cannot be processed. Please contact support." });
     }
 
+    if (isNewGuest) {
+      // Contact and vehicle data become server-owned only after all price,
+      // availability and connected-Host readiness checks above have passed.
+      try { user = await createGuestActor(req,res,{db:supabaseAdmin,details:guestDetails,origin,expiresAt:new Date(Math.max(Date.now(),windowEnd.getTime())+30*86400_000).toISOString()}); }
+      catch (error) {
+        const status = [400,403,429].includes(error.status) ? error.status : 503;
+        return res.status(status).json({error:status === 503 ? 'Guest checkout is temporarily unavailable.' : error.message,code:error.code || 'guest_unavailable'});
+      }
+    }
     const holdExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
     const { data: holdId, error: holdError } = await supabaseAdmin.rpc("reserve_priced_booking_hold", {
       p_listing_id: listing.id,
@@ -226,6 +247,7 @@ export default async function handler(req, res) {
       spot_label: spotLabel,
       booking_date: bookingDate,
       cancellation_policy_version: cancellationPolicyVersion,
+      ...(user.isGuest ? {guest_terms_version:user.termsVersion,guest_terms_accepted_at:user.termsAcceptedAt} : {}),
       // The server-owned Checkout hold stores the authoritative interval.
       // Metadata is a snapshot and MUST NOT override the hold in a webhook.
       scheduled_starts_at: scheduledStartsAt || "",
@@ -293,8 +315,8 @@ export default async function handler(req, res) {
           metadata,
         },
         metadata,
-        success_url: `${origin}/?booking_success=1&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/?booking_cancelled=1&checkout_hold=${encodeURIComponent(holdId)}`,
+        success_url: user.isGuest ? `${origin}/guest-booking?checkout=returned&guest_checkout=${encodeURIComponent(holdId)}` : `${origin}/?booking_success=1&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: user.isGuest ? `${origin}/guest-booking?checkout=cancelled&guest_checkout=${encodeURIComponent(holdId)}&checkout_hold=${encodeURIComponent(holdId)}` : `${origin}/?booking_cancelled=1&checkout_hold=${encodeURIComponent(holdId)}`,
         expires_at: Math.floor(holdExpiresAt.getTime() / 1000),
       },
       { stripeAccount: stripeAccountId, apiVersion: CAD_CHECKOUT_API_VERSION }

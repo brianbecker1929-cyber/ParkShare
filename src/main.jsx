@@ -4,6 +4,7 @@ import App from "./App.jsx";
 import "./index.css";
 import "./hostCalculator.css";
 import "./hostApplications.css";
+import './guestCheckout.css';
 import {shouldHydrateHomepage} from './lib/homeBootstrap.js';
 
 // Catches crashes that happen after React has mounted (the inline script in

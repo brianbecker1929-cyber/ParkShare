@@ -10,6 +10,7 @@ import {runInitialBookingRefundProbe} from './qa-initial-booking-refund-probe.mj
 import {runExtensionSettlementProbe} from './qa-extension-settlement-probe.mjs';
 import {runProductionDeliveryProbes} from './production-delivery-probes.mjs';
 import {runPaymentAlertProbe} from './payment-alert-outbox-probe.mjs';
+import {runGuestCheckoutReleaseProbe} from './guest-checkout-release-probe.mjs';
 import {assertProductionRehearsalUrl,assertProductionRehearsalServer,restoreProductionSnapshot,seedProductionShape} from './production-schema-rehearsal.mjs';
 const config=assertProductionRehearsalUrl(process.env.PRODUCTION_SCHEMA_REHEARSAL_DATABASE_URL);
 const c=new pg.Client(config);
@@ -178,6 +179,7 @@ try {
  await check('Blind reapplication is refused without changing committed data or queues',async()=>{
   const installed=await rowDigest();await assert.rejects(()=>db.exec(sql),/already exists/);await db.exec('ROLLBACK');assert.deepEqual(await rowDigest(),installed);
  });
+ await runGuestCheckoutReleaseProbe(db,report);
  report.completedAt=new Date().toISOString();report.status='passed';console.log(`PASS: ${report.checks.length} production migration checks; ${manifest.sources.length} reviewed SQL sources.`);
 } catch(e){report.status='failed';report.error={code:e.code??null,message:e.message};console.error(e);process.exitCode=1;}
 finally{await writeFile(new URL('../deployment/production-database/evidence/rehearsal-results.json',import.meta.url),JSON.stringify(report,null,2)+'\n');await c.end();}

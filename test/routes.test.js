@@ -25,7 +25,7 @@ test("refreshing or opening a deep link restores its screen and tab", () => {
 });
 
 test("account routes are excluded from search indexing", () => {
-  for (const path of ["/my-bookings", "/messages", "/profile", "/host-dashboard", "/transactions"]) {
+  for (const path of ["/my-bookings", "/messages", "/profile", "/host-dashboard", "/transactions", "/guest-booking"]) {
     assert.equal(getRouteFromPath(path).private, true);
   }
   assert.equal(getRouteFromPath("/parking").private, undefined);

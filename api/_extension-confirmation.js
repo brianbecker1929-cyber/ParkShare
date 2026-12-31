@@ -1,3 +1,5 @@
+import {resolveBookingRecipient} from './_guest-booking.js';
+import {guestBookingEmailLinks} from './_guest-email.js';
 import {supabaseAdmin,getSessionWindow} from './_lib.js';
 import {SUPPORT_EMAIL} from '../src/lib/supportContact.js';
 import {formatBookingEmailTimes} from './_booking-email-times.js';
@@ -18,11 +20,12 @@ export async function sendExtensionReceipt(bookingId, addedHours, totalCents) {
     .select("address, spaces, spots, host_id")
     .eq("id", booking.listing_id)
     .single();
-  const { data: renter } = await supabaseAdmin
+  let { data: renter } = await supabaseAdmin
     .from("profiles")
     .select("name, email")
     .eq("id", booking.renter_id)
     .single();
+  if (!renter) renter = await resolveBookingRecipient(supabaseAdmin,booking.renter_id);
 
   let hostName = "your host";
   let hostEmail;
@@ -117,7 +120,7 @@ export async function sendExtensionReceipt(bookingId, addedHours, totalCents) {
     send: () => sendEmail({
       to: renter.email,
       subject: `Extension confirmed — +${addedTimeStr} added`,
-      html: extensionConfirmedHtml(shared),
+      html: extensionConfirmedHtml({...shared,...(renter?.isGuest ? guestBookingEmailLinks(renter) : {})}),
       attachments,
     }),
   });
@@ -136,7 +139,7 @@ export async function sendExtensionReceipt(bookingId, addedHours, totalCents) {
       send: () => sendEmail({
         to: hostEmail,
         subject: `Parking extended — Spot ${booking.spot_label || "—"} (+${addedTimeStr})`,
-        html: hostExtensionConfirmedHtml({ ...shared, portraitCid: hostPortraitCid, driverName: renter?.name || "MyParkShare Driver" }),
+        html: hostExtensionConfirmedHtml({ ...shared, portraitCid: hostPortraitCid, driverName: renter?.name || "MyParkShare Driver", guestRenter:Boolean(renter?.isGuest) }),
         attachments: hostAttachments,
       }),
     });

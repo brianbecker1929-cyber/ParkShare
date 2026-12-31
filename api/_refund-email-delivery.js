@@ -1,3 +1,5 @@
+import {resolveBookingRecipient} from './_guest-booking.js';
+import {guestBookingEmailLinks} from './_guest-email.js';
 import { createHash } from 'node:crypto';
 import { buildEmailPayload, sendEmailPayload, refundConfirmedHtml } from './_email.js';
 import { getSessionWindow } from './_booking-rules.js';
@@ -26,7 +28,11 @@ async function prepareMessage(db, job, refund) {
   const listing = checked(await db.from('listings').select('host_id,address').eq('id',booking.listing_id).single(), 'listing lookup');
   const recipientId = job.audience === 'host' ? listing?.host_id : booking.renter_id;
   if (!recipientId) throw new Error('Refund notification recipient unavailable');
-  const recipient = checked(await db.from('profiles').select('name,email').eq('id',recipientId).single(), 'recipient lookup');
+  const profile = await db.from('profiles').select('name,email').eq('id',recipientId).single();
+  let recipient;
+  if (!profile.data && (!profile.error || profile.error.code === 'PGRST116') && job.audience === 'driver') {
+    recipient = await resolveBookingRecipient(db,recipientId);
+  } else recipient = checked(profile,'recipient lookup');
   if (!recipient?.email?.trim()) throw new Error('Refund notification email unavailable');
   const {start,end} = getSessionWindow(booking);
   const times = formatBookingEmailTimes(start,end,new Date(),booking.property_time_zone || 'UTC');
@@ -40,6 +46,7 @@ async function prepareMessage(db, job, refund) {
   const context = refundEmailContext({booking,refund,extension});
   const html = refundConfirmedHtml({
     ...context,
+    ...(job.audience === 'driver' && recipient?.isGuest ? guestBookingEmailLinks(recipient) : {}),
     audience:job.audience,recipientName:recipient.name,amountCents:Number(refund.amount_cents),
     refundId:refund.refund_id,bookingId:booking.id,extension:Boolean(refund.extension_id),
     address:rejected && job.audience === 'driver' ? 'Parking was not confirmed — address withheld.' : listing?.address,spotLabel:booking.spot_label,

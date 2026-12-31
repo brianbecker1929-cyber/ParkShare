@@ -1,6 +1,7 @@
 // Cancel only the caller's registered, still-unpaid initial Checkout.
 // Stripe expiry wins the payment race before we release any inventory.
-import { jsonMethod, requireUser, stripe, supabaseAdmin } from "./_lib.js";
+import {requireUser} from './_booking-actor.js';
+import { jsonMethod, stripe, supabaseAdmin } from "./_lib.js";
 import { verifyBookingHoldSnapshot } from "./_checkout-integrity.js";
 import { isExpectedCheckoutTermination } from "./_checkout-terminal-safety.js";
 
