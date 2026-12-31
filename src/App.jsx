@@ -3069,12 +3069,15 @@ function DiscoverView({ mode = null, onModeChange, onFindParking, onBrowseParkin
 }
 
 // ─── Browse View ──────────────────────────────────────────────────────────────
-function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToParking, onChangeNavigationApp, onOpenDiscover, onRequestSignIn, user, autoFocusSearch, autoLocate, initialLocation, initialQuery, initialEvent = null, initialRestaurant = null }) {
+function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToParking, onChangeNavigationApp, onOpenDiscover, onRequestSignIn, onHostClick, user, autoFocusSearch, autoLocate, initialLocation, initialQuery, initialEvent = null, initialRestaurant = null }) {
   const { isLoaded: placesLoaded } = useJsApiLoader({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
     libraries: GOOGLE_MAPS_LIBRARIES,
   });
   const { listings: allListings, loading: listingsLoading, error: listingsError, refresh: refreshListings, hasMore, loadMore } = useAllListings();
+  // A successful, complete empty inventory is different from a search that
+  // filters out otherwise available listings or a page still being loaded.
+  const inventoryEmpty = !listingsLoading && !listingsError && !hasMore && allListings.length === 0;
   const [query, setQuery] = useState("");
   const [locatedSearch, setLocatedSearch] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
@@ -3399,11 +3402,23 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
 
   // Keep the detail view in sync when a route-matrix response arrives after
   // the Driver has already opened the listing.
-  const selectedListing = selected
+  const selectedListing = selected && allListings.some(listing => String(listing.id) === String(selected.id))
     ? filtered.find(listing => String(listing.id) === String(selected.id)) || selected
     : null;
 
   if (selectedListing) return <ListingDetail key={selectedListing.id} onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
+
+  const browseStatus = listingsLoading
+    ? { kind: "loading", icon: "⏳", title: "Loading available driveways…", message: "We're checking MyParkShare for nearby parking." }
+    : listingsError
+    ? { kind: "error", icon: "⚠️", title: "Driveways couldn't be loaded", message: listingsError }
+    : inventoryEmpty
+    ? { kind: "empty", icon: "🅿️", title: "Parking spaces are coming soon", message: "We're welcoming our first Hosts. No bookable parking spaces are available yet. Please check back soon." }
+    : resolvingDestination
+    ? { kind: "destination", icon: "⏳", title: "Finding your destination…", message: "We're checking MyParkShare for nearby parking." }
+    : allListings.length === 0 && hasMore
+    ? { kind: "more", icon: "🅿️", title: "More parking to explore", message: "Load more parking to continue checking available spaces." }
+    : null;
 
   return (
     <div className="ps-browse-view" style={{ fontFamily: "'Poppins', sans-serif", display: "flex", flexDirection: "column", height: "calc(100vh - 88px)" }}>
@@ -3494,17 +3509,16 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
       </div>}
       <div className={`ps-browse-content ps-browse-content-${view}`} style={{ flex: 1, display: "flex", overflow: "hidden" }}>
 
-        {(listingsLoading || listingsError || resolvingDestination || (allListings.length === 0 && !query && !userLoc)) ? (
-          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
+        {browseStatus ? (
+          <div role={browseStatus.kind === "error" ? "alert" : "status"} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
             <div style={{ maxWidth: 360, background: C.white, border: "1.5px solid " + C.concrete, borderRadius: 16, padding: "24px 22px", boxShadow: "0 6px 18px rgba(14,27,46,0.08)" }}>
-              <div style={{ fontSize: 34, marginBottom: 10 }}>{listingsLoading || resolvingDestination ? "⏳" : listingsError ? "⚠️" : "🅿️"}</div>
-              <div style={{ color: C.navy, fontWeight: 800, fontSize: 16, marginBottom: 7 }}>
-                {listingsLoading ? "Loading available driveways…" : resolvingDestination ? "Finding your destination…" : listingsError ? "Driveways couldn't be loaded" : "No active driveways yet"}
-              </div>
-              <p style={{ color: C.muted, fontSize: 12.5, lineHeight: 1.6, margin: listingsError ? "0 0 14px" : 0 }}>
-                {listingsLoading || resolvingDestination ? "We're checking MyParkShare for nearby parking." : listingsError ? listingsError : "MyParkShare is growing. Please check back soon as new Hosts add their spaces."}
+              <div aria-hidden="true" style={{ fontSize: 34, marginBottom: 10 }}>{browseStatus.icon}</div>
+              <h2 style={{ color: C.navy, fontWeight: 800, fontSize: 16, margin: "0 0 7px" }}>{browseStatus.title}</h2>
+              <p style={{ color: C.muted, fontSize: 12.5, lineHeight: 1.6, margin: ["error", "empty"].includes(browseStatus.kind) ? "0 0 14px" : 0 }}>
+                {browseStatus.message}
               </p>
-              {listingsError && <Btn small variant="outline" onClick={refreshListings}>Try again</Btn>}
+              {browseStatus.kind === "error" && <Btn small variant="outline" onClick={refreshListings}>Try again</Btn>}
+              {browseStatus.kind === "empty" && <Btn small onClick={onHostClick}>Become a Host</Btn>}
             </div>
           </div>
         ) : (<>
@@ -12393,7 +12407,7 @@ export default function App() {
           <CheckoutReturnNotice kind={connectBanner} onDismiss={() => setConnectBanner(null)} />
           {tab === "Browse" && (messageBookingId
             ? <EmailMessageListing onVehicleUpdated={vehicle => setUser(current => current?.id === vehicle.id ? { ...current, ...vehicle } : current)} key={JSON.stringify([user?.id, messageBookingId])} bookingId={messageBookingId} user={user} onMessage={setMessageThread} onBack={closeEmailListing} onPreviewRoute={previewParkingRoute} onNavigateToParking={navigateToParking} onChangeNavigationApp={changeNavigationApp} />
-            : <BrowseView onVehicleUpdated={vehicle => setUser(current => current?.id === vehicle.id ? { ...current, ...vehicle } : current)} key={browseKey} onMessage={setMessageThread} onPreviewRoute={previewParkingRoute} onNavigateToParking={navigateToParking} onChangeNavigationApp={changeNavigationApp} onOpenDiscover={() => changeTab("Discover")} onRequestSignIn={() => { setAuthInitialScreen("signin"); setShowAuth(true); }} user={user} autoFocusSearch={browseAutoFocus} autoLocate={browseAutoLocate} initialLocation={browseInitialLocation} initialQuery={browseInitialQuery} initialEvent={browseInitialEvent} initialRestaurant={browseInitialRestaurant} />)}
+            : <BrowseView onHostClick={openHost} onVehicleUpdated={vehicle => setUser(current => current?.id === vehicle.id ? { ...current, ...vehicle } : current)} key={browseKey} onMessage={setMessageThread} onPreviewRoute={previewParkingRoute} onNavigateToParking={navigateToParking} onChangeNavigationApp={changeNavigationApp} onOpenDiscover={() => changeTab("Discover")} onRequestSignIn={() => { setAuthInitialScreen("signin"); setShowAuth(true); }} user={user} autoFocusSearch={browseAutoFocus} autoLocate={browseAutoLocate} initialLocation={browseInitialLocation} initialQuery={browseInitialQuery} initialEvent={browseInitialEvent} initialRestaurant={browseInitialRestaurant} />)}
           {["Discover", "Restaurants", "Events & Festivals"].includes(tab) && <DiscoverView mode={tab === "Restaurants" ? "restaurants" : tab === "Events & Festivals" ? "events" : null} onModeChange={changeTab} onFindParking={handleDiscoverFindParking} onBrowseParking={handleFindParking} />}
           {tab === "Messages" && requireAuth(<MessagesView key={user?.id} onOpenThread={setMessageThread} user={user} />, "Sign in to view your messages.")}
           {tab === "Profile" && user?.role === "host" && <HostProfileView key={user.id} user={user} client={supabase} onProfileUpdated={profile => setUser(current => current?.id === profile.id && current.role === "host" ? { ...current, ...profile } : current)} />}

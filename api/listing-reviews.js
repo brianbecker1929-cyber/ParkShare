@@ -2,6 +2,7 @@
 // free text can contain a residential address or access instructions.
 import { supabaseAdmin, jsonMethod, requireUser } from "./_lib.js";
 import { validId, canReadPreciseLocation } from "../src/lib/privateListingAccess.js";
+import {isPublicListingExcluded} from './_public-inventory.js';
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
@@ -27,6 +28,7 @@ export default async function handler(req, res) {
       booking = result.data;
     }
     const textAvailable = canReadPreciseLocation({ userId: user.id, hostId: listing.host_id, booking, listingId });
+    if (!textAvailable && await isPublicListingExcluded(supabaseAdmin,listingId)) return res.status(404).json({error:'Listing unavailable.'});
     const { data, error } = await supabaseAdmin.from("reviews")
       .select(textAvailable ? "rating,created_at,text" : "rating,created_at")
       .eq("listing_id", listingId).order("created_at", { ascending: false }).limit(100);

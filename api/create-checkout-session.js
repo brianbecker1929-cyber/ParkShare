@@ -7,6 +7,7 @@ import { checkoutRateLimit } from "./_checkout-rate-limit.js";
 import { getOrigin, jsonMethod, stripe, supabaseAdmin, getSessionWindow } from "./_lib.js";
 import {requireUser} from './_booking-actor.js';
 import {guestCheckoutEnabled,parseGuestDetails,createGuestActor} from './_guest-booking.js';
+import {isPublicListingExcluded} from './_public-inventory.js';
 import { isRentableSpot, isValidBookingDuration } from "./_booking-rules.js";
 import { getBookableVehicles } from "../src/lib/driverProfile.js";
 import { isListingAvailableForWindow } from "../src/lib/listingAvailability.js";
@@ -73,6 +74,7 @@ export default async function handler(req, res) {
       .single();
 
     if (listingError || !listing) return res.status(404).json({ error: "Listing not found." });
+    if (await isPublicListingExcluded(supabaseAdmin,listingId)) return res.status(404).json({error:'Listing not found.',code:'listing_unavailable'});
     if (listing.is_paused === true) return res.status(409).json({error:"The Host has paused this listing. It is not accepting new bookings or additional time.",code:"listing_paused"});
     // Host rates may originate from historical rows or direct Supabase
     // writes. Never trust a form's min/max or silently coerce negative
@@ -218,6 +220,7 @@ export default async function handler(req, res) {
       p_expires_at: holdExpiresAt.toISOString(),
       p_quote: pricingQuote,
     });
+    if (holdError?.code === "P0081") return res.status(409).json({error:'This parking listing is unavailable for new bookings.',code:'listing_unavailable'});
     if (["P0077","P0078"].includes(holdError?.code)) return res.status(409).json({error:holdError.message,code:holdError.code});
     if (holdError?.code === "P0063") return res.status(409).json({error:"The Host has paused this listing. Please choose another parking space.",code:"listing_paused"});
     if (holdError) {
@@ -348,6 +351,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ url: session.url });
   } catch (error) {
+    if (error?.code === 'public_inventory_unavailable') return res.status(503).json({error:'Parking availability could not be confirmed. Please try again.',code:error.code});
     console.error("create-checkout-session error:", error);
     return res.status(500).json({ error: error.message || "Unable to start checkout." });
   }

@@ -24,6 +24,10 @@ before(async()=>{
     assert.equal(target.origin,'https://marketplace.invalid','no live external requests');
     requests.push({path:target.pathname,query:target.searchParams,method:options.method||'GET'});
     if(target.pathname==='/rest/v1/rpc/public_parking_page') return Response.json(rows);
+    if(target.pathname==='/rest/v1/rpc/excluded_public_listing_ids') {
+      assert.equal(options.method,'POST');
+      return Response.json([]);
+    }
     if(target.pathname==='/rest/v1/listings'){
       const select=target.searchParams.get('select');
       if(select===PUBLIC_DISCOVERY_COLUMNS){

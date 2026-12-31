@@ -1,5 +1,6 @@
 import {jsonMethod, supabaseAdmin, stripe} from './_lib.js';
 import {createAccountBookabilityReader} from './_listing-bookability.js';
+import {isPublicListingExcluded} from './_public-inventory.js';
 const accountStatus = createAccountBookabilityReader(stripe);
 
 export default async function handler(req, res) {
@@ -8,6 +9,7 @@ export default async function handler(req, res) {
   const raw = req.query?.listingId;
   if (typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) return res.status(400).json({error: 'Invalid listing.'});
   try {
+    if (await isPublicListingExcluded(supabaseAdmin,Number(raw))) return res.status(404).json({error:'Listing not found.'});
     const found = await supabaseAdmin.from('listings').select('host_id,is_paused').eq('id', Number(raw)).maybeSingle();
     if (found.error) throw found.error;
     if (!found.data) return res.status(404).json({error: 'Listing not found.'});

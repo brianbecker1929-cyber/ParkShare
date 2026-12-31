@@ -9,6 +9,7 @@ import { isListingAvailableForWindow, formatAvailabilityForDate } from "../src/l
 import { resolveLocalBookingStart, resolveLocalBookingWindow } from "./_booking-local-time.js";
 import { isValidBookingDuration } from "./_booking-rules.js";
 import { getListingSpotLayout } from "../src/lib/listingSpotLayout.js";
+import {isPublicListingExcluded} from './_public-inventory.js';
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -30,6 +31,7 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (await isPublicListingExcluded(supabaseAdmin,listingId)) return res.status(404).json({error:'Listing not found.'});
     const { data: listing, error } = await supabaseAdmin
       .from("listings")
       .select("id, spaces, spots, availability, time_zone, is_paused")
@@ -95,6 +97,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ ...result, hostScheduleOpen: true, spotStatus, spotState });
   } catch (err) {
+    if (err?.code === 'public_inventory_unavailable') return res.status(503).json({error:'Parking availability could not be confirmed. Please try again.'});
     console.error("listing-availability error:", err);
     return res.status(500).json({ error: "Couldn't check availability." });
   }

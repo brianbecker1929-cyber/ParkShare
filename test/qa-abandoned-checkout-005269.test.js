@@ -22,6 +22,10 @@ before(async () => {
   mock.method(globalThis, "fetch", async (input, options = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
     assert.equal(url.origin, "https://abandoned.invalid", "No live network or payment calls");
+    if (url.pathname === '/rest/v1/rpc/excluded_public_listing_ids') {
+      assert.equal(options.method,'POST');
+      return Response.json([]);
+    }
     if (url.pathname === "/auth/v1/user") return Response.json({ id: actor, aud: "authenticated" });
     const table = url.pathname.split("/").at(-1), method = options.method || "GET";
     requests.push({ table, method, params: url.searchParams });
