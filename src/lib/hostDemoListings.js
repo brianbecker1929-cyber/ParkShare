@@ -13,7 +13,7 @@ export const HOST_DEMO_LISTINGS = Object.freeze([
     pricingTariff: createParkingTariff({hourly: 4, daily: 20, weekly: 90, monthly: 280}),
     timeZone: 'America/Toronto',
     img: '/parkshare-driveway-photo-example.webp',
-    photos: Object.freeze(['/parkshare-driveway-photo-example.webp']),
+    photos: Object.freeze(['/parkshare-driveway-photo-example.webp', '/driveway-template.png']),
     photoAlt: 'Example driveway photograph used to demonstrate a listing',
     description: 'Show Drivers a clear photo of your driveway and describe the space they can reserve. This example shows how a simple, welcoming listing could look.',
     spaces: 2,

@@ -53,7 +53,7 @@ async function withDemo(run, {setup} = {}) {
 test('sample inventory has isolated non-database IDs, illustrative locations and approved public assets', async () => {
   assert.equal(HOST_DEMO_LISTINGS.length, 1);
   assert.equal(new Set(HOST_DEMO_LISTINGS.map(example => example.id)).size, HOST_DEMO_LISTINGS.length);
-  const approved = ['/parkshare-driveway-photo-example.webp'];
+  const approved = ['/parkshare-driveway-photo-example.webp', '/driveway-template.png'];
   for (const listing of HOST_DEMO_LISTINGS) {
     assert.match(listing.id, /^example-driveway-\d+$/);
     assert.ok(Number.isNaN(Number(listing.id)));
@@ -69,7 +69,7 @@ test('sample inventory has isolated non-database IDs, illustrative locations and
       assert.equal((await stat(new URL('../public' + asset, import.meta.url))).isFile(), true);
     }
     assert.ok(approved.includes(listing.img));
-    assert.deepEqual(listing.photos, [listing.img], 'The sample must use one consistent driveway photograph.');
+    assert.deepEqual(listing.photos, [listing.img, '/driveway-template.png'], 'The single listing pairs its driveway photograph with an illustrative parking layout.');
   }
 });
 
@@ -94,6 +94,8 @@ test('overview labels the map and every sample as examples and shows the four ra
   assert.match(document.body.textContent, /not a real parking space/);
   assert.equal(document.querySelectorAll('article').length, 1);
   assert.equal(document.querySelectorAll('.ps-host-demo-badge').length, 1);
+  assert.deepEqual([...document.querySelectorAll('.ps-host-demo-card-media img')].map(img => img.getAttribute('src')), HOST_DEMO_LISTINGS[0].photos);
+  assert.equal(document.querySelectorAll('.ps-host-demo-card .is-for-rent').length, HOST_DEMO_LISTINGS[0].spaces, 'The grid must match the two offered example spaces.');
   for (const card of document.querySelectorAll('article')) {
     assert.match(card.textContent, /Example listing · unavailable to book/);
     assert.match(card.textContent, /Illustrative Host prices · CAD/);
@@ -113,9 +115,10 @@ test('a sample card opens read-only details and returns keyboard focus to its Vi
   assert.equal(document.activeElement, document.querySelector('.ps-host-demo-detail h2'));
   assert.match(document.body.textContent, /This example cannot be reserved or paid for/);
   assert.match(document.body.textContent, /does not identify a real driveway for rent/);
-  assert.equal(document.querySelectorAll('.ps-host-demo-gallery img').length, 1);
+  assert.equal(document.querySelectorAll('.ps-host-demo-gallery img').length, 2);
   assert.equal(document.querySelector('.ps-host-demo-gallery img').getAttribute('src'), HOST_DEMO_LISTINGS[0].img);
-  assert.equal(document.querySelector('img[src="/driveway-template.png"]'), null);
+  assert.deepEqual([...document.querySelectorAll('.ps-host-demo-gallery img')].map(img => img.getAttribute('src')), HOST_DEMO_LISTINGS[0].photos);
+  assert.match(computeAccessibleName(document.querySelector('.ps-host-demo-gallery [role="img"]')), /Spots A and B are private; Spots C and D are for rent/);
   assert.deepEqual([...document.querySelectorAll('dt')].map(element => element.textContent), ['Hourly', 'Daily', 'Weekly', 'Monthly']);
   assert.equal(document.querySelector('form,input,a'), null);
   assert.ok([...document.querySelectorAll('button')].every(element => !/^(?:Book|Pay|Reserve|Sign in|Continue as guest|Preview route|Confirm)/i.test(computeAccessibleName(element))));
