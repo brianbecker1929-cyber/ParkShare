@@ -31,7 +31,7 @@ const treeNodes=root=>{
   visit(root);return result;
 };
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
-function harness({listings=[near,far],props={},route=async()=>({}),place=null,autocomplete=null,loaded=true,listingError=null,listingLoading=false,hasMore=false}={}){
+function harness({listings=[near,far],props={},route=async()=>({}),place=null,autocomplete=null,loaded=true,listingError=null,listingLoading=false,hasMore=false,location}={}){
   const state=[],refs=[],effects=[],layouts=[],timers=new Map();let si=0,ri=0,ei=0,li=0,id=0,dirty=false,root,mapProps,positionSuccess,positionError;
   let refreshCount=0,loadMoreCount=0;
   const routesCalled=[];
@@ -40,7 +40,7 @@ function harness({listings=[near,far],props={},route=async()=>({}),place=null,au
   const HostPreview=()=>React.createElement('section',{'data-testid':'host-demo-preview'},'Demo — unavailable to book');
   const google={maps:{importLibrary:async()=>({AutocompleteSessionToken:class {},AutocompleteSuggestion:{fetchAutocompleteSuggestions:autocomplete || (async()=>({suggestions:place?[{placePrediction:place}]:[]}))}})}};
   const deps={React,searchParkingQuote,compareSearchParkingTotals,listingRateSummary,ParkingSearchDates:()=>null,useMemo:fn=>fn(),...search,buildWalkingLabel,estimateWalkingMinutes,
-    useState(initial){const index=si++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;dirty=true;}];},
+    useState(initial){const index=si++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return [state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;dirty=true;}];},
     useRef(initial){const index=ri++;if(!(index in refs))refs[index]={current:initial};return refs[index];},
     useEffect(fn,dependencies){const index=ei++;const old=effects[index];if(!old||dependencies.some((d,i)=>!Object.is(d,old.dependencies[i])))effects[index]={fn,dependencies,pending:true,cleanup:old?.cleanup};},
     useLayoutEffect(fn,dependencies){const index=li++;const old=layouts[index];if(!old||dependencies.some((d,i)=>!Object.is(d,old.dependencies[i])))layouts[index]={fn,dependencies,pending:true};},
@@ -52,7 +52,7 @@ function harness({listings=[near,far],props={},route=async()=>({}),place=null,au
     ListingsMap:Maps,HostDemoPreview:HostPreview,ListingThumb:Stub,PriceTag:Stub,WalkingTimeLabel:({label})=>React.createElement('span',null,label),ListingDetail:Stub,Btn:Stub,
     normalizeEventRow:x=>x,
     supabase:{from:()=>({select:()=>({eq:async()=>({data:[]})})})},
-    window:{google,getComputedStyle:column=>({overflowY:column.overflowY||'auto'})},google,navigator:{geolocation:{getCurrentPosition:(ok,fail)=>{positionSuccess=ok;positionError=fail;}}},
+    window:{location,google,getComputedStyle:column=>({overflowY:column.overflowY||'auto'})},google,navigator:{geolocation:{getCurrentPosition:(ok,fail)=>{positionSuccess=ok;positionError=fail;}}},
     setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:key=>timers.delete(key),
   };
   const {BrowseView,ParkingSearchEmptyState}=factory(deps);
@@ -342,6 +342,51 @@ test('genuine inventory arriving during a preview resumes real parking without m
   assert.equal(h.demo(),undefined);assert.deepEqual(h.map().listings.map(row=>row.id),[near.id]);
   assert.doesNotMatch(h.html(),/host-demo-preview|example-driveway-|Preview a sample driveway/);
   h.inventory({listings:[]});assert.equal(h.demo(),undefined,'An old preview cannot reopen when live inventory changes');
+});
+
+for(const [name,inventory,backMessage] of [
+ ['nonempty',{listings:[near]},/ps-browse-listing-card/],
+ ['loading',{listings:[],listingLoading:true},/Loading available driveways/],
+ ['failed',{listings:[],listingError:'Synthetic inventory error'},/Synthetic inventory error/],
+ ['empty',{listings:[]},/Parking spaces are coming soon/],
+])test(`direct sample link stays read-only with ${name} inventory and Back returns to that inventory`,()=>{
+ const h=harness({...inventory,location:{search:'?demo=driveway&listing=db-1&pay=1'},props:{
+  user:null,onRequestSignIn:()=>assert.fail('A sample link must not request authentication'),
+  onPreviewRoute:()=>assert.fail('A sample link must not preview a real route'),
+  onNavigateToParking:()=>assert.fail('A sample link must not navigate to a real listing'),
+ }});
+ const preview=h.demo();assert.ok(preview);
+ assert.deepEqual(Object.keys(preview).sort(),['MapComponent','onClose','onHostClick']);
+ assert.match(h.html(),/host-demo-preview/);assert.equal(h.map(),null);
+ assert.equal(h.nodes().some(node=>node.props?.listing),false,'No real detail or checkout is rendered');
+ assert.deepEqual(h.routesCalled,[]);
+ preview.onClose();h.render();
+ assert.equal(h.demo(),undefined);assert.match(h.html(),backMessage);
+ assert.doesNotMatch(h.html(),/host-demo-preview|example-driveway-/);
+ h.inventory({listings:[far],loading:false,error:null});
+ assert.equal(h.demo(),undefined,'Closing a linked preview must not reopen it from the unchanged query');
+ assert.deepEqual(h.map().listings.map(row=>row.id),[far.id]);
+});
+
+test('explicit sample review remains isolated when genuine inventory arrives or fails',()=>{
+ const h=harness({listings:[],listingLoading:true,location:{search:'?campaign=host&demo=driveway'}});
+ assert.ok(h.demo());
+ for(const inventory of [
+  {listings:[near],loading:false,error:null},
+  {listings:[],error:'Synthetic inventory error'},
+  {listings:[far],error:null},
+ ]){
+  h.inventory(inventory);assert.ok(h.demo());assert.match(h.html(),/host-demo-preview/);assert.equal(h.map(),null);
+  assert.equal(h.nodes().some(node=>node.props?.listing),false);
+ }
+ h.demo().onClose();h.render();
+ assert.deepEqual(h.map().listings.map(row=>row.id),[far.id]);
+ assert.deepEqual(h.routesCalled,[]);
+});
+
+for(const location of [undefined,{hash:'#/parking'},{search:''},{search:'?demo=other'},{search:'?demolition=driveway'},{search:'?demo=%E0%A4%A'}])test(`only the exact demo query opens a linked sample (${JSON.stringify(location)})`,()=>{
+ const h=harness({listings:[near],location});
+ assert.equal(h.demo(),undefined);assert.deepEqual(h.map().listings.map(row=>row.id),[near.id]);
 });
 
 test('empty loading and failed requests retain their separate states and a working retry',()=>{

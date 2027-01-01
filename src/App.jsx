@@ -3091,7 +3091,11 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
   // A successful, complete empty inventory is different from a search that
   // filters out otherwise available listings or a page still being loaded.
   const inventoryEmpty = !listingsLoading && !listingsError && !hasMore && allListings.length === 0;
-  const [hostDemoOpen, setHostDemoOpen] = useState(false);
+  // A direct review link stays isolated from real inventory; the empty-state
+  // preview still closes as soon as real parking becomes available.
+  const [hostDemoSource, setHostDemoSource] = useState(() =>
+    new URLSearchParams(window.location?.search || "").get("demo") === "driveway" ? "link" : null);
+  const hostDemoOpen = hostDemoSource === "link" || (hostDemoSource === "empty" && inventoryEmpty);
   const demoEntryRef = useRef(null);
   const previousDemoOpen = useRef(false);
   useEffect(() => {
@@ -3099,8 +3103,8 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     previousDemoOpen.current = hostDemoOpen;
   }, [hostDemoOpen]);
   useEffect(() => {
-    if (hostDemoOpen && !inventoryEmpty) setHostDemoOpen(false);
-  }, [hostDemoOpen, inventoryEmpty]);
+    if (hostDemoSource === "empty" && !inventoryEmpty) setHostDemoSource(null);
+  }, [hostDemoSource, inventoryEmpty]);
   const [query, setQuery] = useState("");
   const [locatedSearch, setLocatedSearch] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
@@ -3429,7 +3433,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     ? filtered.find(listing => String(listing.id) === String(selected.id)) || selected
     : null;
 
-  if (hostDemoOpen && inventoryEmpty) return <HostDemoPreview MapComponent={ListingsMap} onClose={() => setHostDemoOpen(false)} onHostClick={onHostClick} />;
+  if (hostDemoOpen) return <HostDemoPreview MapComponent={ListingsMap} onClose={() => setHostDemoSource(null)} onHostClick={onHostClick} />;
   if (selectedListing) return <ListingDetail key={selectedListing.id} initialSpotPickerOpen={false} onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
 
   const parkingStatusIcon = <img src="/icons/icon-192x192.png" alt="" width={56} height={56} style={{ display: "block", margin: "0 auto", objectFit: "contain" }} />;
@@ -3453,7 +3457,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
       <p style={{ color: C.muted, fontSize: 12.5, lineHeight: 1.6, margin: ["error", "empty"].includes(browseStatus.kind) ? "0 0 14px" : 0 }}>{browseStatus.message}</p>
       {browseStatus.kind === "error" && <Btn small variant="outline" onClick={refreshListings}>Try again</Btn>}
       {browseStatus.kind === "empty" && <div className="ps-empty-parking-actions">
-        <button type="button" ref={demoEntryRef} className="ps-empty-parking-preview" onClick={() => setHostDemoOpen(true)}>Preview a sample driveway</button>
+        <button type="button" ref={demoEntryRef} className="ps-empty-parking-preview" onClick={() => setHostDemoSource("empty")}>Preview a sample driveway</button>
         <Btn small onClick={onHostClick}>Become a Host</Btn>
       </div>}
     </div>
