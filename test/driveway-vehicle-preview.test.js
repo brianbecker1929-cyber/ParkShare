@@ -71,7 +71,9 @@ test("spot selection expands saved vehicle cards and blocks confirmation until s
   assert.match(app, /role="radiogroup" aria-label="Select your parking vehicle"/);
   assert.match(app, /getBookableVehicles\(user \|\| \{\}\)/);
   assert.match(app, /disabled=\{!chosenSpotAvailable \|\| !selectedVehicle \|\| !bookingVehicleReady\}/);
-  assert.match(app, /const bookingVehicleReady=guestMode && !user \? Boolean\(guest\) : !vehicleEditorOpen/);
+  assert.match(app, /const bookingVehicleReady=guestMode && !user \? Boolean\(guestAvailable && guest\) : !vehicleEditorOpen/);
+  assert.match(app, /const checkoutIdentityReady=Boolean\(user\) \|\| Boolean\(guestAvailable && guest\)/);
+  assert.match(app, /if \(durationError \|\| !bookingReady \|\| !checkoutIdentityReady\) return/);
   assert.match(app, /const chosenSpotAvailable = bookingReady && !durationError && chosenSpot !== null && canChooseListingSpot/);
   assert.match(app, /!selectedVehicle \? "Select a vehicle to continue"/);
 });

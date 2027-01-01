@@ -75,7 +75,12 @@ test('both desktop auth controls retain branded styles at 761, 790 and 819 pixel
 test('BUG-005268 reserve row wraps its items while keeping the payment button label intact',()=>{
  const declarations={};css.walkRules(rule=>{if(['.ps-booking-reserve-row','.ps-booking-reserve-row > button'].includes(rule.selector)){declarations[rule.selector]||={};rule.walkDecls(d=>declarations[rule.selector][d.prop]=d.value);}});
  assert.equal(declarations['.ps-booking-reserve-row']['flex-wrap'],'wrap');assert.equal(declarations['.ps-booking-reserve-row > button']['white-space'],'nowrap');assert.equal(declarations['.ps-booking-reserve-row > button']['flex-shrink'],'0');
- const row=app.slice(app.indexOf('<div className="ps-booking-reserve-row"'),app.indexOf('Your session is signed out. Sign in to continue booking'));
- assert.match(row,/<\/Btn>\s*<\/div>\s*\{guestMode && !user/);
- assert.match(row,/\{!user && !guestMode && !guestAvailable && \(/,'Signed-out guidance stays outside the reserve row');
+ const rowStart=app.indexOf('<div className="ps-booking-reserve-row"');
+ const row=app.slice(rowStart,app.indexOf('</aside>',rowStart));
+ assert.match(row,/>Reserve & pay →<\/Btn>\s*<\/div>/,'The payment button remains inside its wrapping reserve row');
+ assert.doesNotMatch(row,/ps-guest-choice|ps-listing-guest-entry|ps-guest-summary|<GuestCheckoutFields/,'Guest forms and guidance cannot crowd the total and payment row');
+ const entryStart=app.indexOf('<section className="ps-listing-guest-entry"');
+ assert.ok(entryStart>=0&&entryStart<rowStart,'Anonymous checkout guidance appears before the booking controls');
+ const entry=app.slice(entryStart,app.indexOf('<div className="ps-listing-detail-columns">',entryStart));
+ assert.match(entry,/\{guestChoice\}/);assert.match(entry,/<GuestCheckoutFields/,'Guest details stay inline in the early booking entry');
 });
