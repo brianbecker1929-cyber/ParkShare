@@ -7,6 +7,7 @@ import {Simulate} from 'react-dom/test-utils';
 import {JSDOM} from 'jsdom';
 import {computeAccessibleName} from 'dom-accessibility-api';
 import {build} from 'esbuild';
+import {createExamplePlan} from '../src/lib/drivewayPlanner.js';
 const built = await build({entryPoints:[new URL('../src/components/DrivewayPlanner.jsx',import.meta.url).pathname],bundle:true,platform:'node',format:'cjs',packages:'external',write:false,metafile:true});
 const module = {exports:{}};
 new Function('require','module','exports',built.outputFiles[0].text)(createRequire(import.meta.url),module,module.exports);
@@ -66,7 +67,7 @@ test('adjustment controls stay collapsed and changing the whole layout clears co
  await click(button('Move layout right'));
  assert.notEqual(document.querySelector('.dp-spot polygon').getAttribute('points'),before);
  assert.equal(button('Save layout').disabled,true);
- await change(field('Turn the layout'),'30');
+ await change(field('Turn aerial view'),'30');
  assert.equal(Boolean(document.querySelector('[role="alert"]')),false,'rotating the box and its spots must retain fit');
  assert.equal(field('These spots fit vehicles and allow safe access.').checked,false);
 }));
@@ -84,20 +85,26 @@ test('simple save/reopen retains choices and preserves the earlier advanced draf
  assert.equal(dom.window.localStorage.getItem(oldKey),'original advanced draft');
  assert.deepEqual(calls,[]);
 }));
-test('real address starts with no invented spaces; two taps generate an unselected grid',()=>withPlanner(async({calls})=>{
+test('three driveway marks generate a grid and automatically align the actual aerial view',()=>withPlanner(async({calls})=>{
  await change(field('Driveway address'),'100 Queen St W');
  await act(async()=>Simulate.submit(document.querySelector('form')));
  await click(document.querySelector('.dp-search-results button'));
  assert.equal(document.querySelectorAll('.dp-spot-chips button').length,0);
  await act(async()=>Simulate.load(document.querySelector('svg image')));
  const svg=document.querySelector('svg');svg.getBoundingClientRect=()=>({left:0,top:0,width:560,height:320});
- await act(async()=>Simulate.click(svg,{clientX:180,clientY:40}));
+ await act(async()=>Simulate.click(svg,{clientX:252,clientY:104}));
  assert.equal(document.querySelectorAll('.dp-spot-chips button').length,0);
- await act(async()=>Simulate.click(svg,{clientX:380,clientY:280}));
- assert.equal(document.querySelectorAll('.dp-spot-chips button').length,8);
+ await act(async()=>Simulate.click(svg,{clientX:308,clientY:104}));
+ assert.equal(document.querySelectorAll('.dp-spot-chips button').length,0);
+ await act(async()=>Simulate.click(svg,{clientX:280,clientY:216}));
+ assert.equal(document.querySelectorAll('.dp-spot-chips button').length,4);
+ assert.equal(svg.getAttribute('data-fitted'),'true');
+ assert.equal(Number(svg.getAttribute('data-bearing')),180);
+ assert.ok(Number(svg.getAttribute('data-view-span'))<60);
+ assert.match(document.querySelector('.dp-aerial-image').getAttribute('transform'),/rotate\(-180/);
  assert.equal(document.querySelectorAll('.dp-spot-chips .is-rentable').length,0);
  await click(button('Toggle spot A'));
- assert.match(document.querySelector('.dp-count').textContent,/1 of 8/);
+ assert.match(document.querySelector('.dp-count').textContent,/1 of 4/);
  assert.equal(calls.length,1);
 },{fetchImpl:async()=>({ok:true,json:async()=>({results:[{label:'100 Queen St W, Toronto',lat:43.6534,lng:-79.384}]})})}));
 test('image failure shows a labelled illustration and retries without fabricating capacity',()=>withPlanner(async()=>{
@@ -144,3 +151,58 @@ test('driveway corners cannot be drawn on an aerial image before it finishes loa
  await act(async()=>Simulate.click(svg,{clientX:180,clientY:40}));
  assert.equal(Boolean(document.querySelector('svg circle')),true);
 },{fetchImpl:async()=>({ok:true,json:async()=>({results:[{label:'100 Queen St W, Toronto',lat:43.6534,lng:-79.384}]})})}));
+test('framing and rotation preserve physical geometry and rent choices, then reopen at the saved bearing',()=>withPlanner(async({dom})=>{
+ const plan={...createExamplePlan(),source:'toronto',address:'100 Queen St W, Toronto',anchor:{lat:43.6534,lng:-79.384}};
+ const oldKey='parkshare:driveway-picker-review:v1',newKey='parkshare:driveway-picker-review:v2';
+ const original=JSON.stringify(plan);dom.window.localStorage.setItem(oldKey,original);
+ await click(button('Open saved layout'));await click(button('Toggle spot A'));
+ await act(async()=>Simulate.change(field('These spots fit vehicles and allow safe access.'),{target:{checked:true}}));
+ await click(button('Save layout'));const before=JSON.parse(dom.window.localStorage.getItem(newKey));
+ await click(button('Zoom in'));assert.equal(document.querySelector('svg').getAttribute('data-fitted'),'false');
+ await click(button('Fit driveway'));assert.equal(document.querySelector('svg').getAttribute('data-fitted'),'true');
+ await click(button('Adjust layout'));await change(field('Turn aerial view'),'35');await click(button('Flip view'));
+ assert.equal(Number(document.querySelector('svg').getAttribute('data-bearing')),215);
+ await click(button('Save layout'));const after=JSON.parse(dom.window.localStorage.getItem(newKey));
+ assert.equal(after.plan,before.plan,'view changes cannot move physical spots, re-number them or change rent selections');
+ assert.equal(after.bearing,215);assert.equal(dom.window.localStorage.getItem(oldKey),original);
+ await click(button('Use example'));await click(button('Open saved layout'));
+ assert.equal(Number(document.querySelector('svg').getAttribute('data-bearing')),215);
+ assert.match(document.querySelector('.dp-count').textContent,/3 of 4/);assert.equal(button('Save layout').disabled,true);
+}));
+test('dragging the layout after a quarter-turn uses the rotated inverse',()=>withPlanner(async({dom})=>{
+ const plan={...createExamplePlan(),source:'toronto',address:'100 Queen St W, Toronto',anchor:{lat:43.6534,lng:-79.384}};
+ dom.window.localStorage.setItem('parkshare:driveway-picker-review:v1',JSON.stringify(plan));
+ await click(button('Open saved layout'));await click(button('Adjust layout'));await change(field('Turn aerial view'),'90');
+ const svg=document.querySelector('svg');svg.getBoundingClientRect=()=>({left:0,top:0,width:560,height:320});
+ await act(async()=>Simulate.pointerDown(document.querySelector('.dp-spot'),{button:0,pointerId:3,clientX:280,clientY:160}));
+ await act(async()=>Simulate.pointerMove(svg,{pointerId:3,clientX:296,clientY:160}));
+ await act(async()=>Simulate.pointerUp(svg,{pointerId:3}));assert.equal(svg.getAttribute('data-fitted'),'true');
+ await act(async()=>Simulate.change(field('These spots fit vehicles and allow safe access.'),{target:{checked:true}}));
+ await click(button('Save layout'));
+ const saved=JSON.parse(JSON.parse(dom.window.localStorage.getItem('parkshare:driveway-picker-review:v2')).plan);
+ assert.ok(saved.spots[0].y<plan.spots[0].y,'screen-right at bearing90 points south in world coordinates');
+ assert.ok(Math.abs(saved.spots[0].x-plan.spots[0].x)<1e-7);
+ assert.deepEqual(saved.spots.map(s=>({id:s.id,forRent:s.forRent})),plan.spots.map(s=>({id:s.id,forRent:s.forRent})));
+}));
+test('direction buttons move in screen directions after rotation',()=>withPlanner(async({dom})=>{
+ const plan={...createExamplePlan(),source:'toronto',address:'100 Queen St W, Toronto',anchor:{lat:43.6534,lng:-79.384}};
+ dom.window.localStorage.setItem('parkshare:driveway-picker-review:v1',JSON.stringify(plan));
+ await click(button('Open saved layout'));await click(button('Adjust layout'));await change(field('Turn aerial view'),'90');
+ await click(button('Move layout right'));
+ await act(async()=>Simulate.change(field('These spots fit vehicles and allow safe access.'),{target:{checked:true}}));
+ await click(button('Save layout'));
+ const after=JSON.parse(JSON.parse(dom.window.localStorage.getItem('parkshare:driveway-picker-review:v2')).plan);
+ assert.ok(Math.abs(after.spots[0].y-plan.spots[0].y+.5)<1e-7);
+ assert.ok(Math.abs(after.spots[0].x-plan.spots[0].x)<1e-7);
+}));
+test('repeated measurement updates do not drift toward the framing offset',()=>withPlanner(async({dom})=>{
+ await click(button('Adjust layout'));
+ const snapshots=[];
+ for(let i=0;i<2;i++){
+  await click(button('Update grid'));await click(button('Toggle spot A'));
+  await act(async()=>Simulate.change(field('These spots fit vehicles and allow safe access.'),{target:{checked:true}}));
+  await click(button('Save layout'));
+  snapshots.push(JSON.parse(JSON.parse(dom.window.localStorage.getItem('parkshare:driveway-picker-review:v2')).plan).boundary);
+ }
+ assert.deepEqual(snapshots[0],snapshots[1]);
+}));

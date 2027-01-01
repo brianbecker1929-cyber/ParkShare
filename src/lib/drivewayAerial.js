@@ -15,7 +15,7 @@ export function getDrivewayAerial(anchor, {span = 45, x = 0, y = 0, aspect = 1} 
   const base = {attribution: TORONTO_ATTRIBUTION, yearLabel: 'City of Toronto aerial imagery', licence: TORONTO_LICENCE};
   if (!withinTorontoAerialExtent(anchor)) return {...base, url: null, available: false,
     reason: 'Aerial imagery in this review covers Toronto only. Use a measured layout for this location.'};
-  if (![span, x, y, aspect].every(v => typeof v === 'number' && Number.isFinite(v)) || span < 15 || span > 100 || aspect < 0.5 || aspect > 3 || Math.abs(x) > 200 || Math.abs(y) > 200)
+  if (![span, x, y, aspect].every(v => typeof v === 'number' && Number.isFinite(v)) || span < 4 || span > 250 || aspect < 0.5 || aspect > 3 || Math.abs(x) > 200 || Math.abs(y) > 200)
     return {...base, url: null, available: false, reason: 'Reset the aerial view to use a valid map scale.'};
   // Projected Web Mercator metres must be corrected to ground metres.
   const correction = 1 / Math.cos(rad(anchor.lat));

@@ -57,3 +57,10 @@ test('wide 320px aerial panel keeps the same ground scale on both axes',()=>{
  assert.equal(new URL(result.url).searchParams.get('size'),'800,457');
  assert.equal(getDrivewayAerial({lat:43.725,lng:-79.402},{aspect:0}).available,false);
 });
+test('tight automatic fits and padded rotated exports remain bounded and supported',()=>{
+ const anchor={lat:43.725,lng:-79.402};
+ assert.equal(getDrivewayAerial(anchor,{span:8}).available,true);
+ assert.equal(getDrivewayAerial(anchor,{span:180}).available,true);
+ assert.equal(getDrivewayAerial(anchor,{span:3}).available,false);
+ assert.equal(getDrivewayAerial(anchor,{span:251}).available,false);
+});
