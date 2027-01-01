@@ -49,3 +49,11 @@ test('address failure is shown instead of silently choosing an address', async t
   t.mock.method(globalThis, 'fetch', async () => ({ok:false,json:async()=>({error:'Address service is temporarily unavailable.'})}));
   await assert.rejects(searchDrivewayAddress('100 Queen St W'), /temporarily unavailable/);
 });
+test('wide 320px aerial panel keeps the same ground scale on both axes',()=>{
+ const result=getDrivewayAerial({lat:43.725,lng:-79.402},{span:35,aspect:560/320});
+ const [west,south,east,north]=result.bbox;
+ assert.ok(Math.abs((east-west)/(north-south)-560/320)<1e-8);
+ assert.ok(Math.abs((east-west)/560-(north-south)/320)<1e-8);
+ assert.equal(new URL(result.url).searchParams.get('size'),'800,457');
+ assert.equal(getDrivewayAerial({lat:43.725,lng:-79.402},{aspect:0}).available,false);
+});

@@ -1,23 +1,19 @@
-# Host-assisted driveway planner — review build
+# Simple Host driveway picker — review build
 
-Open `/driveway-planner.html` on this branch's Preview deployment. This separate Vite entry is excluded when `VERCEL_ENV=production` and has `noindex, nofollow` metadata. It does not import the main App, Supabase, Stripe or Google Maps.
+Open `/driveway-planner.html` on this branch's Preview deployment. It is a separate, noindex Vite entry excluded when `VERCEL_ENV=production`. It does not import the main App, Supabase, Stripe or Google Maps.
 
-The review workspace supports a Toronto address/aerial preview, Host-drawn boundary and keep-clear polygons, dimensioned suggestions, adjustable spaces and rentable/private selection. It includes an explicitly illustrated sample and a manual measured layout. Suggestions require Host measurement and independent-access confirmation; they do not determine legal capacity, survey accuracy or live vacancy.
+The design follows the current Host Spots step: one 320px aerial panel, Spot A/B labels, direct taps for For rent/Private, a single count and Save layout. One collapsed Adjust layout section handles whole-grid positioning, rotation and optional driveway measurements. There are no visible polygon tools, exclusion editors, coordinate fields, separate sidebar or detailed summary.
 
-Drafts are explicitly saved in the current browser only. They do not create/update Host applications, listings, public inventory, bookings, Stripe connections or payments. The UI must state this at the top and in its review summary. Existing listing/booking identities are untouched.
+For a real Toronto address, two taps mark opposite driveway corners and generate up to eight suggested spaces. All new suggestions start private until selected by the Host. The editor uses the existing driveway artwork for its clearly labelled sample and imagery fallback. Aerial data is not real-time or survey proof; Host confirmation of vehicle fit and safe access remains necessary.
 
-## Sources
+Simple drafts use the separate `parkshare:driveway-picker-review:v1` browser key. Earlier advanced drafts are preserved. Nothing is submitted to a Host application, live listing, public map, booking or payment service. Authenticated listing integration follows design review.
+
+## Sources and scale
 
 - [Toronto Web Map Services](https://open.toronto.ca/dataset/web-map-services/): `https://gis.toronto.ca/arcgis/rest/services/basemap/cot_ortho/MapServer`.
-- [Toronto One Address Repository](https://open.toronto.ca/dataset/address-points-municipal-toronto-one-address-repository/): CKAN resource `0b3756af-9caf-4f0f-ac28-9c6617adede4`, through a preview-only, fixed-upstream bounded API endpoint. No Google-derived coordinates or public Nominatim dependency.
-- Both datasets use the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-licence/). Display required attribution. The City does not endorse MyParkShare.
-- The aerial service's rectangular extent only rejects clearly out-of-area requests; it does not prove usable imagery. Image errors, blank views, obstructions and Host-selected manual mode have an explicit measured-layout fallback. Never represent generic driveway artwork as the searched address.
-- The current imagery service may change vintages. Do not label it live, survey accurate or universally leaf-off.
+- [Toronto One Address Repository](https://open.toronto.ca/dataset/address-points-municipal-toronto-one-address-repository/): fixed CKAN resource `0b3756af-9caf-4f0f-ac28-9c6617adede4`, through a bounded preview-only endpoint that returns404 in Production.
+- Both datasets use the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-licence/). Attribution stays visible; City endorsement is not implied.
 
-Geometry uses local ground metres, X east/Y north, with clockwise angles from north. Image exports correct Web Mercator scale by latitude. Polygon containment/intersection checks include concave boundaries, keep-clear regions and private spaces. IDs remain stable during edits/removals; regeneration is explicit.
+The wide aerial export uses the same aspect ratio as the 320px map. Web Mercator scale is corrected by latitude and both axes use equal ground metres per pixel. Images are not stretched from square imagery. Ground-metre geometry, overlap checks, IDs and storage validation remain in the shared geometry model.
 
-## Integration after review
-
-After design approval, integrate the reusable component into authenticated Host creation/editing with a versioned server-validated geometry model. Preserve permanent physical space identity and protect already-booked spaces. Explicitly decide the public geometry projection: current public discovery intentionally omits private bay coordinates. Do not automatically convert/publish old layouts.
-
-Review phone/desktop interaction, stale address results, imagery failure, malformed drafts, save/reopen, concave/rotated geometry, exclusions and zero rentable spaces. Geometry tests use no live services.
+Current public discovery omits private bay coordinates. Future integration must explicitly preserve permanent live spot identities, booked spaces and the intended public geometry projection; existing layouts must not be converted automatically.

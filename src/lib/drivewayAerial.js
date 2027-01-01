@@ -11,19 +11,19 @@ export function validPlannerAnchor(a) {
 export function withinTorontoAerialExtent(a) {
   return validPlannerAnchor(a) && a.lat >= COVERAGE.south && a.lat <= COVERAGE.north && a.lng >= COVERAGE.west && a.lng <= COVERAGE.east;
 }
-export function getDrivewayAerial(anchor, {span = 45, x = 0, y = 0} = {}) {
+export function getDrivewayAerial(anchor, {span = 45, x = 0, y = 0, aspect = 1} = {}) {
   const base = {attribution: TORONTO_ATTRIBUTION, yearLabel: 'City of Toronto aerial imagery', licence: TORONTO_LICENCE};
   if (!withinTorontoAerialExtent(anchor)) return {...base, url: null, available: false,
     reason: 'Aerial imagery in this review covers Toronto only. Use a measured layout for this location.'};
-  if (![span, x, y].every(v => typeof v === 'number' && Number.isFinite(v)) || span < 15 || span > 100 || Math.abs(x) > 200 || Math.abs(y) > 200)
+  if (![span, x, y, aspect].every(v => typeof v === 'number' && Number.isFinite(v)) || span < 15 || span > 100 || aspect < 0.5 || aspect > 3 || Math.abs(x) > 200 || Math.abs(y) > 200)
     return {...base, url: null, available: false, reason: 'Reset the aerial view to use a valid map scale.'};
   // Projected Web Mercator metres must be corrected to ground metres.
   const correction = 1 / Math.cos(rad(anchor.lat));
   const cx = R * rad(anchor.lng) + x * correction;
   const cy = R * Math.log(Math.tan(Math.PI / 4 + rad(anchor.lat) / 2)) + y * correction;
   const half = span * correction / 2;
-  const bbox = [cx - half, cy - half, cx + half, cy + half];
-  const params = new URLSearchParams({bbox: bbox.map(v => v.toFixed(4)).join(','), bboxSR: '3857', imageSR: '3857', size: '800,800', format: 'jpg', f: 'image'});
+  const bbox = [cx - half, cy - half / aspect, cx + half, cy + half / aspect];
+  const params = new URLSearchParams({bbox: bbox.map(v => v.toFixed(4)).join(','), bboxSR: '3857', imageSR: '3857', size: `800,${Math.round(800 / aspect)}`, format: 'jpg', f: 'image'});
   return {...base, url: `${TORONTO_AERIAL_SERVICE}/export?${params}`, available: true, bbox,
     reason: 'Imagery coverage and age vary. Confirm the correct driveway and its measurements.'};
 }

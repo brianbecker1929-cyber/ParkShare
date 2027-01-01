@@ -30,116 +30,117 @@ async function withPlanner(run,{fetchImpl,setup}={}) {
  finally {await act(async()=>root.unmount());dom.window.close();for(const [key,d]of saved){if(d)Object.defineProperty(globalThis,key,d);else delete globalThis[key];}}
 }
 
-test('review bundle is isolated from account, booking, payment and Google SDKs',()=>{
+test('simple review stays isolated from account, booking, payment and Google SDKs',()=>{
  const inputs=Object.keys(built.metafile.inputs).join('\n');
  assert.doesNotMatch(inputs,/src\/App\.jsx|supabase|stripe|google-maps|_host-listing|_guest-booking/i);
- const imports=Object.values(built.metafile.outputs).flatMap(o=>o.imports).filter(i=>i.external).map(i=>i.path);
- assert.deepEqual([...new Set(imports)],['react']);
+ assert.deepEqual([...new Set(Object.values(built.metafile.outputs).flatMap(o=>o.imports).filter(i=>i.external).map(i=>i.path))],['react']);
 });
-test('sample starts with two independently accessible rentable spaces and no provider calls',()=>withPlanner(async({calls})=>{
- assert.match(document.body.textContent,/draft, not a live listing/i);
- assert.match(document.querySelector('.dp-source').textContent,/Illustrated example/);
- assert.equal(document.querySelectorAll('.dp-space-list button').length,4);
- assert.equal(document.querySelectorAll('.dp-space-list .is-rentable').length,2);
- assert.equal(button('Review layout').disabled,true);
- assert.equal(document.querySelector('img[alt=""]').getAttribute('src'),'/icons/icon-192x192.png');
+test('normal view mirrors the existing compact spot picker without advanced tools',()=>withPlanner(async({calls})=>{
+ assert.match(document.body.textContent,/Choose your parking spots/);
+ assert.equal(document.querySelectorAll('.dp-card').length,1);
+ assert.equal(document.querySelectorAll('.dp-spot-chips button').length,4);
+ assert.equal(document.querySelectorAll('.dp-spot-chips .is-rentable').length,2);
+ assert.match(document.querySelector('.dp-count').textContent,/2 of 4 spots/);
+ assert.equal(Boolean(document.querySelector('.dp-adjustments')),false);
+ assert.equal(Boolean(field('East / west (m)')),false);
+ assert.equal(Boolean(field('Space width (m)')),false);
+ assert.equal(document.querySelector('.dp-canvas').getAttribute('viewBox').split(' ').at(-1),'320');
+ assert.equal(document.querySelector('svg image').getAttribute('href'),'/driveway-template.png');
+ assert.equal(button('Save layout').disabled,true);
  assert.deepEqual(calls,[]);
 }));
-test('rent/private selection and invalid geometry immediately clear confirmation and block review',()=>withPlanner(async()=>{
- await act(async()=>Simulate.change(field('I have checked the dimensions, vehicle fit and independent access for every space offered for rent.'),{target:{checked:true}}));
- assert.equal(button('Review layout').disabled,false);
- await click(document.querySelectorAll('.dp-space-list button')[2]);
- await act(async()=>Simulate.change(field('Offer this space for rent'),{target:{checked:false}}));
- assert.equal(document.querySelectorAll('.dp-space-list .is-rentable').length,1);
- assert.equal(button('Review layout').disabled,true);
- await change(field('East / west (m)'),20);
- assert.match(document.querySelector('.dp-errors').textContent,/beyond the usable driveway/);
- await act(async()=>Simulate.change(field('I have checked the dimensions, vehicle fit and independent access for every space offered for rent.'),{target:{checked:true}}));
- assert.equal(button('Review layout').disabled,true);
+test('tapping the actual aerial spot or its labelled chip toggles rent directly',()=>withPlanner(async()=>{
+ await click(document.querySelectorAll('.dp-spot')[0]);
+ assert.match(document.querySelector('.dp-count').textContent,/3 of 4 spots/);
+ assert.equal(button('Toggle spot A').getAttribute('aria-pressed'),'true');
+ await click(button('Toggle spot A'));
+ assert.match(document.querySelector('.dp-count').textContent,/2 of 4 spots/);
+ assert.equal(button('Toggle spot A').getAttribute('aria-pressed'),'false');
 }));
-test('save and reopen retain edits only in browser and require confirmation again',()=>withPlanner(async({dom,calls})=>{
- await click(document.querySelectorAll('.dp-space-list button')[2]);
- await act(async()=>Simulate.change(field('Offer this space for rent'),{target:{checked:false}}));
- await click(button('Save draft on this device'));
- assert.match(document.querySelector('.dp-status').textContent,/Draft saved in this browser/);
- assert.equal(dom.window.localStorage.length,1);
- await click(button('Try the illustrated example'));
- assert.equal(document.querySelectorAll('.dp-space-list .is-rentable').length,2);
- await click(button('Open saved draft'));
- assert.equal(document.querySelectorAll('.dp-space-list .is-rentable').length,1);
- assert.equal(button('Review layout').disabled,true);
+test('adjustment controls stay collapsed and changing the whole layout clears confirmation',()=>withPlanner(async()=>{
+ await act(async()=>Simulate.change(field('These spots fit vehicles and allow safe access.'),{target:{checked:true}}));
+ assert.equal(button('Save layout').disabled,false);
+ const before=document.querySelector('.dp-spot polygon').getAttribute('points');
+ await click(button('Adjust layout'));
+ assert.equal(button('Adjust layout').getAttribute('aria-expanded'),'true');
+ await click(button('Move layout right'));
+ assert.notEqual(document.querySelector('.dp-spot polygon').getAttribute('points'),before);
+ assert.equal(button('Save layout').disabled,true);
+ await change(field('Turn the layout'),'30');
+ assert.equal(Boolean(document.querySelector('[role="alert"]')),false,'rotating the box and its spots must retain fit');
+ assert.equal(field('These spots fit vehicles and allow safe access.').checked,false);
+}));
+test('simple save/reopen retains choices and preserves the earlier advanced draft',()=>withPlanner(async({dom,calls})=>{
+ const oldKey='parkshare:driveway-planner-review:v1';dom.window.localStorage.setItem(oldKey,'original advanced draft');
+ await click(button('Toggle spot A'));
+ await act(async()=>Simulate.change(field('These spots fit vehicles and allow safe access.'),{target:{checked:true}}));
+ await click(button('Save layout'));
+ assert.match(document.querySelector('.dp-notice').textContent,/Layout saved on this device/);
+ await click(button('Use example'));
+ assert.match(document.querySelector('.dp-count').textContent,/2 of 4/);
+ await click(button('Open saved layout'));
+ assert.match(document.querySelector('.dp-count').textContent,/3 of 4/);
+ assert.equal(button('Save layout').disabled,true);
+ assert.equal(dom.window.localStorage.getItem(oldKey),'original advanced draft');
  assert.deepEqual(calls,[]);
 }));
-test('malformed stored data and unavailable browser storage leave a usable editor',()=>withPlanner(async({dom})=>{
- dom.window.localStorage.setItem('parkshare:driveway-planner-review:v1','{"version":999}');
- await click(button('Open saved draft'));
- assert.match(document.querySelector('.dp-status').textContent,/cannot be opened/);
- assert.equal(document.querySelectorAll('.dp-space-list button').length,4);
- Object.defineProperty(dom.window,'localStorage',{get(){throw Error('blocked');},configurable:true});
- await click(button('Save draft on this device'));
- assert.match(document.querySelector('.dp-status').textContent,/could not save/);
- assert.equal(document.querySelectorAll('.dp-space-list button').length,4);
-}));
-test('address candidate selection starts an empty real layout and image failure is explicit',()=>withPlanner(async({calls})=>{
- await change(field('Toronto street address'),'100 Queen St W');
+test('real address starts with no invented spaces; two taps generate an unselected grid',()=>withPlanner(async({calls})=>{
+ await change(field('Driveway address'),'100 Queen St W');
  await act(async()=>Simulate.submit(document.querySelector('form')));
- assert.equal(calls.length,1);
- assert.equal(calls[0][0],'/api/driveway-planner-address?q=100%20Queen%20St%20W');
  await click(document.querySelector('.dp-search-results button'));
- assert.equal(document.querySelectorAll('.dp-space-list button').length,0);
- assert.match(document.querySelector('.dp-source').textContent,/Toronto aerial image/);
- const image=document.querySelector('svg image');assert.ok(image);
- await act(async()=>Simulate.error(image));
- assert.equal(document.querySelector('svg image'),null);
- assert.match(document.querySelector('.dp-image-note').textContent,/could not load/);
- assert.match(document.querySelector('.dp-image-note').textContent,/not a photograph/);
- assert.equal(button('Review layout').disabled,true);
+ assert.equal(document.querySelectorAll('.dp-spot-chips button').length,0);
+ await act(async()=>Simulate.load(document.querySelector('svg image')));
+ const svg=document.querySelector('svg');svg.getBoundingClientRect=()=>({left:0,top:0,width:560,height:320});
+ await act(async()=>Simulate.click(svg,{clientX:180,clientY:40}));
+ assert.equal(document.querySelectorAll('.dp-spot-chips button').length,0);
+ await act(async()=>Simulate.click(svg,{clientX:380,clientY:280}));
+ assert.equal(document.querySelectorAll('.dp-spot-chips button').length,8);
+ assert.equal(document.querySelectorAll('.dp-spot-chips .is-rentable').length,0);
+ await click(button('Toggle spot A'));
+ assert.match(document.querySelector('.dp-count').textContent,/1 of 8/);
+ assert.equal(calls.length,1);
 },{fetchImpl:async()=>({ok:true,json:async()=>({results:[{label:'100 Queen St W, Toronto',lat:43.6534,lng:-79.384}]})})}));
-test('manual dimensions generate suggestions without an address or provider',()=>withPlanner(async({calls})=>{
- await click(button('Start a new measured layout'));
- assert.equal(document.querySelectorAll('.dp-space-list button').length,0);
- await click(button('Apply measured rectangle'));
- await click(button('Generate grid'));
- assert.ok(document.querySelectorAll('.dp-space-list button').length>0);
- assert.match(document.querySelector('.dp-source').textContent,/Manual plan/);
- assert.deepEqual(calls,[]);
-}));
-test('old address results cannot reappear after resetting the planner',async()=>{
- let resolve;
- await withPlanner(async()=>{
-  await change(field('Toronto street address'),'100 Queen St W');
-  await act(async()=>{Simulate.submit(document.querySelector('form'));});
-  await click(button('Start a new measured layout'));
-  await act(async()=>resolve({ok:true,json:async()=>({results:[{label:'Old result',lat:43.6534,lng:-79.384}]})}));
-  assert.equal(Boolean(document.querySelector('.dp-search-results')),false,'stale candidate list must remain absent');
- },{fetchImpl:()=>new Promise(r=>{resolve=r;})});
-});
-test('drawing a keep-clear polygon blocks colliding spaces and clears confirmation',()=>withPlanner(async()=>{
- const svg=document.querySelector('svg.dp-canvas');
- svg.getBoundingClientRect=()=>({left:0,top:0,width:600,height:600});
- const corners=document.querySelectorAll('.dp-space polygon')[2].getAttribute('points').split(' ').map(v=>v.split(',').map(Number));
- await act(async()=>Simulate.change(field('I have checked the dimensions, vehicle fit and independent access for every space offered for rent.'),{target:{checked:true}}));
- await click(button('Add keep-clear area'));
- assert.equal(field('I have checked the dimensions, vehicle fit and independent access for every space offered for rent.').disabled,true);
- for(const [clientX,clientY]of corners)await act(async()=>Simulate.click(svg,{clientX,clientY}));
- await click(button('Finish outline'));
- assert.match(document.querySelector('.dp-errors').textContent,/keep-clear area/);
- assert.equal(button('Review layout').disabled,true);
- assert.equal(field('I have checked the dimensions, vehicle fit and independent access for every space offered for rent.').checked,false);
-}));
-test('a typed outside-city address can label a manual plan without a lookup',()=>withPlanner(async({calls})=>{
- await change(field('Toronto street address'),'123 Example Road, Vaughan');
- await click(button('Start a new measured layout'));
- assert.match(document.querySelector('.dp-section-title p').textContent,/123 Example Road, Vaughan/);
- assert.match(document.querySelector('.dp-source').textContent,/Manual plan/);
- assert.deepEqual(calls,[]);
-}));
-test('a failed aerial view can be retried on the first click',()=>withPlanner(async()=>{
- await change(field('Toronto street address'),'100 Queen St W');
- await act(async()=>Simulate.submit(document.querySelector('form')));
+test('image failure shows a labelled illustration and retries without fabricating capacity',()=>withPlanner(async()=>{
+ await change(field('Driveway address'),'100 Queen St W');await act(async()=>Simulate.submit(document.querySelector('form')));
  await click(document.querySelector('.dp-search-results button'));
  await act(async()=>Simulate.error(document.querySelector('svg image')));
- assert.equal(Boolean(document.querySelector('svg image')),false);
- await click(button('Try aerial image again'));
- assert.equal(Boolean(document.querySelector('svg image')),true);
+ assert.match(document.querySelector('.dp-source').textContent,/Layout illustration/);
+ assert.equal(document.querySelector('svg image').getAttribute('href'),'/driveway-template.png');
+ assert.equal(document.querySelectorAll('.dp-spot-chips button').length,0);
+ await click(button('Try aerial view'));
+ assert.match(document.querySelector('svg image').getAttribute('href'),/^https:\/\/gis.toronto.ca/);
+},{fetchImpl:async()=>({ok:true,json:async()=>({results:[{label:'100 Queen St W, Toronto',lat:43.6534,lng:-79.384}]})})}));
+test('old address results cannot reappear after returning to the example',async()=>{
+ let resolve;await withPlanner(async()=>{
+  await change(field('Driveway address'),'100 Queen St W');await act(async()=>{Simulate.submit(document.querySelector('form'));});
+  await click(button('Use example'));
+  await act(async()=>resolve({ok:true,json:async()=>({results:[{label:'Old result',lat:43.6534,lng:-79.384}]})}));
+  assert.equal(Boolean(document.querySelector('.dp-search-results')),false);
+ },{fetchImpl:()=>new Promise(r=>{resolve=r;})});
+});
+test('bad or inaccessible saved data keeps the simple picker usable',()=>withPlanner(async({dom})=>{
+ dom.window.localStorage.setItem('parkshare:driveway-picker-review:v1','{"version":999}');
+ await click(button('Open saved layout'));assert.match(document.querySelector('.dp-notice').textContent,/could not be opened/);
+ Object.defineProperty(dom.window,'localStorage',{get(){throw Error('blocked');},configurable:true});
+ await act(async()=>Simulate.change(field('These spots fit vehicles and allow safe access.'),{target:{checked:true}}));
+ await click(button('Save layout'));assert.match(document.querySelector('.dp-notice').textContent,/could not save/);
+ assert.equal(document.querySelectorAll('.dp-spot-chips button').length,4);
+}));
+test('a cancelled phone gesture cannot swallow the next genuine spot tap',()=>withPlanner(async()=>{
+ const svg=document.querySelector('svg');svg.getBoundingClientRect=()=>({left:0,top:0,width:560,height:320});
+ await act(async()=>Simulate.pointerDown(svg,{button:0,pointerId:1,clientX:100,clientY:100}));
+ await act(async()=>Simulate.pointerMove(svg,{pointerId:1,clientX:100,clientY:125}));
+ await act(async()=>Simulate.pointerCancel(svg,{pointerId:1}));
+ await click(document.querySelectorAll('.dp-spot')[0]);
+ assert.equal(button('Toggle spot A').getAttribute('aria-pressed'),'true');
+}));
+test('driveway corners cannot be drawn on an aerial image before it finishes loading',()=>withPlanner(async()=>{
+ await change(field('Driveway address'),'100 Queen St W');await act(async()=>Simulate.submit(document.querySelector('form')));
+ await click(document.querySelector('.dp-search-results button'));
+ const svg=document.querySelector('svg');svg.getBoundingClientRect=()=>({left:0,top:0,width:560,height:320});
+ await act(async()=>Simulate.click(svg,{clientX:180,clientY:40}));
+ assert.equal(Boolean(document.querySelector('svg circle')),false);
+ await act(async()=>Simulate.load(document.querySelector('svg image')));
+ await act(async()=>Simulate.click(svg,{clientX:180,clientY:40}));
+ assert.equal(Boolean(document.querySelector('svg circle')),true);
 },{fetchImpl:async()=>({ok:true,json:async()=>({results:[{label:'100 Queen St W, Toronto',lat:43.6534,lng:-79.384}]})})}));
