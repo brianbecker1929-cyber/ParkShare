@@ -83,15 +83,15 @@ export default function DrivewayPlanner() {
   function beginDrawing(){change(p=>p);setView({...camera,fit:false});setDrawing(true);setMarks([]);setHover(null);setNotice('Tap the two corners at the road, then the garage end.');}
   function toggle(id){if(drawing||skipClick.current){skipClick.current=false;return;}change(p=>updateSpace(p,id,{forRent:!p.spots.find(s=>s.id===id).forRent}));}
   function pointerDown(event,onLayout=false){if(drawing||event.button!==0||onLayout&&!adjusting)return;
-    const point=world(event);if(!point)return;event.stopPropagation();drag.current={pointer:event.pointerId,start:point,last:point,camera:{...camera},layout:onLayout,moved:false};skipClick.current=false;setView({...camera,fit:false});svg.current.setPointerCapture?.(event.pointerId);
+    const point=world(event);if(!point)return;event.stopPropagation();drag.current={pointer:event.pointerId,start:point,last:point,camera:{...camera},view:{...view},layout:onLayout,moved:false};skipClick.current=false;svg.current.setPointerCapture?.(event.pointerId);
   }
   function pointerMove(event){if(drawing){if(first&&imageState==='loaded')setHover(world(event));return;}const current=drag.current;if(!current||current.pointer!==event.pointerId)return;
-    const point=world(event,current.camera);if(!point)return;if(Math.hypot(point.x-current.start.x,point.y-current.start.y)>.1)current.moved=true;
-    if(current.layout){const dx=point.x-current.last.x,dy=point.y-current.last.y;change(p=>movePlan(p,dx,dy));current.last=point;}
+    const point=world(event,current.camera);if(!point)return;if(Math.hypot(point.x-current.start.x,point.y-current.start.y)>.1)current.moved=true;if(!current.moved)return;
+    if(current.layout){setView({...current.camera,fit:false});const dx=point.x-current.last.x,dy=point.y-current.last.y;change(p=>movePlan(p,dx,dy));current.last=point;}
     else setView({...current.camera,fit:false,x:Math.max(-100,Math.min(100,current.camera.x-(point.x-current.start.x))),y:Math.max(-100,Math.min(100,current.camera.y-(point.y-current.start.y)))});
   }
   function pointerUp(event){if(drag.current?.pointer!==event.pointerId)return;const current=drag.current;skipClick.current=current.moved;drag.current=null;if(current.layout&&current.moved)setView({fit:true,bearing:camera.bearing});if(svg.current?.hasPointerCapture?.(event.pointerId))svg.current.releasePointerCapture(event.pointerId);}
-  function pointerCancel(event){drag.current=null;skipClick.current=false;if(svg.current?.hasPointerCapture?.(event.pointerId))svg.current.releasePointerCapture(event.pointerId);}
+  function pointerCancel(event){const current=drag.current;if(current?.pointer!==event.pointerId)return;setView(current.view);drag.current=null;skipClick.current=false;if(svg.current?.hasPointerCapture?.(event.pointerId))svg.current.releasePointerCapture(event.pointerId);}
   function nudgeLayout(x,y){const a=camera.bearing*Math.PI/180;change(p=>movePlan(p,x*Math.cos(a)+y*Math.sin(a),-x*Math.sin(a)+y*Math.cos(a)));}
   function measuredSize(){const width=Number(size.width),length=Number(size.length);if(!size.width||!size.length||!Number.isFinite(width)||!Number.isFinite(length)||width<2.7||width>25||length<5.5||length>40){setNotice('Enter a width of 2.7–25 m and a length of 5.5–40 m.');return;}
     const centre=plan.boundary.length?centreOf(plan.boundary):camera;

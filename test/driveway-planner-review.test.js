@@ -141,6 +141,27 @@ test('a cancelled phone gesture cannot swallow the next genuine spot tap',()=>wi
  await click(document.querySelectorAll('.dp-spot')[0]);
  assert.equal(button('Toggle spot A').getAttribute('aria-pressed'),'true');
 }));
+test('empty-photo taps and cancelled gestures keep automatic framing responsive',()=>withPlanner(async({dom})=>{
+ const svg=document.querySelector('svg');let width=280;
+ svg.getBoundingClientRect=()=>({left:0,top:0,width,height:320});
+ await act(async()=>dom.window.dispatchEvent(new dom.window.Event('resize')));
+ await click(button('Fit driveway'));
+ const initialSpan=Number(svg.getAttribute('data-view-span'));
+ const choices=[...document.querySelectorAll('.dp-spot-chips button')].map(e=>e.getAttribute('aria-pressed'));
+ await act(async()=>Simulate.pointerDown(svg,{button:0,pointerId:4,clientX:10,clientY:10}));
+ await act(async()=>Simulate.pointerMove(svg,{pointerId:4,clientX:10.25,clientY:10.25}));
+ await act(async()=>Simulate.pointerUp(svg,{pointerId:4}));
+ assert.equal(svg.getAttribute('data-fitted'),'true','a tap with finger jitter must not turn off fitting');
+ width=800;await act(async()=>dom.window.dispatchEvent(new dom.window.Event('resize')));
+ assert.equal(svg.getAttribute('data-fitted'),'true');
+ assert.ok(Number(svg.getAttribute('data-view-span'))>initialSpan*2,'wider viewport must recompute its fitted ground span');
+ await act(async()=>Simulate.pointerDown(svg,{button:0,pointerId:5,clientX:10,clientY:10}));
+ await act(async()=>Simulate.pointerMove(svg,{pointerId:5,clientX:30,clientY:20}));
+ assert.equal(svg.getAttribute('data-fitted'),'false','a deliberate pan unlocks the fitted camera');
+ await act(async()=>Simulate.pointerCancel(svg,{pointerId:5}));
+ assert.equal(svg.getAttribute('data-fitted'),'true','a cancelled pan restores the starting fitted view');
+ assert.deepEqual([...document.querySelectorAll('.dp-spot-chips button')].map(e=>e.getAttribute('aria-pressed')),choices);
+}));
 test('driveway corners cannot be drawn on an aerial image before it finishes loading',()=>withPlanner(async()=>{
  await change(field('Driveway address'),'100 Queen St W');await act(async()=>Simulate.submit(document.querySelector('form')));
  await click(document.querySelector('.dp-search-results button'));
