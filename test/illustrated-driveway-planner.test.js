@@ -33,6 +33,14 @@ test('illustrated review starts with original artwork, four Private spots and no
  assert.equal(Boolean(field('Driveway address')),false);assert.equal(Boolean(button('Find address')),false);assert.equal(Boolean(button('Aerial photo')),false);
  assert.equal(Boolean(document.querySelector('.dp-spot-editor')),false);assert.equal(Boolean(document.querySelector('.dp-adjustments')),false);
  assert.deepEqual(calls,[]);assert.equal(button('Save layout').disabled,true);
+ // Check selected (3px-stroke) borders against the actual pavement in the
+ // 1065x1477 artwork, independently of the model's estimated outer boundary.
+ const [a,b,c,d,e,f]=document.querySelector('.dp-driveway-illustration image').getAttribute('transform').slice(7,-1).split(' ').map(Number);
+ assert.equal(b,0);assert.equal(c,0);
+ const allPoints=[...document.querySelectorAll('.dp-spot polygon')].flatMap(el=>el.getAttribute('points').split(' ').map(pair=>{const [x,y]=pair.split(',').map(Number);return {x:(x-e)/a,y:(y-f)/d};}));
+ for(const p of allPoints){assert.ok(p.x-1.5/a>250/1065&&p.x+1.5/a<814/1065,'box borders must stay inside the paved width');assert.ok(p.y-1.5/d>242/1477&&p.y+1.5/d<1164/1477,'box borders must clear the garage and sidewalk');}
+ const centre={x:(Math.min(...allPoints.map(p=>p.x))+Math.max(...allPoints.map(p=>p.x)))/2,y:(Math.min(...allPoints.map(p=>p.y))+Math.max(...allPoints.map(p=>p.y)))/2};
+ assert.ok(Math.abs(centre.x-532/1065)<.005&&Math.abs(centre.y-703/1477)<.005,'four spots must be centred in the visible driveway');
  const inputs=Object.keys(built.metafile.inputs).join('\n');assert.doesNotMatch(inputs,/drivewayAerial|DrivewayCleanView|src\/App\.jsx|supabase|stripe|google-maps|_host-listing|_guest-booking/i);
 }));
 test('direct taps, labelled controls and keyboard activation keep the simple rental choice',()=>withPlanner(async()=>{

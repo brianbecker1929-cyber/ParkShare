@@ -4,7 +4,7 @@ import {fitDrivewayCamera, worldToScreen, screenToWorld} from '../lib/drivewayCa
 import DrivewayIllustration from './DrivewayIllustration.jsx';
 
 const HEIGHT=320, DRAFT_KEY='parkshare:illustrated-driveway-review:v1';
-const initialPlan=()=>{const plan=createExamplePlan();return {...plan,spots:plan.spots.map(s=>({...s,forRent:false}))};};
+const initialPlan=()=>{const plan=createExamplePlan();return {...plan,spots:plan.spots.map((s,index)=>({...s,x:index%2===0?-1.45:1.55,y:index<2?3:-2.5,length:5.2,forRent:false}))};};
 const labelFor=spot=>{let value=Number(spot.label),label='';while(value>0){value--;label=String.fromCharCode(65+value%26)+label;value=Math.floor(value/26);}return label;};
 const centreOf=points=>({x:points.reduce((n,p)=>n+p.x,0)/points.length,y:points.reduce((n,p)=>n+p.y,0)/points.length});
 const dimensions=plan=>plan.boundary.length===4?{width:String(Math.round(Math.hypot(plan.boundary[1].x-plan.boundary[0].x,plan.boundary[1].y-plan.boundary[0].y)*100)/100),length:String(Math.round(Math.hypot(plan.boundary[2].x-plan.boundary[1].x,plan.boundary[2].y-plan.boundary[1].y)*100)/100)}:{width:'6.5',length:'12'};
