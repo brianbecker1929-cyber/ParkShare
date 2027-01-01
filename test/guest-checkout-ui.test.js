@@ -28,13 +28,13 @@ const C={navy:'#0E1B2E',moss:'#42865b',muted:'#666',hazard:'#e2571c',concrete:'#
 function walk(node,out=[]){if(!node||typeof node!=='object')return out;out.push(node);for(const child of React.Children.toArray(node.props?.children))walk(child,out);return out;}
 const open=count=>({available:true,hostScheduleOpen:true,spacesTotal:count,spacesFree:count,spotStatus:Object.fromEntries(Array.from({length:count},(_,i)=>[String.fromCharCode(65+i),true]))});
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function detailHarness({count=4,flags,fetcher,bookability='ready',clock,searchPeriod,guestEnabled=true,signedIn=false}={}){
- const slots=[],effects=[],requests=[],intervals=new Map();let cursor=0,dirty=false,tree,timerId=0;
- const props={onRequestSignIn:()=>{},initialSpotPickerOpen:false,listing:{id:'db-7',spaces:flags?flags.filter(Boolean).length:count,spots:flags?.map(forRent=>({forRent}))||[],title:'Synthetic layout',price:12,features:[],searchPeriod,timeZone:'America/Toronto'},user:signedIn?{id:'driver',vehicleMake:'Honda',vehicleModel:'Accord',vehicleColour:'Blue',licensePlate:'QA 250'}:null};
+function detailHarness({count=4,flags,fetcher,bookability='ready',clock,searchPeriod,guestEnabled=true,guestProbe,signedIn=false,initialSpotPickerOpen=false}={}){
+ const slots=[],effects=[],requests=[],scrolls=[],intervals=new Map();let cursor=0,dirty=false,tree,timerId=0;
+ const props={onRequestSignIn:()=>{},initialSpotPickerOpen,listing:{id:'db-7',spaces:flags?flags.filter(Boolean).length:count,spots:flags?.map(forRent=>({forRent}))||[],title:'Synthetic layout',price:12,features:[],searchPeriod,timeZone:'America/Toronto'},user:signedIn?{id:'driver',vehicleMake:'Honda',vehicleModel:'Accord',vehicleColour:'Blue',licensePlate:'QA 250'}:null};
  const values={emptyGuestCheckout,validateGuestCheckout,guestVehiclePreview,parkingSearchSelection,listingRateSummary,quoteListing,pricingLineLabel,parkingCalendarMonthEnd,departureCalendarDate,endHourForDate,endHourForInstant,React,C,useListingBookability:()=>({status:bookability,retry:()=>{}}),bookingReadinessMessage,getListingSpotLayout,canChooseListingSpot,availabilityRequestKey,listingAvailabilityMessage,formatBookNowTimes:(zone,hours)=>formatBookNowTimes(zone,hours,clock===undefined?Date.now():clock),getBookableVehicles,futureBookingDate,localCalendarDate,calculateBookingAmounts,validateBookingDuration,validateScheduledBooking,invalidScheduledHours,MAX_BOOKING_HOURS,
   getEventParkingSuggestion:()=>null,isListingImageUrl:()=>false,formatVehicleVisualSummary:()=>'Saved primary vehicle',formatAvailabilitySummary:()=>'Open',formatHour:value=>String(value),money:value=>`$${value.toFixed(2)}`,bookingCheckoutKey:({chosenSpot,date})=>`${chosenSpot}:${date}`,HOUR_OPTIONS:Array.from({length:96},(_,i)=>i/4),END_HOUR_OPTIONS:Array.from({length:191},(_,i)=>(i+1)/4),
-  window:{setInterval:fn=>{intervals.set(++timerId,fn);return timerId;},clearInterval:id=>intervals.delete(id),addEventListener(){},removeEventListener(){}},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},
-  fetch:async(url,options)=>{requests.push({url,options});if(url==='/api/guest-session')return {ok:true,json:async()=>({enabled:guestEnabled})};if(fetcher)return fetcher(url,options);return {ok:true,json:async()=>open(count)};},
+  window:{scrollTo:options=>scrolls.push(options),setInterval:fn=>{intervals.set(++timerId,fn);return timerId;},clearInterval:id=>intervals.delete(id),addEventListener(){},removeEventListener(){}},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},
+  fetch:async(url,options)=>{requests.push({url,options});if(url==='/api/guest-session')return guestProbe?guestProbe(url,options):{ok:true,json:async()=>({enabled:guestEnabled})};if(fetcher)return fetcher(url,options);return {ok:true,json:async()=>open(count)};},
   useState:initial=>{const n=cursor++;if(!(n in slots))slots[n]={value:typeof initial==='function'?initial():initial};return [slots[n].value,update=>{const value=typeof update==='function'?update(slots[n].value):update;if(value!==slots[n].value){slots[n].value=value;dirty=true;}}];},
   useRef:initial=>{const n=cursor++;return slots[n]||(slots[n]={current:initial});},
   useMemo:(fn,deps)=>{const n=cursor++,old=slots[n];if(!old||deps.some((value,i)=>value!==old.deps[i]))slots[n]={deps,value:fn()};return slots[n].value;},
@@ -43,12 +43,19 @@ function detailHarness({count=4,flags,fetcher,bookability='ready',clock,searchPe
  const Detail=new Function(...Object.keys(values),compiledDetail.code+';return ListingDetail;')(...Object.values(values));
  function render(changes={}){Object.assign(props,changes);let guard=0;do{dirty=false;cursor=0;tree=Detail(props);for(const fn of effects.splice(0))fn();assert.ok(++guard<15,'Effects settle');}while(dirty);return tree;}
  const find=predicate=>{const hit=walk(render()).find(predicate);assert.ok(hit,'Expected live control');return hit;};render();
- return {render,find,requests,values,props,setBookability:value=>{bookability=value;render();},flush:async()=>{await tick();render();},stop:()=>{for(const slot of slots)slot?.cleanup?.();},later:()=>find(node=>node.props?.className==='ps-spot-schedule-later').props.onClick(),choose:index=>find(node=>node.type===values.SpotPicker).props.onChoose(index),pay:()=>find(node=>node.type===values.Btn&&node.props.children==='Reserve & pay →')};
+ return {render,find,requests,scrolls,values,props,setBookability:value=>{bookability=value;render();},flush:async()=>{await tick();render();},stop:()=>{for(const slot of slots)slot?.cleanup?.();},later:()=>find(node=>node.props?.className==='ps-spot-schedule-later').props.onClick(),choose:index=>find(node=>node.type===values.SpotPicker).props.onChoose(index),pay:()=>find(node=>node.type===values.Btn&&node.props.children==='Reserve & pay →')};
 }
 const guestDetails=()=>({email:'Guest@Example.Invalid',acceptTerms:true,vehicle:{vehicleMake:'Honda',vehicleModel:'Civic',vehicleColour:'Blue',licensePlate:' guest 12 '}});
 const button=(h,text)=>h.find(node=>node.type==='button'&&node.props.children===text);
 const guestFields=h=>h.find(node=>node.type===h.values.GuestCheckoutFields);
-const chooseGuest=async h=>{await h.flush();button(h,'Continue as guest').props.onClick();h.render();button(h,'Choose spot').props.onClick();h.render();await h.flush();h.choose(1);h.render();};
+const enterGuest=async h=>{await h.flush();button(h,'Continue as guest').props.onClick();h.render();};
+const completeGuest=(h,value=guestDetails())=>{guestFields(h).props.onChange(value);h.render();button(h,'Continue to parking time').props.onClick();h.render();};
+const chooseGuest=async h=>{await enterGuest(h);completeGuest(h);button(h,'Choose spot').props.onClick();h.render();await h.flush();h.choose(1);h.render();};
+const guestForms=h=>walk(h.render()).filter(node=>node.type===h.values.GuestCheckoutFields);
+const hasModal=h=>walk(h.render()).some(node=>node.type===h.values.Modal);
+const refFor=node=>Number(React.version.split('.')[0])>=19?node.props.ref:node.ref;
+const nodeText=node=>React.Children.toArray(node?.props?.children).map(child=>typeof child==='object'?nodeText(child):String(child)).join('');
+const stepHeadings=h=>walk(h.render()).filter(node=>node.type==='h3'&&node.props.className==='ps-booking-step-heading').map(nodeText);
 
 test('actual guest form renders only contact, vehicle and terms fields with no password or signup profile',async()=>{
  const section=source.slice(source.indexOf('function GuestCheckoutFields('),source.indexOf('async function persistDriverProfile('));
@@ -62,14 +69,26 @@ test('actual guest form renders only contact, vehicle and terms fields with no p
  assert.match(markup,/href="\/terms"/);assert.match(markup,/href="\/privacy"/);
 });
 
-test('signed-out Driver can see guest checkout and checked availability without an auth request',async()=>{
+test('signed-out Driver sees one guest entry before photos and booking before the longer parking details',async()=>{
  const h=detailHarness();try{await h.flush();
-  const overview=h.find(node=>node.props?.['aria-label']==='Parking listing overview');
-  for(const component of [h.values.ListingPhotoGallery,h.values.ListingRatesOverview,h.values.ListingParkingLayoutOverview]){
+  const page=walk(h.render()),position=predicate=>page.findIndex(predicate);
+  const entryIndex=position(node=>node.props?.['aria-label']==='Start your booking');
+  const overviewIndex=position(node=>node.props?.['aria-label']==='Parking listing overview');
+  const bookingIndex=position(node=>node.props?.['aria-label']==='Book this parking space');
+  const detailsIndex=position(node=>node.props?.['aria-label']==='Parking space details');
+  assert.ok(entryIndex>=0&&entryIndex<overviewIndex,'Guest entry is available before the full listing information');
+  assert.ok(position(node=>node.type==='h2'&&node.props.children===h.props.listing.title)<entryIndex);
+  assert.ok(overviewIndex<bookingIndex&&bookingIndex<detailsIndex,'Time and spot controls precede long diagrams and location details');
+  const overview=page[overviewIndex],details=page[detailsIndex];
+  for(const component of [h.values.ListingPhotoGallery,h.values.ListingRatesOverview]){
    assert.equal(walk(overview).find(node=>node.type===component)?.props.listing,h.props.listing);
   }
-  assert.equal(walk(h.render()).some(node=>node.type===h.values.Modal),false,'Signed-out Drivers can read the overview before choosing a spot');
+  assert.equal(walk(details).find(node=>node.type===h.values.ListingParkingLayoutOverview)?.props.listing,h.props.listing);
+  assert.equal(page.filter(node=>node.props?.['aria-label']==='Checkout options').length,1);
+  assert.equal(hasModal(h),false,'No initial modal blocks the guest entry or overview');
+  assert.equal(guestForms(h).length,0);
   assert.ok(button(h,'Continue as guest'));
+  assert.deepEqual(stepHeadings(h).map(heading=>heading.match(/^\d+/)?.[0]),['1','2','3','4']);
   assert.ok(h.requests.some(request=>request.url==='/api/guest-session'));
   assert.ok(h.requests.some(request=>request.url.startsWith('/api/listing-availability')));
   assert.ok(h.requests.every(request=>!request.options?.headers?.Authorization));
@@ -77,12 +96,44 @@ test('signed-out Driver can see guest checkout and checked availability without 
  }finally{h.stop();}
 });
 
-test('valid guest details enable the original selected spot and price review without signup',async()=>{
- const h=detailHarness();try{
-  await chooseGuest(h);assert.equal(h.pay().props.disabled,true);
+test('Continue as guest immediately shows one inline form, then Continue focuses parking time after collapse',async()=>{
+ const h=detailHarness();try{await h.flush();
+  const guestHeading=h.find(node=>node.type==='h3'&&nodeText(node)==='1. Choose how to book');
+  const timeHeading=h.find(node=>node.type==='h3'&&nodeText(node)==='2. Parking time');
+  const focused=[];
+  h.values.window.scrollY=200;
+  h.values.document.querySelector=()=>({getBoundingClientRect:()=>({bottom:84})});
+  refFor(guestHeading).current={getBoundingClientRect:()=>({top:140}),focus:options=>focused.push({target:'guest',options})};
+  refFor(timeHeading).current={getBoundingClientRect:()=>({top:360}),focus:options=>focused.push({target:'time',options})};
+  button(h,'Continue as guest').props.onClick();
+  assert.equal(focused.length,0,'Focus waits for the updated form to render');h.render();
+  assert.deepEqual(focused,[{target:'guest',options:{preventScroll:true}}]);
+  assert.equal(guestForms(h).length,1);assert.equal(hasModal(h),false);
+  const entry=h.find(node=>node.props?.['aria-label']==='Start your booking');
+  assert.equal(walk(entry).filter(node=>node.type===h.values.GuestCheckoutFields).length,1);
+  assert.equal(button(h,'Continue to parking time').props.disabled,true);
   guestFields(h).props.onChange(guestDetails());h.render();
+  const next=button(h,'Continue to parking time');assert.equal(next.props.disabled,false);next.props.onClick();
+  assert.equal(focused.length,1,'Time navigation waits for the form to collapse');h.render();
+  assert.deepEqual(focused.at(-1),{target:'time',options:{preventScroll:true}});
+  assert.equal(guestForms(h).length,0);assert.equal(hasModal(h),false);
+  assert.match(renderToStaticMarkup(h.render()),/Receipt and booking link: guest@example.invalid/);
+  assert.match(renderToStaticMarkup(h.render()),/GUEST 12/);
+  assert.deepEqual(h.scrolls.slice(-2),[{top:240,behavior:'smooth'},{top:460,behavior:'smooth'}]);
+  assert.equal(h.pay().props.disabled,true,'Completing identity alone cannot reserve an unselected bay');
+ }finally{h.stop();}
+});
+
+test('valid inline guest details enable the original selected spot and price review without signup or duplicate forms',async()=>{
+ const h=detailHarness();try{
+  await chooseGuest(h);
   assert.equal(h.pay().props.disabled,false);
+  const picker=h.find(node=>node.type===h.values.Modal&&node.props.title.startsWith('Choose your spot'));
+  assert.equal(walk(picker).some(node=>node.type===h.values.GuestCheckoutFields),false,'The spot picker never repeats the contact form');
+  assert.equal(guestForms(h).length,0);
+  assert.equal(walk(h.render()).filter(node=>node.props?.['aria-label']==='Checkout options').length,1);
   h.find(node=>node.type===h.values.Btn&&node.props.children==='Confirm Spot B').props.onClick();h.render();
+  assert.equal(hasModal(h),false);
   h.pay().props.onClick();h.render();
   const payment=h.find(node=>node.type===h.values.PaymentModal).props;
   assert.equal(payment.user,null);assert.equal(payment.chosenSpot,1);assert.equal(payment.selectedVehicleId,'guest-checkout');
@@ -93,14 +144,53 @@ test('valid guest details enable the original selected spot and price review wit
  }finally{h.stop();}
 });
 
-test('incomplete guest vehicle or missing terms cannot open a payment dialog',async()=>{
+test('empty, invalid and unconsented guest details cannot open spot selection or payment',async()=>{
  const h=detailHarness();try{
-  await chooseGuest(h);
-  for(const value of [{...guestDetails(),acceptTerms:false},{...guestDetails(),email:'bad'},
-   {...guestDetails(),vehicle:{...guestDetails().vehicle,licensePlate:''}}]){
-   guestFields(h).props.onChange(value);h.render();assert.equal(h.pay().props.disabled,true);
-   h.pay().props.onClick();h.render();assert.equal(walk(h.render()).some(node=>node.type===h.values.PaymentModal),false);
+  await h.flush();
+  const choose=button(h,'Choose spot');assert.equal(choose.props.disabled,true);choose.props.onClick();assert.equal(hasModal(h),false);
+  await enterGuest(h);
+  for(const value of [emptyGuestCheckout(),{...guestDetails(),acceptTerms:false},{...guestDetails(),email:'bad'},
+   {...guestDetails(),vehicle:{...guestDetails().vehicle,licensePlate:''}},
+   {...guestDetails(),vehicle:{...guestDetails().vehicle,vehicleMake:'Toyota',vehicleModel:'Civic'}}]){
+   guestFields(h).props.onChange(value);h.render();
+   const next=button(h,'Continue to parking time');assert.equal(next.props.disabled,true);next.props.onClick();h.render();
+   assert.equal(guestForms(h).length,1);
+   const choose=button(h,'Choose spot');assert.equal(choose.props.disabled,true);choose.props.onClick();h.render();
+   assert.equal(h.pay().props.disabled,true);h.pay().props.onClick();h.render();
+   assert.equal(hasModal(h),false);assert.equal(walk(h.render()).some(node=>node.type===h.values.PaymentModal),false);
   }
+ }finally{h.stop();}
+});
+
+test('Edit guest details reopens the same inline form and preserves the selected spot for the updated receipt',async()=>{
+ const h=detailHarness();try{
+  await chooseGuest(h);h.find(node=>node.type===h.values.Btn&&node.props.children==='Confirm Spot B').props.onClick();h.render();
+  button(h,'Edit guest details').props.onClick();h.render();
+  assert.equal(guestForms(h).length,1);assert.equal(hasModal(h),false);
+  assert.deepEqual(guestFields(h).props.value,guestDetails());
+  const changed={...guestDetails(),email:'Updated@Example.Invalid'};
+  completeGuest(h,changed);
+  assert.equal(guestForms(h).length,0);assert.equal(h.pay().props.disabled,false);
+  assert.match(renderToStaticMarkup(h.render()),/updated@example.invalid/);
+  assert.doesNotMatch(renderToStaticMarkup(h.render()),/guest@example.invalid/);
+  h.pay().props.onClick();
+  const payment=h.find(node=>node.type===h.values.PaymentModal).props;
+  assert.equal(payment.chosenSpot,1);assert.equal(payment.guest.email,'updated@example.invalid');
+  assert.equal(payment.guest.vehicle.licensePlate,'GUEST 12');assert.equal(payment.hours,1);
+ }finally{h.stop();}
+});
+
+test('invalidating completed guest details blocks the retained bay picker and payment until details are corrected',async()=>{
+ const h=detailHarness();try{
+  await chooseGuest(h);h.find(node=>node.type===h.values.Btn&&node.props.children==='Confirm Spot B').props.onClick();h.render();
+  button(h,'Edit guest details').props.onClick();h.render();
+  guestFields(h).props.onChange({...guestDetails(),acceptTerms:false});h.render();
+  const change=button(h,'Change');assert.equal(change.props.disabled,true);change.props.onClick();h.render();
+  assert.equal(hasModal(h),false);assert.equal(h.pay().props.disabled,true);
+  h.pay().props.onClick();assert.equal(walk(h.render()).some(node=>node.type===h.values.PaymentModal),false);
+  completeGuest(h);assert.equal(h.pay().props.disabled,false);h.pay().props.onClick();
+  const payment=h.find(node=>node.type===h.values.PaymentModal).props;
+  assert.equal(payment.chosenSpot,1);assert.equal(payment.guest.acceptTerms,true);
  }finally{h.stop();}
 });
 
@@ -109,7 +199,7 @@ test('guest duration changes retain the vehicle but require availability for the
   if(new URL(url,'https://fixture.invalid').searchParams.get('hours')==='2')return await new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>open(4)});});
   return {ok:true,json:async()=>open(4)};
  }});try{
-  await chooseGuest(h);guestFields(h).props.onChange(guestDetails());h.render();
+  await chooseGuest(h);
   h.find(node=>node.type===h.values.Btn&&node.props.children==='Confirm Spot B').props.onClick();h.render();
   button(h,'2 hr').props.onClick();h.render();assert.equal(h.pay().props.disabled,true);
   release();await h.flush();assert.equal(h.pay().props.disabled,false);
@@ -122,21 +212,79 @@ test('guest duration changes retain the vehicle but require availability for the
 test('configuration disabled and Host-not-ready states do not offer a payable guest booking',async()=>{
  const disabled=detailHarness({guestEnabled:false});try{await disabled.flush();
   assert.equal(walk(disabled.render()).some(node=>node.props?.children==='Continue as guest'),false);
+  assert.equal(guestForms(disabled).length,0);assert.equal(button(disabled,'Choose spot').props.disabled,true);
+  button(disabled,'Choose spot').props.onClick();assert.equal(hasModal(disabled),false);
   assert.equal(disabled.pay().props.disabled,true);
  }finally{disabled.stop();}
  const unready=detailHarness({bookability:'not_ready'});try{
-  await unready.flush();button(unready,'Continue as guest').props.onClick();unready.render();
+  const nodes=walk(unready.render());
+  const notice=nodes.findIndex(node=>node.props?.className==='ps-listing-bookability-notice');
+  const entry=nodes.findIndex(node=>node.props?.['aria-label']==='Start your booking');
+  assert.ok(notice>=0&&notice<entry,'Unbookable Host status is visible before requesting any personal details');
+  await enterGuest(unready);completeGuest(unready);
   assert.equal(button(unready,'Choose spot').props.disabled,true);assert.equal(unready.pay().props.disabled,true);
+  button(unready,'Choose spot').props.onClick();assert.equal(hasModal(unready),false);
  }finally{unready.stop();}
 });
 
-test('signing in while guest details are entered clears guest mode and keeps the selected booking interval',async()=>{
- const h=detailHarness();try{
-  await chooseGuest(h);guestFields(h).props.onChange(guestDetails());h.render();
+test('full guest driveway cannot reserve a bay despite complete inline details',async()=>{
+ const full={...open(4),available:false,spacesFree:0,spotStatus:{A:false,B:false,C:false,D:false}};
+ const h=detailHarness({fetcher:async()=>({ok:true,json:async()=>full})});try{
+  await enterGuest(h);completeGuest(h);button(h,'Choose spot').props.onClick();h.render();
+  assert.ok(h.find(node=>node.type===h.values.SpotPicker));
+  for(const index of [0,1,2,3]){h.choose(index);h.render();assert.equal(h.pay().props.disabled,true);}
+  h.pay().props.onClick();assert.equal(walk(h.render()).some(node=>node.type===h.values.PaymentModal),false);
+  assert.match(renderToStaticMarkup(h.render()),/All spots are taken/);
+ }finally{h.stop();}
+});
+
+test('guest entry retains the searched date and two-hour interval through spot selection and price review',async()=>{
+ const period={arrival:'2030-10-20T09:15',departure:'2030-10-20T11:15'};
+ const h=detailHarness({searchPeriod:period});try{
+  await chooseGuest(h);h.find(node=>node.type===h.values.Btn&&node.props.children==='Confirm Spot B').props.onClick();h.render();
+  h.pay().props.onClick();const payment=h.find(node=>node.type===h.values.PaymentModal).props;
+  assert.equal(localCalendarDate(payment.date),'2030-10-20');
+  assert.equal(payment.startHour,9.25);assert.equal(payment.endHour,11.25);assert.equal(payment.hours,2);
+  assert.equal(payment.chosenSpot,1);assert.equal(payment.pricingQuote.totalCents,2760);
+  assert.equal(payment.guest.vehicle.licensePlate,'GUEST 12');
+  assert.ok(h.requests.some(request=>request.url.includes('bookingDate=2030-10-20')&&request.url.includes('startHour=9.25')&&request.url.includes('endHour=11.25')));
+ }finally{h.stop();}
+});
+
+test('signing in clears guest identity while preserving the searched date, two-hour interval and chosen bay',async()=>{
+ const period={arrival:'2030-10-20T09:15',departure:'2030-10-20T11:15'};
+ const h=detailHarness({searchPeriod:period});try{
+  await chooseGuest(h);h.find(node=>node.type===h.values.Btn&&node.props.children==='Confirm Spot B').props.onClick();h.render();
+  h.pay().props.onClick();assert.ok(h.find(node=>node.type===h.values.PaymentModal));
   h.render({user:{id:'driver',vehicleMake:'Toyota',vehicleModel:'RAV4',vehicleColour:'Red',licensePlate:'AUTH 12'}});
-  assert.equal(walk(h.render()).some(node=>node.type===h.values.GuestCheckoutFields),false);
+  assert.equal(guestForms(h).length,0);assert.equal(hasModal(h),false);
+  assert.equal(walk(h.render()).some(node=>node.type===h.values.PaymentModal),false,'An account change closes the guest review');
+  assert.equal(walk(h.render()).some(node=>node.props?.['aria-label']==='Start your booking'),false);
+  assert.deepEqual(stepHeadings(h).map(heading=>heading.match(/^\d+/)?.[0]),['1','2','3']);
   h.pay().props.onClick();const payment=h.find(node=>node.type===h.values.PaymentModal).props;
   assert.equal(payment.guest,null);assert.equal(payment.user.id,'driver');assert.equal(payment.chosenSpot,1);
+  assert.equal(payment.selectedVehicleId,'primary');assert.equal(payment.hours,2);
+  assert.equal(localCalendarDate(payment.date),'2030-10-20');assert.equal(payment.startHour,9.25);assert.equal(payment.endHour,11.25);
+  h.render({user:null});await enterGuest(h);
+  assert.deepEqual(guestFields(h).props.value,emptyGuestCheckout(),'A later anonymous booking never inherits the previous guest identity');
+ }finally{h.stop();}
+});
+
+test('anonymous legacy auto-picker cannot open before the Driver provides a valid checkout identity',async()=>{
+ const h=detailHarness({initialSpotPickerOpen:true});try{
+  assert.equal(hasModal(h),false);await h.flush();assert.equal(hasModal(h),false);
+  await enterGuest(h);assert.equal(guestForms(h).length,1);assert.equal(hasModal(h),false);
+ }finally{h.stop();}
+});
+
+test('guest availability failure offers a retry without forcing sign-in or treating an outage as disabled',async()=>{
+ let attempts=0;
+ const h=detailHarness({guestProbe:async()=>{if(++attempts===1)throw new Error('Synthetic guest configuration outage');return {ok:true,json:async()=>({enabled:true})};}});try{
+  await h.flush();assert.equal(walk(h.render()).some(node=>node.props?.children==='Continue as guest'),false);
+  assert.equal(button(h,'Choose spot').props.disabled,true);assert.equal(h.pay().props.disabled,true);
+  button(h,'Try guest checkout again').props.onClick();h.render();await h.flush();
+  assert.ok(button(h,'Continue as guest'));assert.equal(attempts,2);
+  assert.equal(h.requests.some(request=>/auth|profile/.test(request.url)),false);
  }finally{h.stop();}
 });
 

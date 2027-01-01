@@ -1838,20 +1838,40 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
     window.scrollTo?.({top:0,left:0,behavior:'auto'});
     detailHeading.current?.focus({preventScroll:true});
   }, [listing.id]);
-  const [guestAvailable,setGuestAvailable]=useState(false);
+  const [guestCheckoutStatus,setGuestCheckoutStatus]=useState(user ? 'disabled' : 'checking');
+  const [guestSessionRevision,setGuestSessionRevision]=useState(0);
+  const guestAvailable=guestCheckoutStatus==='enabled';
   const [guestMode,setGuestMode]=useState(false);
+  const [guestDetailsOpen,setGuestDetailsOpen]=useState(true);
   const [guestDraft,setGuestDraft]=useState(emptyGuestCheckout);
+  const guestStepHeading=useRef(null);
+  const bookingTimeHeading=useRef(null);
   const guestValidation=useMemo(()=>guestMode ? validateGuestCheckout(guestDraft) : null,[guestMode,guestDraft]);
   const guest=guestMode && !user && guestValidation?.valid ? guestValidation.guest : null;
+  const checkoutIdentityReady=Boolean(user) || Boolean(guestAvailable && guest);
+  function focusBookingSection(ref) {
+    const target=ref.current;
+    if(!target)return;
+    const top=target.getBoundingClientRect?.().top;
+    const headerBottom=document.querySelector?.('.ps-header')?.getBoundingClientRect?.().bottom || 0;
+    if(Number.isFinite(top))window.scrollTo?.({top:Math.max(0,(window.scrollY || 0)+top-Math.max(0,headerBottom)-16),behavior:'smooth'});
+    target.focus?.({preventScroll:true});
+  }
+  useEffect(()=>{
+    if(!guestMode || user)return;
+    if(guestDetailsOpen)focusBookingSection(guestStepHeading);
+    else if(guest)focusBookingSection(bookingTimeHeading);
+  },[guestMode,guestDetailsOpen]);
   useEffect(()=>{
     let active=true; const controller=new AbortController();
-    if(user){setGuestMode(false);setGuestDraft(emptyGuestCheckout());setGuestAvailable(false);return;}
+    if(user){setGuestMode(false);setGuestDraft(emptyGuestCheckout());setGuestDetailsOpen(true);setGuestCheckoutStatus('disabled');return;}
+    setGuestCheckoutStatus('checking');
     fetch('/api/guest-session',{cache:'no-store',credentials:'same-origin',signal:controller.signal})
       .then(response=>response.ok ? response.json() : null)
-      .then(data=>{if(active)setGuestAvailable(data?.enabled===true);})
-      .catch(()=>{if(active)setGuestAvailable(false);});
+      .then(data=>{if(active)setGuestCheckoutStatus(data?.enabled===true ? 'enabled' : data?.enabled===false ? 'disabled' : 'unavailable');})
+      .catch(()=>{if(active)setGuestCheckoutStatus('unavailable');});
     return()=>{active=false;controller.abort();};
-  },[user?.id]);
+  },[user?.id,guestSessionRevision]);
   // "now" = Book Now (duration only, starts at payment). "advance" = Schedule
   // for Later (pick a date + time window). Two genuinely different booking
   // flows sharing one panel, not one flow pretending to be both.
@@ -1962,12 +1982,12 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       : (bookableVehicles.find(vehicle => vehicle.id === "primary") || bookableVehicles[0])?.id || "");
   }, [user]);
   const selectedVehicle = bookableVehicles.find(vehicle => vehicle.id === selectedVehicleId) || null;
-  const bookingVehicleReady=guestMode && !user ? Boolean(guest) : !vehicleEditorOpen;
+  const bookingVehicleReady=guestMode && !user ? Boolean(guestAvailable && guest) : !vehicleEditorOpen;
   const [spotVehiclePickerOpen, setSpotVehiclePickerOpen] = useState(false);
   const spotVehiclePickerRef = useRef(null);
   const spotLayout = getListingSpotLayout(listing);
   const chooseSpot = (index) => {
-    if (durationError || !bookingReady) return;
+    if (durationError || !bookingReady || !checkoutIdentityReady) return;
     const hostRentable = spotLayout[index]?.forRent === true;
     if (!canChooseListingSpot({
       isRealListing: numericIdForAvailability !== null,
@@ -2135,26 +2155,50 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   };
 
   const guestChoice=!user && <section className="ps-guest-choice" aria-label="Checkout options">
+    {guestCheckoutStatus==='checking' && <p role="status">Checking guest checkout…</p>}
+    {guestCheckoutStatus==='unavailable' && <>
+      <p role="status">Guest checkout couldn’t be checked. Try again, or sign in to use your account.</p>
+      <button type="button" className="ps-guest-secondary" onClick={()=>setGuestSessionRevision(value=>value+1)}>Try guest checkout again</button>
+    </>}
     {guestAvailable && <>
       <strong>Pay and park without an account</strong>
       <p>Use guest checkout, or sign in to use your saved details.</p>
-      {!guestMode && <button type="button" className="ps-guest-primary" onClick={()=>setGuestMode(true)}>Continue as guest</button>}
+      {!guestMode && <button type="button" className="ps-guest-primary" onClick={()=>{setShowSpotPicker(false);setGuestDetailsOpen(true);setGuestMode(true);}}>Continue as guest</button>}
       {guestMode && <span role="status">Guest checkout selected · no account required</span>}
     </>}
-    <button type="button" className="ps-guest-signin" onClick={onRequestSignIn}>Sign in{guestAvailable ? ' instead' : ' to continue'}</button>
+    {guestCheckoutStatus==='disabled' && <p>Guest checkout is unavailable right now. Sign in to continue booking.</p>}
+    <button type="button" className="ps-guest-signin" onClick={onRequestSignIn}>Sign in{guestAvailable ? ' instead' : guestCheckoutStatus==='disabled' ? ' to continue' : ''}</button>
   </section>;
 
   return (
     <div className="ps-listing-detail-page" style={{ fontFamily: "'Poppins', sans-serif" }}>
       <button onClick={onBack} style={{ background: C.amber, border: "2px solid "+C.navy, boxShadow: "0 0 0 2px " + C.white, color: C.navy, fontSize: 12, fontWeight: 700, cursor: "pointer", marginBottom: 16, padding: "5px 13px", borderRadius: 8 }}>← Back to Listings</button>
 
+      <h2 ref={detailHeading} tabIndex={-1} className="ps-listing-detail-heading" style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 20, margin: "0 0 14px" }}>{listing.title}</h2>
+      {!bookingReady && <div className="ps-listing-bookability-notice" role={bookingReadiness.status === "unknown" ? "alert" : "status"}>
+        <strong>{bookingReadiness.status === "paused" ? "Listing paused" : bookingReadiness.status === "not_ready" ? "Not bookable yet" : bookingReadiness.status === "checking" ? "Checking booking status" : "Booking status unavailable"}</strong>
+        <p>{bookingReadinessMessage(bookingReadiness.status)}</p>
+        {bookingReadiness.status !== "checking" && <button type="button" className="ps-tap-target" onClick={bookingReadiness.retry}>Check again</button>}
+      </div>}
+      {!user && !booked && <section className="ps-listing-guest-entry" aria-label="Start your booking">
+        <h3 ref={guestStepHeading} tabIndex={-1} className="ps-booking-step-heading">1. {guestMode ? 'Your guest details' : 'Choose how to book'}</h3>
+        {guestChoice}
+        {guestMode && guestAvailable && (guestDetailsOpen || !guest ? <>
+          <GuestCheckoutFields value={guestDraft} onChange={setGuestDraft} />
+          <button type="button" className="ps-guest-primary" disabled={!guest} onClick={()=>{if(guest)setGuestDetailsOpen(false);}}>Continue to parking time</button>
+          {!guest && <p className="ps-booking-step-help">Enter your email, vehicle details and agreement above to continue.</p>}
+        </> : <div className="ps-guest-details-ready">
+          <strong>Guest details ready</strong>
+          <span>Receipt and booking link: {guest.email}</span>
+          <span>{formatVehicleVisualSummary(guest.vehicle)} · {guest.vehicle.licensePlate}</span>
+          <button type="button" className="ps-guest-secondary" onClick={()=>setGuestDetailsOpen(true)}>Edit guest details</button>
+        </div>)}
+      </section>}
+
       <div className="ps-listing-detail-columns">
       <section className="ps-listing-detail-overview" aria-label="Parking listing overview">
       <ListingPhotoGallery listing={listing} />
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
-        <h2 ref={detailHeading} tabIndex={-1} className="ps-listing-detail-heading" style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 20, margin: 0, flex: 1 }}>{listing.title}</h2>
-      </div>
       <ListingRatesOverview listing={listing} />
       <p style={{ color: C.muted, fontSize: 12, marginBottom: listing.walkLabel ? 7 : 10 }}>📍 {listing.address || "Address unavailable"}{listing.walkLabel ? "" : ` · ${listing.distance}`}</p>
       {listing.walkLabel && <WalkingTimeLabel label={listing.walkLabel} className="ps-listing-detail-walk-time" />}
@@ -2163,11 +2207,6 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
         <Btn small variant="outline" onClick={() => onPreviewRoute(listing)}>{listing.locationPrecision === "approximate" ? "Preview approximate route" : "Preview route"}</Btn>
       </div>
 
-      {!bookingReady && <div className="ps-listing-bookability-notice" role={bookingReadiness.status === "unknown" ? "alert" : "status"}>
-        <strong>{bookingReadiness.status === "paused" ? "Listing paused" : bookingReadiness.status === "not_ready" ? "Not bookable yet" : bookingReadiness.status === "checking" ? "Checking booking status" : "Booking status unavailable"}</strong>
-        <p>{bookingReadinessMessage(bookingReadiness.status)}</p>
-        {bookingReadiness.status !== "checking" && <button type="button" className="ps-tap-target" onClick={bookingReadiness.retry}>Check again</button>}
-      </div>}
       {bookingReady && liveAvailability && (
         <div style={{ marginBottom: 10 }}>
           {liveAvailability.available ? (
@@ -2200,29 +2239,6 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
         </div>
       )}
 
-      <ListingParkingLayoutOverview listing={listing} />
-
- {typeof listing.lat === "number" && typeof listing.lng === "number" && (
-        <SpotMapBoundary fallback={null}>
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.04em" }}>{listing.locationPrecision === "approximate" ? "📍 Approximate parking area" : "📍 Driveway location"}</div>
-            <ListingSatelliteView lat={listing.lat} lng={listing.lng} spots={(listing.spots || []).filter(hasValidBounds)} />
-          </div>
-        </SpotMapBoundary>
-      )}
-
-      {/* Host */}
-      <div className="ps-listing-host-row" style={{ background: C.warmWhite, border: "1px solid "+C.concrete, borderRadius: 10, padding: "12px 16px", marginBottom: 16 }}>
-        <div className="ps-listing-host-identity">
-          <div style={{ width: 38, height: 38, flexShrink: 0, borderRadius: "50%", background: C.navy, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{listing.hostImg}</div>
-          <div className="ps-listing-host-copy">
-            <div style={{ fontWeight: 700, fontSize: 13, color: C.navy }}>{listing.host}</div>
-            <div style={{ fontSize: 11, color: C.muted }}>Host · {listing.spaces} space{listing.spaces > 1 ? "s" : ""}</div>
-          </div>
-        </div>
-        <Btn small variant="outline" onClick={() => onMessage(listing)}>💬 Message</Btn>
-      </div>
-
       </section>
       {/* Book panel */}
       <aside className="ps-listing-detail-booking" aria-label="Book this parking space">
@@ -2248,7 +2264,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       ) : (
         <div style={{ background: C.warmWhite, border: "1px solid "+C.concrete, borderRadius: 12, padding: 18, marginBottom: 20 }}>
           <div style={{ fontWeight: 700, color: C.navy, marginBottom: 12 }}>Book this spot</div>
-          {!showSpotPicker && guestChoice}
+          <h3 ref={bookingTimeHeading} tabIndex={-1} className="ps-booking-step-heading">{user ? '1. Parking time' : '2. Parking time'}</h3>
 
           {selectedEvent && (
             <div className="ps-event-booking-guidance">
@@ -2381,10 +2397,12 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
           )}
 
           <div style={{ marginBottom: 14, paddingTop: 14, borderTop: "1px solid "+C.concrete }}>
+            <h3 className="ps-booking-step-heading">{user ? '2. Choose your spot' : '3. Choose your spot'}</h3>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div style={{ fontSize: 12, color: C.muted }}>Parking spot</div>
-              <button ref={spotPickerTrigger} className="ps-tap-target" type="button" disabled={Boolean(durationError) || !bookingReady} onClick={() => { if (!durationError && bookingReady) setShowSpotPicker(true); }} style={{ background: "none", border: "none", color: C.navy, fontWeight: 700, fontSize: 12, textDecoration: "underline", cursor: durationError ? "default" : "pointer" }}>{chosenSpot === null ? "Choose spot" : "Change"}</button>
+              <button ref={spotPickerTrigger} className="ps-tap-target" type="button" disabled={Boolean(durationError) || !bookingReady || !checkoutIdentityReady} onClick={() => { if (!durationError && bookingReady && checkoutIdentityReady) setShowSpotPicker(true); }} style={{ background: "none", border: "none", color: C.navy, fontWeight: 700, fontSize: 12, textDecoration: "underline", cursor: durationError ? "default" : "pointer" }}>{chosenSpot === null ? "Choose spot" : "Change"}</button>
             </div>
+            {!checkoutIdentityReady && <p className="ps-booking-step-help">Complete step 1 before choosing a spot. <button type="button" onClick={()=>{if(guestMode)setGuestDetailsOpen(true);focusBookingSection(guestStepHeading);}}>Go to step 1</button></p>}
             <div style={{ fontWeight: 700, fontSize: 15, color: chosenSpot === null ? C.muted : C.navy, marginTop: 2 }}>
               {chosenSpot === null ? "Not selected yet" : "Spot " + spotLabel(chosenSpot)}
               {selectedVehicle && <div style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginTop: 3 }}>{formatVehicleVisualSummary(selectedVehicle)}</div>}
@@ -2395,6 +2413,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
               </div>
             )}
           </div>
+          <h3 className="ps-booking-step-heading">{user ? '3. Review and pay' : '4. Review and pay'}</h3>
           {pricingQuote && <div style={{fontSize:11,color:C.navy,margin:'12px 0'}}>
             {pricingQuote.breakdown.map(line=><div key={line.unit} style={{display:'flex',justifyContent:'space-between'}}><span>{pricingLineLabel(line)}</span><span>{money(line.amountCents/100)}</span></div>)}
             <div style={{display:'flex',justifyContent:'space-between'}}><span>Service fee (15%)</span><span>{money(pricingQuote.serviceFeeCents/100)}</span></div>
@@ -2406,34 +2425,45 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
               {durationError ? <div style={{ fontSize: 12, color: C.muted }}>Enter a valid duration to see the total.</div>
                 : <div style={{ fontWeight: 800, fontSize: 24, color: C.amber }}>{money((pricingQuote || calculateBookingAmounts(listing.price, hours)).totalCents / 100)}</div>}
             </div>
-            <Btn variant="amber" onClick={() => { if (!durationError && chosenSpotAvailable && selectedVehicle && bookingVehicleReady) setShowPayment(true); }} disabled={Boolean(durationError) || !chosenSpotAvailable || !selectedVehicle || !bookingVehicleReady}>Reserve & pay →</Btn>
+            <Btn variant="amber" onClick={() => { if (!durationError && checkoutIdentityReady && chosenSpotAvailable && selectedVehicle && bookingVehicleReady) setShowPayment(true); }} disabled={Boolean(durationError) || !checkoutIdentityReady || !chosenSpotAvailable || !selectedVehicle || !bookingVehicleReady}>Reserve & pay →</Btn>
           </div>
-          {guestMode && !user && !showSpotPicker && <div className="ps-guest-summary">
-            <p>{guest ? `Guest receipt: ${guest.email}` : 'Complete your email and vehicle details to continue as a guest.'}</p>
-            <button type="button" onClick={()=>setShowSpotPicker(true)}>Edit guest details</button>
-          </div>}
-          {!user && !guestMode && !guestAvailable && (
-            <div role="status" style={{ marginTop: 12, background: C.amberLight, padding: "12px 14px", borderRadius: 9, color: C.navy, fontSize: 12 }}>
-              Your session is signed out. Sign in to continue booking; your chosen parking spot and time will stay selected.
-              <button className="ps-tap-target" type="button" onClick={onRequestSignIn}
-                style={{ marginLeft: 9, fontSize: 12, fontWeight: 700, color: C.navy, border: "none", background: "transparent", textDecoration: "underline", cursor: "pointer" }}>
-                Sign in
-              </button>
-            </div>
-          )}
 
         </div>
       )}
       </aside>
+      <section className="ps-listing-detail-extra" aria-label="Parking space details">
+      <ListingParkingLayoutOverview listing={listing} />
+
+ {typeof listing.lat === "number" && typeof listing.lng === "number" && (
+        <SpotMapBoundary fallback={null}>
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.04em" }}>{listing.locationPrecision === "approximate" ? "📍 Approximate parking area" : "📍 Driveway location"}</div>
+            <ListingSatelliteView lat={listing.lat} lng={listing.lng} spots={(listing.spots || []).filter(hasValidBounds)} />
+          </div>
+        </SpotMapBoundary>
+      )}
+
+      {/* Host */}
+      <div className="ps-listing-host-row" style={{ background: C.warmWhite, border: "1px solid "+C.concrete, borderRadius: 10, padding: "12px 16px", marginBottom: 16 }}>
+        <div className="ps-listing-host-identity">
+          <div style={{ width: 38, height: 38, flexShrink: 0, borderRadius: "50%", background: C.navy, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{listing.hostImg}</div>
+          <div className="ps-listing-host-copy">
+            <div style={{ fontWeight: 700, fontSize: 13, color: C.navy }}>{listing.host}</div>
+            <div style={{ fontSize: 11, color: C.muted }}>Host · {listing.spaces} space{listing.spaces > 1 ? "s" : ""}</div>
+          </div>
+        </div>
+        <Btn small variant="outline" onClick={() => onMessage(listing)}>💬 Message</Btn>
+      </div>
+
+      </section>
       </div>
 {showCalendar && (
         <Modal title="Choose a date" onClose={() => setShowCalendar(false)}>
           <MiniCalendar selected={date} onSelect={(d) => { setDate(d); setShowCalendar(false); }} />
         </Modal>
       )}
-      {showSpotPicker && bookingReady && !durationError && (
+      {showSpotPicker && bookingReady && !durationError && checkoutIdentityReady && (
         <Modal nativeModal returnFocus={() => spotPickerTrigger.current} title={"Choose your spot — " + listing.title} onClose={() => setShowSpotPicker(false)}>
-          {guestChoice}
           {isListingImageUrl(listing.img) && (
             <div style={{ borderRadius: 12, overflow: "hidden", marginBottom: 14, height: 140, background: C.concrete }}>
               <ListingThumb listing={listing} size="100%" />
@@ -2487,7 +2517,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
                   <span className="ps-spot-vehicle-check" aria-hidden="true">✓</span>
                 </div>
               )}
-              {guestMode && !user ? <GuestCheckoutFields value={guestDraft} onChange={setGuestDraft} /> : bookableVehicles.length === 0 ? (
+              {guestMode && !user ? <p className="ps-booking-step-help">Guest receipt: {guest.email}</p> : bookableVehicles.length === 0 ? (
                 <p className="ps-booking-vehicle-missing" role="alert">
                   {user ? "Add a vehicle below before reserving. Make, model, colour and plate are required." : "Sign in to add your vehicle before reserving."}
                 </p>
@@ -2533,7 +2563,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
 
       <ReviewsSection listing={listing} user={user} />
 
-      {showPayment && bookingReady && !durationError && (
+      {showPayment && bookingReady && !durationError && checkoutIdentityReady && (
       <PaymentModal
           key={bookingCheckoutKey({ listing, hours, chosenSpot, date: bookingMode === "advance" ? date : undefined,
             startHour: bookingMode === "advance" ? startHour : undefined, endHour: bookingMode === "advance" ? endHour : undefined,

@@ -117,7 +117,7 @@ test('BUG-005450 automatic and reopened spot pickers use the native modal and re
  }finally{h.stop();}
 });
 
-test('browse detail opens its photo, rates and driveway overview before explicit spot selection',async()=>{
+test('browse detail puts booking after the photo and rates, before the longer parking details',async()=>{
  let release;
  const flags=[true,false,true,true],available=open(4);
  available.spacesFree=2;available.spotStatus.C=false;available.spotState={C:'held'};
@@ -125,12 +125,18 @@ test('browse detail opens its photo, rates and driveway overview before explicit
  try{
   const overview=h.find(node=>node.type==='section'&&node.props['aria-label']==='Parking listing overview');
   const overviewNodes=walk(overview);
-  for(const component of [h.values.ListingPhotoGallery,h.values.ListingRatesOverview,h.values.ListingParkingLayoutOverview]){
+  for(const component of [h.values.ListingPhotoGallery,h.values.ListingRatesOverview]){
    const panel=overviewNodes.find(node=>node.type===component);
    assert.ok(panel,'Listing information is visible in the overview');
    assert.equal(panel.props.listing,h.props.listing);
   }
   const booking=h.find(node=>node.type==='aside'&&node.props['aria-label']==='Book this parking space');
+  const details=h.find(node=>node.type==='section'&&node.props['aria-label']==='Parking space details');
+  assert.equal(walk(details).find(node=>node.type===h.values.ListingParkingLayoutOverview)?.props.listing,h.props.listing);
+  const page=walk(h.render());
+  const position=label=>page.findIndex(node=>node.props?.['aria-label']===label);
+  assert.ok(position('Parking listing overview')<position('Book this parking space'),'Short listing overview precedes booking in document order');
+  assert.ok(position('Book this parking space')<position('Parking space details'),'Booking controls precede the longer diagram and location details');
   assert.ok(walk(booking).some(node=>node.type==='button'&&node.props.children==='Choose spot'));
   assert.equal(walk(h.render()).some(node=>node.type===h.values.Modal||node.type===h.values.SpotPicker),false);
   assert.equal(h.pay().props.disabled,true,'Overview alone cannot approve an unselected bay');

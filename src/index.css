@@ -9925,11 +9925,28 @@ div:has(> button[aria-label="ParkShare help"])
 
 /* Driver listing overview: open details first, then explicitly choose a spot. */
 .ps-listing-detail-page { width:100%; max-width:1180px; margin:0 auto; padding:24px; box-sizing:border-box; }
-.ps-listing-detail-columns { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(320px,.9fr); gap:24px; align-items:start; }
-.ps-listing-detail-overview, .ps-listing-detail-booking { min-width:0; }
+.ps-listing-detail-columns { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(320px,.9fr); grid-template-areas:"overview booking" "details booking"; gap:16px 24px; align-items:start; }
+.ps-listing-detail-overview { grid-area:overview; }
+.ps-listing-detail-booking { grid-area:booking; }
+.ps-listing-detail-extra { grid-area:details; }
+.ps-listing-detail-overview, .ps-listing-detail-booking, .ps-listing-detail-extra { min-width:0; }
+.ps-listing-guest-entry { padding:16px; margin:0 0 20px; border:1.5px solid #0E1B2E; border-radius:14px; background:#FAF7F0; }
+.ps-listing-guest-entry > .ps-guest-choice { margin-top:0; }
+.ps-listing-guest-entry .ps-guest-primary { background:#FFC107; color:#0E1B2E; border-color:#0E1B2E; font-weight:800; }
+.ps-booking-step-heading { color:#0E1B2E; font-size:16px; line-height:1.4; margin:0 0 12px; }
+.ps-listing-detail-booking .ps-booking-step-heading { margin-top:16px; }
+.ps-booking-step-heading:focus-visible { outline:3px solid #356A9B; outline-offset:4px; }
+.ps-booking-step-help { color:#71695A; font-size:12px; line-height:1.6; }
+.ps-booking-step-help > button { min-height:44px; border:0; background:transparent; color:#0E1B2E; font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; }
+.ps-guest-details-ready { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; color:#0E1B2E; font-size:13px; overflow-wrap:anywhere; }
+.ps-guest-details-ready > span { min-width:0; }
+.ps-guest-details-ready > button { margin-left:auto; }
 .ps-listing-detail-heading:focus-visible { outline:3px solid #356A9B; outline-offset:4px; }
 .ps-listing-detail-page > button { min-height:44px; }
 @media (max-width:899px) {
   .ps-listing-detail-page { padding:18px 14px; }
-  .ps-listing-detail-columns { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .ps-listing-detail-columns { grid-template-columns:minmax(0,1fr); grid-template-areas:"overview" "booking" "details"; gap:10px; }
+  .ps-listing-guest-entry { padding:12px; }
+  .ps-guest-details-ready { align-items:flex-start; flex-direction:column; }
+  .ps-guest-details-ready > button { margin-left:0; }
 }
