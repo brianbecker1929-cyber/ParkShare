@@ -1,0 +1,88 @@
+html,body{margin:0;padding:0}
+.driveway-planner{--navy:#0e1b2e;--amber:#ffca05;--muted:#68717a;min-height:100vh;color:var(--navy);background:#faf7ee;font:14px/1.5 Poppins,Arial,sans-serif}
+.driveway-planner *{box-sizing:border-box}
+.driveway-planner button,.driveway-planner input{font:inherit}
+.driveway-planner button{min-height:44px;cursor:pointer;border:1px solid #c6c8c8;border-radius:9px;padding:9px 14px;background:white;color:var(--navy);font-weight:650}
+.driveway-planner button:disabled{opacity:.45;cursor:not-allowed}
+.driveway-planner button:focus-visible,.driveway-planner input:focus-visible,.driveway-planner a:focus-visible,.driveway-planner summary:focus-visible,.dp-spot:focus-visible{outline:3px solid #2874a0;outline-offset:3px}
+.driveway-planner a{color:inherit}
+.dp-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px max(20px,calc((100% - 660px)/2));background:#0e1b2e;border-bottom:4px solid #ffca05}
+.dp-header img{width:170px;max-width:42vw;display:block}
+.dp-header>a:last-child{color:#ffca05;font-size:12px;white-space:nowrap}
+.dp-main{max-width:650px;margin:auto;padding:20px 18px 40px}
+.dp-review-note{display:flex;align-items:center;gap:8px;font-size:11px;color:#64707b;margin:0 0 12px}
+.dp-review-note img{width:24px;height:24px}
+.dp-card{background:#fff;border:1px solid #dedfd8;border-radius:16px;padding:22px;box-shadow:0 5px 16px #0e1b2e08}
+.dp-card h1{font-size:24px;line-height:1.25;margin:0 0 7px;font-weight:800;letter-spacing:-.35px}
+.dp-intro{margin:0 0 18px;color:#68717a;font-size:13px}
+.dp-address-form>label{display:block;font-size:12px;font-weight:700;margin-bottom:5px}
+.dp-search-row{display:flex;gap:8px}
+.dp-search-row input{min-width:0;flex:1}
+.driveway-planner input:not([type=checkbox]):not([type=range]){width:100%;border:1px solid #bcc1c3;border-radius:8px;min-height:44px;padding:9px 11px;background:white;color:#0e1b2e;font-size:14px}
+.dp-search-row button{flex-shrink:0;background:#ffca05;border-color:#0e1b2e}
+.dp-search-results{list-style:none;margin:7px 0;padding:0;border:1px solid #ddd;border-radius:8px;overflow:hidden}
+.dp-search-results button{width:100%;text-align:left;border:0;border-radius:0;font-size:12px}
+.dp-search-results li+li{border-top:1px solid #eee}
+.dp-map-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:15px}
+.dp-map-heading strong{font-size:12px;overflow-wrap:anywhere}
+.driveway-planner .dp-text-button{border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;padding:5px 0;font-size:12px;box-shadow:none}
+.dp-source{font-size:10px;color:#73797d;margin:0 0 6px}
+.dp-map-frame{height:324px;border:2px solid #0e1b2e;border-radius:14px;overflow:hidden;position:relative;background:#eee9df;box-shadow:0 4px 12px #0e1b2e14}
+.dp-canvas{display:block;width:100%;height:320px;touch-action:pan-y;user-select:none}
+.dp-spot{cursor:pointer}
+.dp-spot polygon{stroke:#0e1b2e;stroke-width:2;fill:#ffca05;fill-opacity:.6;vector-effect:non-scaling-stroke}
+.dp-spot.is-private polygon{fill:#bbc1c4;fill-opacity:.78;stroke:#87908f}
+.dp-spot-label{font-size:10px;font-weight:800;text-anchor:middle;fill:#0e1b2e;paint-order:stroke;stroke:#fff;stroke-width:1px}
+.dp-spot-status{font-size:7px;font-weight:800;text-anchor:middle;fill:#0e1b2e}
+.dp-lock{text-anchor:middle;font-size:24px;font-weight:600;fill:#4f5962}
+.dp-boundary{fill:transparent;stroke:#0e1b2e;stroke-width:2;stroke-dasharray:5 4;cursor:move;vector-effect:non-scaling-stroke}
+.dp-keep-clear{fill:#68717a55;stroke:#68717a;stroke-dasharray:4 3;pointer-events:none}
+.dp-draw-preview{fill:#ffca0544;stroke:#0e1b2e;stroke-width:2;stroke-dasharray:4 3;pointer-events:none}
+.dp-zoom{position:absolute;right:8px;top:8px;display:grid;box-shadow:0 1px 5px #0002;border-radius:8px;overflow:hidden}
+.driveway-planner .dp-zoom button{border-radius:0;padding:0;width:36px;min-height:36px;font-size:21px;border:0}
+.dp-zoom button+button{border-top:1px solid #ddd}
+.dp-map-instruction{position:absolute;bottom:8px;left:10px;right:50px;background:#0e1b2ee8;color:white;padding:7px 9px;border-radius:7px;font-size:11px;pointer-events:none}
+.dp-instruction{font-size:12px;color:#68717a;margin:11px 0}
+.dp-spot-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.driveway-planner .dp-spot-chips button{display:grid;justify-items:center;gap:1px;min-width:0;padding:7px 4px;background:#fff5cf;border:1px solid #c19d22;font-size:12px}
+.driveway-planner .dp-spot-chips button.is-private{background:#eeece6;border-color:#c4c2b9}
+.dp-spot-chips span{font-size:10px;font-weight:500}
+.dp-count-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:5px 0 0}
+.dp-count{font-size:12px;font-weight:700}
+.dp-adjustments{border:1px solid #d9dcda;background:#f7f7f2;border-radius:10px;padding:13px;margin:8px 0 14px;font-size:12px}
+.dp-adjustments>p{margin:0 0 10px;color:#68717a}
+.dp-adjustments>button{font-size:12px}
+.dp-rotate{display:grid;gap:4px;margin:12px 0}
+.dp-rotate input{width:100%;min-height:30px;accent-color:#0e1b2e}
+.dp-move-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.driveway-planner .dp-move-controls button{min-width:44px;padding:4px;font-size:18px}
+.dp-adjustments details{margin:13px 0 0;border-top:1px solid #dedfd8;padding-top:9px}
+.dp-adjustments summary{cursor:pointer;min-height:32px;line-height:32px;font-weight:700}
+.dp-size-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.dp-size-fields label{font-size:11px;font-weight:600}
+.dp-drawing-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;margin:9px 0}
+.dp-notice{font-size:11px;color:#56626c;margin:11px 0}
+.dp-error{font-size:12px;color:#9d3830;background:#fff1ed;padding:9px;border-radius:8px}
+.dp-confirm{display:flex;align-items:center;gap:9px;font-size:12px;min-height:44px;margin:10px 0}
+.dp-confirm input{width:19px;height:19px;accent-color:#0e1b2e;flex-shrink:0}
+.dp-footer-actions{display:flex;align-items:center;justify-content:space-between;gap:15px}
+.driveway-planner .dp-primary{background:#ffca05;border:2px solid #0e1b2e;min-width:145px;border-radius:10px;font-weight:800}
+.dp-help{font-size:11px;color:#73797d;margin:9px 0}
+.dp-attribution{font-size:9px;line-height:1.5;color:#7a7d7e;border-top:1px solid #eee;padding-top:10px;margin:12px 0 0}
+.dp-recovery{font:16px Arial,sans-serif;padding:30px;color:#0e1b2e}
+@media(max-width:480px){.dp-main{padding:14px 12px 28px}.dp-card{padding:16px 12px}.dp-card h1{font-size:22px}.dp-header{padding:10px 16px}.dp-search-row{flex-wrap:wrap}.dp-search-row input{flex-basis:100%}.dp-search-row button{width:100%}.dp-spot-chips{grid-template-columns:repeat(2,minmax(0,1fr))}.dp-count-row{gap:8px}.dp-count{font-size:11px}.dp-map-heading{margin-top:10px}.dp-footer-actions .dp-text-button{font-size:11px}}
+
+.dp-count-row{flex-wrap:wrap}.dp-layout-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.dp-map-instruction{font-size:11px}
+.dp-view-switch{display:flex;gap:6px;margin:8px 0}
+.driveway-planner .dp-view-switch button{min-height:38px;padding:6px 12px;font-size:11px;background:#f5f4ed;border-color:#c9cdc8}
+.driveway-planner .dp-view-switch button[aria-pressed=true]{background:#0e1b2e;color:#fff;border-color:#0e1b2e}
+.dp-edit-actions{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.driveway-planner .dp-edit-actions button{flex:1;min-width:115px;font-size:12px}
+.driveway-planner .dp-edit-actions button:first-child{background:#ffca05;border-color:#0e1b2e}
+.dp-spot-editor{background:#faf8ef;border:1px solid #d9d9cc;border-radius:10px;padding:12px;margin:8px 0;font-size:12px}
+.dp-spot-editor>label{display:grid;gap:5px;font-weight:700}
+.dp-spot-editor select{font:inherit;background:white;border:1px solid #bcc1c3;border-radius:8px;padding:9px;min-height:44px;width:100%;color:#0e1b2e}
+.dp-spot-edit-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.driveway-planner .dp-spot-edit-buttons button{font-size:11px;flex:1;padding:7px}
+.dp-spot-editor>p{font-size:11px;color:#68717a;margin:10px 0 3px}
+.dp-spot.is-selected polygon{stroke:#0e1b2e;stroke-width:3;stroke-dasharray:5 2}
