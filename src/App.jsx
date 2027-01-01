@@ -2008,6 +2008,13 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
     // Switch vehicle is always available; don't force a dropdown open
     // when the renter already has a usable default vehicle.
     setSpotVehiclePickerOpen(!defaultVehicle);
+    return true;
+  };
+  const chooseInlineSpot = (index) => {
+    if (chooseSpot(index) !== true) return;
+    // A complete guest or saved vehicle can proceed directly to review.
+    // Keep the existing vehicle form reachable for Drivers who still need it.
+    if (user && (!selectedVehicle || !bookingVehicleReady)) setShowSpotPicker(true);
   };
   useEffect(() => {
     if (showSpotPicker && chosenSpot !== null && spotVehiclePickerOpen) {
@@ -2403,6 +2410,12 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
               <button ref={spotPickerTrigger} className="ps-tap-target" type="button" disabled={Boolean(durationError) || !bookingReady || !checkoutIdentityReady} onClick={() => { if (!durationError && bookingReady && checkoutIdentityReady) setShowSpotPicker(true); }} style={{ background: "none", border: "none", color: C.navy, fontWeight: 700, fontSize: 12, textDecoration: "underline", cursor: durationError ? "default" : "pointer" }}>{chosenSpot === null ? "Choose spot" : "Change"}</button>
             </div>
             {!checkoutIdentityReady && <p className="ps-booking-step-help">Complete step 1 before choosing a spot. <button type="button" onClick={()=>{if(guestMode)setGuestDetailsOpen(true);focusBookingSection(guestStepHeading);}}>Go to step 1</button></p>}
+            <ListingParkingLayoutOverview listing={listing} interactive
+              chosen={chosenSpotAvailable ? chosenSpot : null} onChoose={chooseInlineSpot}
+              availableData={selectedAvailability} isRealListing={numericIdForAvailability !== null}
+              selectionEnabled={bookingReady && !durationError && checkoutIdentityReady}
+              selectionNotice={!checkoutIdentityReady ? '' : !bookingReady ? bookingReadinessMessage(bookingReadiness.status)
+                : durationError || availabilityFailed || ''} />
             <div style={{ fontWeight: 700, fontSize: 15, color: chosenSpot === null ? C.muted : C.navy, marginTop: 2 }}>
               {chosenSpot === null ? "Not selected yet" : "Spot " + spotLabel(chosenSpot)}
               {selectedVehicle && <div style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginTop: 3 }}>{formatVehicleVisualSummary(selectedVehicle)}</div>}
@@ -2432,8 +2445,6 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
       )}
       </aside>
       <section className="ps-listing-detail-extra" aria-label="Parking space details">
-      <ListingParkingLayoutOverview listing={listing} />
-
  {typeof listing.lat === "number" && typeof listing.lng === "number" && (
         <SpotMapBoundary fallback={null}>
           <div style={{ marginBottom: 16 }}>

@@ -56,6 +56,7 @@ const hasModal=h=>walk(h.render()).some(node=>node.type===h.values.Modal);
 const refFor=node=>Number(React.version.split('.')[0])>=19?node.props.ref:node.ref;
 const nodeText=node=>React.Children.toArray(node?.props?.children).map(child=>typeof child==='object'?nodeText(child):String(child)).join('');
 const stepHeadings=h=>walk(h.render()).filter(node=>node.type==='h3'&&node.props.className==='ps-booking-step-heading').map(nodeText);
+const inlineLayout=h=>h.find(node=>node.type===h.values.ListingParkingLayoutOverview);
 
 test('actual guest form renders only contact, vehicle and terms fields with no password or signup profile',async()=>{
  const section=source.slice(source.indexOf('function GuestCheckoutFields('),source.indexOf('async function persistDriverProfile('));
@@ -83,7 +84,10 @@ test('signed-out Driver sees one guest entry before photos and booking before th
   for(const component of [h.values.ListingPhotoGallery,h.values.ListingRatesOverview]){
    assert.equal(walk(overview).find(node=>node.type===component)?.props.listing,h.props.listing);
   }
-  assert.equal(walk(details).find(node=>node.type===h.values.ListingParkingLayoutOverview)?.props.listing,h.props.listing);
+  const layout=walk(page[bookingIndex]).find(node=>node.type===h.values.ListingParkingLayoutOverview);
+  assert.equal(layout?.props.listing,h.props.listing);assert.equal(layout.props.interactive,true);
+  assert.equal(walk(details).some(node=>node.type===h.values.ListingParkingLayoutOverview),false,'The lower details never repeat the interactive driveway grid');
+  assert.equal(page.filter(node=>node.type===h.values.ListingParkingLayoutOverview).length,1);
   assert.equal(page.filter(node=>node.props?.['aria-label']==='Checkout options').length,1);
   assert.equal(hasModal(h),false,'No initial modal blocks the guest entry or overview');
   assert.equal(guestForms(h).length,0);
@@ -186,6 +190,8 @@ test('invalidating completed guest details blocks the retained bay picker and pa
   button(h,'Edit guest details').props.onClick();h.render();
   guestFields(h).props.onChange({...guestDetails(),acceptTerms:false});h.render();
   const change=button(h,'Change');assert.equal(change.props.disabled,true);change.props.onClick();h.render();
+  const retained=inlineLayout(h).props.chosen;assert.equal(inlineLayout(h).props.selectionEnabled,false);
+  inlineLayout(h).props.onChoose(3);h.render();assert.equal(inlineLayout(h).props.chosen,retained,'Invalidated guest identity cannot change the retained spot through the inline callback');
   assert.equal(hasModal(h),false);assert.equal(h.pay().props.disabled,true);
   h.pay().props.onClick();assert.equal(walk(h.render()).some(node=>node.type===h.values.PaymentModal),false);
   completeGuest(h);assert.equal(h.pay().props.disabled,false);h.pay().props.onClick();
@@ -248,6 +254,47 @@ test('guest entry retains the searched date and two-hour interval through spot s
   assert.equal(payment.chosenSpot,1);assert.equal(payment.pricingQuote.totalCents,2760);
   assert.equal(payment.guest.vehicle.licensePlate,'GUEST 12');
   assert.ok(h.requests.some(request=>request.url.includes('bookingDate=2030-10-20')&&request.url.includes('startHour=9.25')&&request.url.includes('endHour=11.25')));
+ }finally{h.stop();}
+});
+
+test('a guest can choose the illustrated driveway bay inline and keep the searched two-hour stay through review',async()=>{
+ const period={arrival:'2030-10-20T09:15',departure:'2030-10-20T11:15'};
+ const h=detailHarness({searchPeriod:period});try{
+  await enterGuest(h);completeGuest(h);
+  const layout=inlineLayout(h).props;assert.equal(layout.interactive,true);assert.equal(layout.selectionEnabled,true);assert.equal(layout.isRealListing,true);
+  assert.equal(layout.chosen,null);assert.deepEqual(layout.availableData.spotStatus,{A:true,B:true,C:true,D:true});
+  layout.onChoose(3);h.render();
+  assert.equal(hasModal(h),false,'A complete guest chooses on the driveway without a second spot dialog');
+  assert.equal(inlineLayout(h).props.chosen,3);assert.equal(guestForms(h).length,0);assert.equal(h.pay().props.disabled,false);
+  h.pay().props.onClick();const payment=h.find(node=>node.type===h.values.PaymentModal).props;
+  assert.equal(payment.chosenSpot,3);assert.equal(payment.selectedVehicleId,'guest-checkout');assert.equal(payment.guest.email,'guest@example.invalid');
+  assert.equal(payment.hours,2);assert.equal(payment.startHour,9.25);assert.equal(payment.endHour,11.25);assert.equal(localCalendarDate(payment.date),'2030-10-20');
+  assert.equal(payment.pricingQuote.totalCents,2760);assert.equal(payment.guest.vehicle.licensePlate,'GUEST 12');
+ }finally{h.stop();}
+});
+
+test('manual inline callbacks cannot bypass missing or invalid guest details',async()=>{
+ const h=detailHarness();try{
+  await h.flush();assert.equal(inlineLayout(h).props.selectionEnabled,false);inlineLayout(h).props.onChoose(1);h.render();
+  assert.equal(inlineLayout(h).props.chosen,null);assert.equal(hasModal(h),false);
+  await enterGuest(h);
+  for(const value of [emptyGuestCheckout(),{...guestDetails(),acceptTerms:false},{...guestDetails(),email:'bad'},
+   {...guestDetails(),vehicle:{...guestDetails().vehicle,licensePlate:''}}]){
+   guestFields(h).props.onChange(value);h.render();const layout=inlineLayout(h).props;
+   assert.equal(layout.selectionEnabled,false);layout.onChoose(2);h.render();
+   assert.equal(inlineLayout(h).props.chosen,null);assert.equal(hasModal(h),false);assert.equal(guestForms(h).length,1);
+   h.pay().props.onClick();assert.equal(walk(h.render()).some(node=>node.type===h.values.PaymentModal),false);
+  }
+ }finally{h.stop();}
+});
+
+test('valid guest inline selection still blocks private and held physical bays',async()=>{
+ const data={...open(4),spotStatus:{A:true,B:true,C:false,D:true},spotState:{C:'held'}};
+ const h=detailHarness({flags:[false,true,true,true],fetcher:async()=>({ok:true,json:async()=>data})});try{
+  await enterGuest(h);completeGuest(h);
+  for(const index of [0,2]){inlineLayout(h).props.onChoose(index);h.render();assert.equal(inlineLayout(h).props.chosen,null);assert.equal(h.pay().props.disabled,true);}
+  inlineLayout(h).props.onChoose(3);h.render();assert.equal(inlineLayout(h).props.chosen,3);assert.equal(hasModal(h),false);
+  h.pay().props.onClick();assert.equal(h.find(node=>node.type===h.values.PaymentModal).props.chosenSpot,3);
  }finally{h.stop();}
 });
 

@@ -104,3 +104,61 @@ test('public flag layout remains read-only, illustrative and isolated from booki
   assert.deepEqual([...new Set(Object.values(built.metafile.outputs).flatMap(output => output.imports).filter(item => item.external).map(item => item.path))], ['react']);
   dom.window.close();
 });
+
+const verified = count => ({available:true,hostScheduleOpen:true,spotStatus:Object.fromEntries(Array.from({length:count},(_,i)=>[String.fromCharCode(65+i),true]))});
+const renderChoice = props => new JSDOM(renderToStaticMarkup(React.createElement(Layout,{interactive:true,isRealListing:true,selectionEnabled:true,onChoose:()=>{},...props})));
+const walk = node => !node || typeof node !== 'object' ? [] : [node,...React.Children.toArray(node.props?.children).flatMap(walk)];
+
+test('selectable artwork has native keyboard buttons outside its decorative image for one through eight physical bays',()=>{
+ for(let count=1;count<=8;count++){
+  const dom=renderChoice({listing:{spaces:count},availableData:verified(count)}),doc=dom.window.document;
+  assert.equal(doc.querySelector('section').getAttribute('aria-label'),'Choose your parking spot');assert.equal(doc.querySelector('h3'),null);
+  assert.equal(doc.querySelector('svg').getAttribute('aria-hidden'),'true');assert.equal(doc.querySelector('svg button,svg [role="button"]'),null);
+  const bays=[...doc.querySelectorAll('.ps-listing-layout-spot')];assert.equal(bays.length,count);assert.equal(doc.querySelectorAll('.ps-listing-layout-option').length,count);
+  bays.forEach((button,i)=>{
+   assert.equal(button.tagName,'BUTTON');assert.equal(button.type,'button');assert.equal(button.disabled,false);assert.equal(button.tabIndex,0);assert.equal(button.getAttribute('aria-pressed'),'false');
+   assert.equal(button.getAttribute('aria-label'),`Spot ${String.fromCharCode(65+i)} — Available`);
+   const l=parseFloat(button.style.left),t=parseFloat(button.style.top),w=parseFloat(button.style.width),h=parseFloat(button.style.height);
+   assert.ok(l>=270/1065*100-.001&&t>=268/1477*100-.001);assert.ok(l+w<=794/1065*100+.001&&t+h<=1138/1477*100+.001);
+  });dom.window.close();
+ }
+});
+
+test('private, held, booked, unverified and globally disabled bays also guard their callbacks',()=>{
+ const calls=[],listing={spots:[true,false,true,true].map(forRent=>({forRent}))},data={...verified(4),spotStatus:{A:true,B:true,C:false,D:false},spotState:{C:'held',D:'booked'}};
+ const props={listing,interactive:true,isRealListing:true,selectionEnabled:true,availableData:data,onChoose:i=>calls.push(i)};
+ const dom=renderChoice(props),doc=dom.window.document;
+ assert.deepEqual([...doc.querySelectorAll('.ps-listing-layout-spot > span')].map(el=>el.textContent),['Available','Private','Checkout in progress','Already booked']);
+ assert.deepEqual([...doc.querySelectorAll('.ps-listing-layout-spot')].map(el=>el.disabled),[false,true,true,true]);dom.window.close();
+ walk(Layout(props)).filter(n=>n.type==='button').forEach(n=>n.props.onClick());assert.deepEqual(calls,[0,0]);
+ for(const override of [{availableData:null},{availableData:{}},{availableData:{available:true}},{availableData:{...verified(4),hostScheduleOpen:false}},{selectionEnabled:false},{onChoose:null}]){
+  const blocked={...props,...override},before=calls.length,markup=renderChoice(blocked);
+  assert.ok([...markup.window.document.querySelectorAll('button')].every(b=>b.disabled));walk(Layout(blocked)).filter(n=>n.type==='button').forEach(n=>n.props.onClick());assert.equal(calls.length,before);markup.window.close();
+ }
+});
+
+test('late physical labels keep their indexes and a stale selected bay loses its highlight',()=>{
+ const calls=[],listing={spaces:5,spots:[false,true,false,true,true,false,true,true].map(forRent=>({forRent}))};
+ const props={listing,interactive:true,isRealListing:true,selectionEnabled:true,availableData:verified(8),onChoose:i=>calls.push(i)};
+ const buttons=walk(Layout(props)).filter(n=>n.type==='button'&&n.props.className.startsWith('ps-listing-layout-spot'));
+ buttons[0].props.onClick();buttons[4].props.onClick();buttons[7].props.onClick();assert.deepEqual(calls,[4,7]);
+ const selected=renderChoice({...props,chosen:7});assert.equal(selected.window.document.querySelectorAll('button[aria-pressed="true"]').length,2);selected.window.close();
+ for(const availableData of [null,{...verified(8),spotStatus:{H:false},spotState:{H:'booked'}}]){
+  const stale=renderChoice({...props,chosen:7,availableData});assert.equal(stale.window.document.querySelectorAll('.is-selected,button[aria-pressed="true"]').length,0);assert.equal(stale.window.document.querySelectorAll('.ps-listing-layout-spot')[7].disabled,true);stale.window.close();
+ }
+});
+
+test('actual React controls select through either surface without changing Host flags or claiming a reservation',async()=>{
+ const {createRoot}=await import('react-dom/client'),{act}=React,dom=new JSDOM('<div id="fixture"></div>',{url:'https://fixture.invalid'});
+ const prior={window:globalThis.window,document:globalThis.document,act:globalThis.IS_REACT_ACT_ENVIRONMENT};globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+ const root=createRoot(dom.window.document.getElementById('fixture')),listing={spots:[true,true,false,true].map(forRent=>({forRent}))},before=structuredClone(listing),calls=[];
+ const props={listing,interactive:true,isRealListing:true,selectionEnabled:true,availableData:verified(4),onChoose:i=>calls.push(i)};
+ const update=async extra=>{await act(async()=>root.render(React.createElement(Layout,{...props,...extra})));};
+ try{
+  await update();const doc=dom.window.document,bay=doc.querySelectorAll('.ps-listing-layout-spot')[1];bay.focus();assert.equal(doc.activeElement,bay);
+  await act(async()=>bay.click());await act(async()=>doc.querySelectorAll('.ps-listing-layout-option')[3].click());await act(async()=>doc.querySelectorAll('.ps-listing-layout-spot')[2].click());assert.deepEqual(calls,[1,3]);
+  await update({chosen:3});assert.equal(doc.querySelectorAll('button[aria-pressed="true"]').length,2);
+  await update({chosen:3,availableData:null,selectionNotice:'Checking your updated parking time…'});assert.equal(doc.querySelectorAll('button[aria-pressed="true"]').length,0);assert.ok([...doc.querySelectorAll('button')].every(b=>b.disabled));assert.match(doc.querySelector('[role="status"]').textContent,/Checking your updated parking time/);
+  assert.deepEqual(listing,before);assert.doesNotMatch(doc.body.textContent,/reserved|booking confirmed|for rent/i);
+ }finally{await act(async()=>root.unmount());globalThis.window=prior.window;globalThis.document=prior.document;globalThis.IS_REACT_ACT_ENVIRONMENT=prior.act;dom.window.close();}
+});

@@ -1,6 +1,7 @@
 import React from 'react';
 import {listingTariff} from '../lib/listingPricing.js';
 import {getListingSpotLayout} from '../lib/listingSpotLayout.js';
+import {canChooseListingSpot, listingSpotStatusText} from '../lib/spotAvailability.js';
 
 const RATES = [
   ['hourly', 'Hourly', 'hour'],
@@ -29,9 +30,9 @@ export function ListingRatesOverview({listing}) {
   </section>;
 }
 
-// This is a read-only presentation of public Host flags and permanent spot
-// indexes. It never implies current availability or supplies checkout choices.
-export function ListingParkingLayoutOverview({listing}) {
+// The overview stays read-only unless the booking panel explicitly supplies
+// its current availability and controlled choice. Physical indexes never change.
+export function ListingParkingLayoutOverview({listing, interactive = false, chosen = null, onChoose, availableData = null, isRealListing = false, selectionEnabled = false, selectionNotice = ''}) {
   const layout = getListingSpotLayout(listing);
   const columns = layout.length === 1 ? 1 : 2;
   const rows = Math.max(1, Math.ceil(layout.length / columns));
@@ -39,10 +40,35 @@ export function ListingParkingLayoutOverview({listing}) {
   const bayWidth = (pavedWidth - gap * (columns - 1)) / columns;
   const bayHeight = (pavedHeight - gap * (rows - 1)) / rows;
   const summary = layout.map(spot => `Spot ${spot.label}: ${spot.forRent ? 'offered for rent' : 'private'}`).join('; ');
-  return <section className="ps-listing-overview-layout" aria-label="Host parking layout">
-    <h3>Parking layout</h3>
+  const choices = layout.map((spot, index) => {
+    const available = canChooseListingSpot({isRealListing, hostRentable: spot.forRent, availableData, label: spot.label});
+    const selected = chosen === index && available;
+    const enabled = selectionEnabled && available && typeof onChoose === 'function';
+    const status = !spot.forRent ? 'Private' : selected ? 'Selected' : listingSpotStatusText({
+      isAvailable: available, hostEnabled: spot.forRent, isRealListing, availableData, label: spot.label,
+    });
+    return {spot, index, selected, enabled, status, select: () => { if (enabled) onChoose(index); }};
+  });
+  return <section className={`ps-listing-overview-layout${interactive ? ' is-selectable' : ''}`} aria-label={interactive ? 'Choose your parking spot' : 'Host parking layout'}>
+    {!interactive && <h3>Parking layout</h3>}
+    {interactive && <p className="ps-listing-layout-instruction">Tap an available spot on the driveway or use the buttons below.</p>}
+    {interactive && selectionNotice && <p className="ps-listing-layout-notice" role="status">{selectionNotice}</p>}
     {layout.length ? <>
-      <svg className="ps-listing-layout-art" viewBox="0 0 1065 1477" role="img"
+      {interactive ? <div className="ps-listing-layout-selector">
+        <svg className="ps-listing-layout-art" viewBox="0 0 1065 1477" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+          <image href="/driveway-template.png" x="0" y="0" width="1065" height="1477"/>
+        </svg>
+        <div className="ps-listing-layout-tap-targets" role="group" aria-label="Driveway parking spots">
+          {choices.map(({spot, index, selected, enabled, status, select}) => <button
+            key={spot.label} type="button" disabled={!enabled} onClick={select}
+            className={`ps-listing-layout-spot${spot.forRent ? ' is-offered' : ' is-private'}${selected ? ' is-selected' : ''}`}
+            aria-label={`Spot ${spot.label} — ${status}`} aria-pressed={selected}
+            style={{left: `${(left + index % columns * (bayWidth + gap)) / 1065 * 100}%`, top: `${(top + Math.floor(index / columns) * (bayHeight + gap)) / 1477 * 100}%`, width: `${bayWidth / 1065 * 100}%`, height: `${bayHeight / 1477 * 100}%`}}>
+            <strong>Spot {spot.label}{selected && <span aria-hidden="true"> ✓</span>}</strong>
+            <span>{status}</span>
+          </button>)}
+        </div>
+      </div> : <svg className="ps-listing-layout-art" viewBox="0 0 1065 1477" role="img"
         aria-label={`Illustrated parking layout. ${summary}`} preserveAspectRatio="xMidYMid meet">
         <title>Illustrated Host parking layout</title>
         <image href="/driveway-template.png" x="0" y="0" width="1065" height="1477"/>
@@ -56,11 +82,16 @@ export function ListingParkingLayoutOverview({listing}) {
             <text x={middle} y={y + bayHeight - Math.min(26, bayHeight * .14)} textAnchor="middle" fill="#0E1B2E" fontWeight="700" fontSize={rows > 2 ? 26 : 29}>{spot.forRent ? 'FOR RENT' : 'PRIVATE'}</text>
           </g>;
         })}
-      </svg>
-      <ul className="ps-listing-layout-key">{layout.map(spot => <li key={spot.label} className={spot.forRent ? 'is-offered' : 'is-private'}>
+      </svg>}
+      {interactive ? <ul className="ps-listing-layout-key is-selectable">{choices.map(({spot, selected, enabled, status, select}) => <li key={spot.label}>
+        <button type="button" disabled={!enabled} onClick={select} aria-pressed={selected}
+          className={`ps-listing-layout-option${spot.forRent ? ' is-offered' : ' is-private'}${selected ? ' is-selected' : ''}`} aria-label={`Choose Spot ${spot.label} — ${status}`}>
+          <strong>Spot {spot.label}{selected && <span aria-hidden="true"> ✓</span>}</strong><span>{status}</span>
+        </button>
+      </li>)}</ul> : <ul className="ps-listing-layout-key">{layout.map(spot => <li key={spot.label} className={spot.forRent ? 'is-offered' : 'is-private'}>
         <strong>Spot {spot.label}</strong><span>{spot.forRent ? 'Offered for rent' : 'Private'}</span>
-      </li>)}</ul>
-      <p>Illustrated positions based on the Host’s configured spots. Use the booking controls to check availability for your time.</p>
+      </li>)}</ul>}
+      <p>{interactive ? 'Illustrated positions based on the Host’s configured spots. Availability is checked for your selected time and confirmed again at checkout.' : 'Illustrated positions based on the Host’s configured spots. Use the booking controls to check availability for your time.'}</p>
     </> : <p>No parking spots are configured for this listing.</p>}
   </section>;
 }

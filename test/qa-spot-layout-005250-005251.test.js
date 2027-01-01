@@ -73,6 +73,7 @@ function detailHarness({count=4,flags,fetcher,bookability='ready',clock,searchPe
 const switchMode=(h,mode)=>h.find(node=>node.type==='button'&&node.props.children===(mode==='now'?'⚡ Book Now':'📅 Schedule for Later')).props.onClick();
 const assertBay=(h,label)=>assert.match(renderToStaticMarkup(h.render()),new RegExp('Spot '+label));
 const hasPayment=h=>walk(h.render()).some(node=>node.type===h.values.PaymentModal);
+const inlineLayout=h=>h.find(node=>node.type===h.values.ListingParkingLayoutOverview);
 
 for(const c of [{day:[2027,2,14],start:1,end:4,hours:2,gap:2.5},{day:[2027,10,7],start:0,end:3,hours:4,gap:1.5}])test(`BUG-005823 actual schedule picker and Review & pay use ${c.hours} elapsed hours across the clock change`,async()=>{
  const h=detailHarness({fetcher:async()=>({ok:true,json:async()=>open(4)})});
@@ -132,7 +133,14 @@ test('browse detail puts booking after the photo and rates, before the longer pa
   }
   const booking=h.find(node=>node.type==='aside'&&node.props['aria-label']==='Book this parking space');
   const details=h.find(node=>node.type==='section'&&node.props['aria-label']==='Parking space details');
-  assert.equal(walk(details).find(node=>node.type===h.values.ListingParkingLayoutOverview)?.props.listing,h.props.listing);
+  const layout=walk(booking).find(node=>node.type===h.values.ListingParkingLayoutOverview);
+  assert.equal(layout?.props.listing,h.props.listing);assert.equal(layout.props.interactive,true);
+  assert.equal(walk(details).some(node=>node.type===h.values.ListingParkingLayoutOverview),false,'Lower details do not repeat the booking grid');
+  assert.equal(walk(h.render()).filter(node=>node.type===h.values.ListingParkingLayoutOverview).length,1);
+  const bookingNodes=walk(booking);
+  const nodeText=node=>React.Children.toArray(node?.props?.children).map(child=>typeof child==='object'?nodeText(child):String(child)).join('');
+  assert.ok(bookingNodes.findIndex(node=>node.type==='h3'&&nodeText(node).includes('Choose your spot'))<bookingNodes.findIndex(node=>node.type===h.values.ListingParkingLayoutOverview));
+  assert.ok(bookingNodes.findIndex(node=>node.type===h.values.ListingParkingLayoutOverview)<bookingNodes.findIndex(node=>node.type==='h3'&&nodeText(node).includes('Review and pay')));
   const page=walk(h.render());
   const position=label=>page.findIndex(node=>node.props?.['aria-label']===label);
   assert.ok(position('Parking listing overview')<position('Book this parking space'),'Short listing overview precedes booking in document order');
@@ -180,6 +188,72 @@ test('opening a listing starts at its heading while duration edits preserve the 
   h.render({listing:{...h.props.listing,id:'db-8',title:'Another driveway'}});await h.flush();
   assert.deepEqual(h.scrolls,[{top:0,left:0,behavior:'auto'},{top:0,left:0,behavior:'auto'}]);
   assert.deepEqual(focusCalls,[{preventScroll:true}]);
+ }finally{h.stop();}
+});
+
+test('a signed-in Driver chooses the illustrated bay inline with the searched two-hour stay and primary vehicle',async()=>{
+ const period={arrival:'2030-10-20T09:15',departure:'2030-10-20T11:15'};
+ const h=detailHarness({initialSpotPickerOpen:false,searchPeriod:period,fetcher:async()=>({ok:true,json:async()=>open(4)})});try{
+  await h.flush();const layout=inlineLayout(h).props;
+  assert.equal(layout.interactive,true);assert.equal(layout.selectionEnabled,true);assert.equal(layout.isRealListing,true);
+  layout.onChoose(3);h.render();assert.equal(inlineLayout(h).props.chosen,3);
+  assert.equal(walk(h.render()).some(node=>node.type===h.values.Modal),false,'A complete saved vehicle does not need a second spot dialog');
+  assert.equal(h.pay().props.disabled,false);h.pay().props.onClick();
+  const payment=h.find(node=>node.type===h.values.PaymentModal).props;
+  assert.equal(payment.chosenSpot,3);assert.equal(payment.selectedVehicleId,'primary');assert.equal(payment.hours,2);
+  assert.equal(payment.startHour,9.25);assert.equal(payment.endHour,11.25);assert.equal(localCalendarDate(payment.date),'2030-10-20');
+  assert.equal(payment.pricingQuote.totalCents,2760);
+ }finally{h.stop();}
+});
+
+test('inline callbacks retain permanent labels and cannot select private or held bays',async()=>{
+ const flags=[false,true,true,true,false,true,true,true],data=open(8);
+ data.spotStatus.C=false;data.spotState={C:'held'};
+ const h=detailHarness({count:8,flags,initialSpotPickerOpen:false,fetcher:async()=>({ok:true,json:async()=>data})});try{
+  await h.flush();
+  for(const index of [0,2,4]){inlineLayout(h).props.onChoose(index);h.render();assert.equal(inlineLayout(h).props.chosen,null);assert.equal(h.pay().props.disabled,true);}
+  inlineLayout(h).props.onChoose(7);h.render();assert.equal(inlineLayout(h).props.chosen,7);assert.equal(h.pay().props.disabled,false);
+  h.pay().props.onClick();assert.equal(h.find(node=>node.type===h.values.PaymentModal).props.chosenSpot,7);
+ }finally{h.stop();}
+});
+
+for(const status of ['checking','not_ready','unknown','paused'])test(`inline grid cannot bypass ${status} booking readiness through a manual callback`,async()=>{
+ const h=detailHarness({initialSpotPickerOpen:false,bookability:status,fetcher:async()=>({ok:true,json:async()=>open(4)})});try{
+  await h.flush();const layout=inlineLayout(h).props;assert.equal(layout.selectionEnabled,false);layout.onChoose(0);h.render();
+  assert.equal(inlineLayout(h).props.chosen,null);assert.equal(h.pay().props.disabled,true);h.pay().props.onClick();assert.equal(hasPayment(h),false);
+  assert.equal(walk(h.render()).some(node=>node.type===h.values.Modal),false);
+ }finally{h.stop();}
+});
+
+test('inline grid does not trust the previous availability window or retain a held-bay highlight',async()=>{
+ const pending=[];
+ const h=detailHarness({initialSpotPickerOpen:false,fetcher:url=>new Promise(resolve=>pending.push({url,resolve}))});try{
+  assert.equal(inlineLayout(h).props.availableData,null);inlineLayout(h).props.onChoose(1);h.render();assert.equal(inlineLayout(h).props.chosen,null);
+  for(const request of pending)request.resolve({ok:true,json:async()=>open(4)});await h.flush();
+  inlineLayout(h).props.onChoose(1);h.render();assert.equal(inlineLayout(h).props.chosen,1);
+  h.find(node=>node.type==='button'&&node.props.children==='2 hr').props.onClick();h.render();
+  assert.equal(inlineLayout(h).props.availableData,null);assert.equal(inlineLayout(h).props.chosen,null);
+  inlineLayout(h).props.onChoose(3);h.render();assert.equal(inlineLayout(h).props.chosen,null);assert.equal(h.pay().props.disabled,true);
+  const data=open(4);data.spotStatus.B=false;data.spotState={B:'held'};
+  pending.at(-1).resolve({ok:true,json:async()=>data});await h.flush();
+  assert.equal(inlineLayout(h).props.chosen,null,'A retained bay that is now held cannot be drawn as selected');
+  inlineLayout(h).props.onChoose(1);h.render();assert.equal(inlineLayout(h).props.chosen,null);assert.equal(h.pay().props.disabled,true);
+  inlineLayout(h).props.onChoose(3);h.render();assert.equal(inlineLayout(h).props.chosen,3);assert.equal(h.pay().props.disabled,false);
+  h.pay().props.onClick();const payment=h.find(node=>node.type===h.values.PaymentModal).props;assert.equal(payment.chosenSpot,3);assert.equal(payment.hours,2);
+ }finally{h.stop();}
+});
+
+test('inline selection opens existing vehicle recovery when a signed-in Driver has no complete vehicle',async()=>{
+ const h=detailHarness({initialSpotPickerOpen:false,fetcher:async()=>({ok:true,json:async()=>open(4)})});try{
+  h.render({user:{id:'driver-no-vehicle',role:'driver'},onVehicleUpdated:vehicle=>h.render({user:{...h.props.user,...vehicle}})});await h.flush();
+  inlineLayout(h).props.onChoose(2);h.render();assert.equal(inlineLayout(h).props.chosen,2);assert.equal(h.pay().props.disabled,true);
+  const modal=h.find(node=>node.type===h.values.Modal&&node.props.title.startsWith('Choose your spot'));
+  assert.equal(modal.props.nativeModal,true);const editor=h.find(node=>node.type===h.values.BookingVehicleForm);
+  editor.props.onSaved({vehicleMake:'Honda',vehicleModel:'Civic',vehicleColour:'Blue',licensePlate:'INLINE QA'});h.render();
+  assert.equal(inlineLayout(h).props.chosen,2);assert.equal(h.pay().props.disabled,false);
+  h.find(node=>node.type===h.values.Btn&&node.props.children==='Confirm Spot C').props.onClick();h.render();
+  assert.equal(walk(h.render()).some(node=>node.type===h.values.Modal),false);h.pay().props.onClick();
+  const payment=h.find(node=>node.type===h.values.PaymentModal).props;assert.equal(payment.chosenSpot,2);assert.equal(payment.selectedVehicleId,'primary');assert.equal(payment.user.licensePlate,'INLINE QA');
  }finally{h.stop();}
 });
 
