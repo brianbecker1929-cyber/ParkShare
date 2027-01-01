@@ -3,25 +3,6 @@ import {HOST_DEMO_LISTINGS, HOST_DEMO_RATE_LABELS} from '../lib/hostDemoListings
 
 const cad = value => new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD', maximumFractionDigits: 0}).format(value);
 
-function DemoListingImage({src, alt, className = '', loading}) {
-  if (src !== '/driveway-template.png') return <img className={className} src={src} alt={alt} loading={loading} />;
-
-  return <div className={`${className} ps-host-demo-driveway`} role="img"
-    aria-label={`${alt}. Illustrative four-space layout: Spots A, B and D are private; Spot C is for rent.`}>
-    <div className="ps-host-demo-driveway-scene">
-      <img src={src} alt="" loading={loading} />
-      <div className="ps-host-demo-driveway-grid" aria-hidden="true">
-        {['A', 'B', 'C', 'D'].map(letter => <div key={letter}
-          className={`ps-host-demo-driveway-spot${letter === 'C' ? ' is-for-rent' : ''}`}>
-          <strong>Spot {letter}</strong>
-          <span className="ps-host-demo-driveway-symbol">{letter === 'C' ? '🚗' : '×'}</span>
-          <span className="ps-host-demo-driveway-status">{letter === 'C' ? 'FOR RENT' : 'PRIVATE'}</span>
-        </div>)}
-      </div>
-    </div>
-  </div>;
-}
-
 function ExampleRates({listing}) {
   return <div className="ps-host-demo-prices">
     <p>Illustrative Host prices · CAD</p>
@@ -99,7 +80,7 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
       <img src="/icons/icon-192x192.png" width="40" height="40" alt="" />
       <div>
         <strong>Demo—unavailable to book</strong>
-        <p>These are example listings with illustrative prices and locations, not real parking spaces.</p>
+        <p>This is an example listing with illustrative prices and location, not a real parking space.</p>
       </div>
       <button type="button" className="ps-host-demo-back" onClick={onClose}>Back to available parking</button>
     </div>
@@ -118,7 +99,7 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
       <div className="ps-host-demo-detail-grid">
         <div>
           <div className="ps-host-demo-gallery">
-            {opened.photos.map((src, index) => <DemoListingImage key={src} src={src} alt={index === 0 ? opened.photoAlt : src.endsWith('.png') ? 'Example driveway layout' : 'Example driveway photograph'} />)}
+            {opened.photos.map((src, index) => <img key={src} src={src} alt={index === 0 ? opened.photoAlt : 'Example driveway photograph'} />)}
           </div>
           <h3>About this example</h3>
           <p>{opened.description}</p>
@@ -135,7 +116,7 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
         </aside>
       </div>
     </div> : <div className="ps-host-demo-explore">
-      <div ref={mapContainer} className="ps-host-demo-map" aria-label="Demo map with illustrative locations">
+      <div ref={mapContainer} className="ps-host-demo-map" aria-label="Demo map with an illustrative location">
         <MapComponent
           demoMode
           listings={HOST_DEMO_LISTINGS}
@@ -143,11 +124,11 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
           onSelect={listing => setSelectedId(HOST_DEMO_LISTINGS.some(example => example.id === listing?.id) ? listing.id : null)}
           onViewListing={listing => viewExample(listing)}
         />
-        <span className="ps-host-demo-map-label">Illustrative locations · no real parking availability</span>
+        <span className="ps-host-demo-map-label">Illustrative location · no real parking availability</span>
       </div>
-      <div className="ps-host-demo-cards" aria-label="Example driveway listings">
+      <div className="ps-host-demo-cards" aria-label="Example driveway listing">
         {HOST_DEMO_LISTINGS.map(listing => <article key={listing.id} className={`ps-host-demo-card${selectedId === listing.id ? ' is-selected' : ''}`}>
-          <DemoListingImage className={`ps-host-demo-card-photo${listing.img.endsWith('.png') ? ' is-diagram' : ''}`} src={listing.img} alt={listing.photoAlt} loading="lazy" />
+          <img className="ps-host-demo-card-photo" src={listing.img} alt={listing.photoAlt} loading="lazy" />
           <div className="ps-host-demo-card-copy">
             <span className="ps-host-demo-badge">Example listing · unavailable to book</span>
             <h2>{listing.title}</h2>
