@@ -83,7 +83,7 @@ test('every example offers all four illustrative CAD rates compatible with the e
 
 test('the standalone demo graph has no application, authentication or payment provider dependency', () => {
   const inputs = Object.keys(built.metafile.inputs).join('\n');
-  assert.doesNotMatch(inputs, /(?:src\/App\.jsx|supabaseClient|GuestBookingPage|_guest-booking|_booking-actor|api\/_lib\.js)/);
+  assert.doesNotMatch(inputs, /(?:src\/App\.jsx|supabaseClient|GuestBookingPage|DrivewayPlanner|drivewayAerial|_guest-booking|_booking-actor|api\/_lib\.js)/);
   const externals = Object.values(built.metafile.outputs).flatMap(output => output.imports).filter(item => item.external).map(item => item.path);
   assert.deepEqual([...new Set(externals)], ['react']);
 });
@@ -93,6 +93,13 @@ test('overview labels the map and every sample as examples and shows the four ra
   assert.match(document.body.textContent, /not real parking spaces/);
   assert.equal(document.querySelectorAll('article').length, 2);
   assert.equal(document.querySelectorAll('.ps-host-demo-badge').length, 2);
+  const sampleGrid = document.querySelector('article .ps-demo-driveway-grid');
+  assert.ok(sampleGrid);
+  assert.equal(sampleGrid.getAttribute('role'), 'img');
+  assert.match(computeAccessibleName(sampleGrid), /four parking spots.*unavailable to book/);
+  assert.deepEqual([...sampleGrid.querySelectorAll('[data-example-spot]')].map(element => element.dataset.exampleSpot), ['A', 'B', 'C', 'D']);
+  assert.equal(sampleGrid.querySelectorAll('.is-rentable').length, HOST_DEMO_LISTINGS[1].spaces);
+  assert.equal(sampleGrid.querySelectorAll('button, a, input, [tabindex]').length, 0);
   for (const card of document.querySelectorAll('article')) {
     assert.match(card.textContent, /Example listing · unavailable to book/);
     assert.match(card.textContent, /Illustrative Host prices · CAD/);
@@ -112,7 +119,11 @@ test('a sample card opens read-only details and returns keyboard focus to its Vi
   assert.equal(document.activeElement, document.querySelector('.ps-host-demo-detail h2'));
   assert.match(document.body.textContent, /This example cannot be reserved or paid for/);
   assert.match(document.body.textContent, /does not identify a real driveway for rent/);
-  assert.equal(document.querySelectorAll('.ps-host-demo-gallery img').length, 2);
+  assert.equal(document.querySelectorAll('.ps-host-demo-gallery > img').length, 1);
+  const diagram = document.querySelector('.ps-host-demo-gallery > .ps-demo-driveway-grid');
+  assert.ok(diagram);
+  assert.equal(diagram.querySelectorAll('[data-example-spot]').length, 4);
+  assert.equal(diagram.querySelectorAll('.is-rentable').length, HOST_DEMO_LISTINGS[1].spaces);
   assert.deepEqual([...document.querySelectorAll('dt')].map(element => element.textContent), ['Hourly', 'Daily', 'Weekly', 'Monthly']);
   assert.equal(document.querySelector('form,input,a'), null);
   assert.ok([...document.querySelectorAll('button')].every(element => !/^(?:Book|Pay|Reserve|Sign in|Continue as guest|Preview route|Confirm)/i.test(computeAccessibleName(element))));
@@ -136,6 +147,17 @@ test('map and card selections stay synchronized and map View example opens the s
   assert.equal(document.activeElement, buttons('View example')[1]);
   await h.invoke(() => h.map().onSelect(null));
   assert.equal(h.map().selected, null);
+}));
+
+test('the house-photo example also shows its four-position grid with two illustrative rentable spaces', () => withDemo(async h => {
+  await h.click(buttons('View example')[0]);
+  const gallery = document.querySelector('.ps-host-demo-gallery');
+  assert.equal(gallery.querySelectorAll(':scope > img').length, 1, 'The real house photograph remains separate.');
+  const diagram = gallery.querySelector('.ps-demo-driveway-grid');
+  assert.equal(diagram.querySelectorAll('[data-example-spot]').length, 4);
+  assert.equal(diagram.querySelectorAll('.is-rentable').length, HOST_DEMO_LISTINGS[0].spaces);
+  assert.match(computeAccessibleName(diagram), /Spot A: private.*Spot B: private.*Spot C: for rent in this example.*Spot D: for rent in this example/);
+  assert.match(document.body.textContent, /2 example parking spots offered for rent/);
 }));
 
 test('unexpected real listing IDs cannot enter the isolated sample detail', () => withDemo(async h => {

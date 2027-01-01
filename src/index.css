@@ -9922,3 +9922,14 @@ div:has(> button[aria-label="ParkShare help"])
 .ps-listing-host-row > button { min-height: 44px; white-space: nowrap; }
 .ps-booking-length-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
 .ps-booking-length-options > button { width: 100%; min-width: 0; white-space: nowrap; }
+
+/* Driver listing overview: open details first, then explicitly choose a spot. */
+.ps-listing-detail-page { width:100%; max-width:1180px; margin:0 auto; padding:24px; box-sizing:border-box; }
+.ps-listing-detail-columns { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(320px,.9fr); gap:24px; align-items:start; }
+.ps-listing-detail-overview, .ps-listing-detail-booking { min-width:0; }
+.ps-listing-detail-heading:focus-visible { outline:3px solid #356A9B; outline-offset:4px; }
+.ps-listing-detail-page > button { min-height:44px; }
+@media (max-width:899px) {
+  .ps-listing-detail-page { padding:18px 14px; }
+  .ps-listing-detail-columns { grid-template-columns:minmax(0,1fr); gap:10px; }
+}

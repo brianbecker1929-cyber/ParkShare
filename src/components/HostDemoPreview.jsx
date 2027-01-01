@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {HOST_DEMO_LISTINGS, HOST_DEMO_RATE_LABELS} from '../lib/hostDemoListings.js';
+import DemoDrivewayGrid from './DemoDrivewayGrid.jsx';
 
 const cad = value => new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD', maximumFractionDigits: 0}).format(value);
 
@@ -99,13 +100,15 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
       <div className="ps-host-demo-detail-grid">
         <div>
           <div className="ps-host-demo-gallery">
-            {opened.photos.map((src, index) => <img key={src} src={src} alt={index === 0 ? opened.photoAlt : src.endsWith('.png') ? 'Example driveway layout' : 'Example driveway photograph'} />)}
+            {opened.photos.map((src, index) => src === '/driveway-template.png'
+              ? <DemoDrivewayGrid key={src} rentableCount={opened.spaces}/>
+              : <img key={src} src={src} alt={index === 0 ? opened.photoAlt : 'Example driveway photograph'} />)}
           </div>
           <h3>About this example</h3>
           <p>{opened.description}</p>
           <ul className="ps-host-demo-features">{opened.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
           <h3>Parking details</h3>
-          <p>{opened.spaces} example parking {opened.spaces === 1 ? 'spot' : 'spots'} · Host-set availability</p>
+          <p>{opened.spaces} example parking {opened.spaces === 1 ? 'spot' : 'spots'} offered for rent · Host-set availability</p>
           <p>{opened.accessInstructions}</p>
         </div>
         <aside className="ps-host-demo-detail-pricing" aria-label="Example booking options">
@@ -128,7 +131,9 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
       </div>
       <div className="ps-host-demo-cards" aria-label="Example driveway listings">
         {HOST_DEMO_LISTINGS.map(listing => <article key={listing.id} className={`ps-host-demo-card${selectedId === listing.id ? ' is-selected' : ''}`}>
-          <img className={`ps-host-demo-card-photo${listing.img.endsWith('.png') ? ' is-diagram' : ''}`} src={listing.img} alt={listing.photoAlt} loading="lazy" />
+          {listing.img === '/driveway-template.png'
+            ? <DemoDrivewayGrid rentableCount={listing.spaces} className="ps-host-demo-card-photo is-diagram"/>
+            : <img className="ps-host-demo-card-photo" src={listing.img} alt={listing.photoAlt} loading="lazy" />}
           <div className="ps-host-demo-card-copy">
             <span className="ps-host-demo-badge">Example listing · unavailable to book</span>
             <h2>{listing.title}</h2>

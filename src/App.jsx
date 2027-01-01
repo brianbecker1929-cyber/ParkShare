@@ -4,6 +4,7 @@ import ParkingSearchDates from "./components/ParkingSearchDates.jsx";
 import BookingPricingDetails from "./components/BookingPricingDetails.jsx";
 import GuestBookingPage from "./components/GuestBookingPage.jsx";
 import HostDemoPreview from "./components/HostDemoPreview.jsx";
+import {ListingRatesOverview, ListingParkingLayoutOverview} from "./components/ListingOverviewPanels.jsx";
 import {emptyGuestCheckout,validateGuestCheckout,guestVehiclePreview} from './lib/guestCheckout.js';
 import {bookingPricingSummary} from "./lib/bookingPricingPresentation.js";
 import {parkingSearchSelection,searchParkingQuote,compareSearchParkingTotals} from "./lib/parkingSearchPricing.js";
@@ -1832,6 +1833,11 @@ const formatHour = (h) => {
   return `${h12}:${String(minutes).padStart(2, "0")} ${period}${Number(h) >= 24 ? " (+1 day)" : ""}`;
 };
 function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRoute, onNavigateToParking, onChangeNavigationApp, onRequestSignIn, onVehicleUpdated, user, initialSpotPickerOpen = true }) {
+  const detailHeading = useRef(null);
+  useEffect(() => {
+    window.scrollTo?.({top:0,left:0,behavior:'auto'});
+    detailHeading.current?.focus({preventScroll:true});
+  }, [listing.id]);
   const [guestAvailable,setGuestAvailable]=useState(false);
   const [guestMode,setGuestMode]=useState(false);
   const [guestDraft,setGuestDraft]=useState(emptyGuestCheckout);
@@ -2139,16 +2145,17 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   </section>;
 
   return (
-    <div style={{ padding: 24, fontFamily: "'Poppins', sans-serif", maxWidth: 580, margin: "0 auto" }}>
+    <div className="ps-listing-detail-page" style={{ fontFamily: "'Poppins', sans-serif" }}>
       <button onClick={onBack} style={{ background: C.amber, border: "2px solid "+C.navy, boxShadow: "0 0 0 2px " + C.white, color: C.navy, fontSize: 12, fontWeight: 700, cursor: "pointer", marginBottom: 16, padding: "5px 13px", borderRadius: 8 }}>← Back to Listings</button>
 
+      <div className="ps-listing-detail-columns">
+      <section className="ps-listing-detail-overview" aria-label="Parking listing overview">
       <ListingPhotoGallery listing={listing} />
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
-        <h2 style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 20, margin: 0, flex: 1 }}>{listing.title}</h2>
-        <PriceTag price={listing.price} pricingTariff={listing.pricingTariff || listing.pricing_tariff} size="lg" />
+        <h2 ref={detailHeading} tabIndex={-1} className="ps-listing-detail-heading" style={{ fontFamily: "'Poppins', sans-serif", color: C.navy, fontSize: 20, margin: 0, flex: 1 }}>{listing.title}</h2>
       </div>
-      <p className="ps-listing-rate-summary">{listingRateSummary(listing)}</p>
+      <ListingRatesOverview listing={listing} />
       <p style={{ color: C.muted, fontSize: 12, marginBottom: listing.walkLabel ? 7 : 10 }}>📍 {listing.address || "Address unavailable"}{listing.walkLabel ? "" : ` · ${listing.distance}`}</p>
       {listing.walkLabel && <WalkingTimeLabel label={listing.walkLabel} className="ps-listing-detail-walk-time" />}
 
@@ -2193,6 +2200,8 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
         </div>
       )}
 
+      <ListingParkingLayoutOverview listing={listing} />
+
  {typeof listing.lat === "number" && typeof listing.lng === "number" && (
         <SpotMapBoundary fallback={null}>
           <div style={{ marginBottom: 16 }}>
@@ -2214,7 +2223,9 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
         <Btn small variant="outline" onClick={() => onMessage(listing)}>💬 Message</Btn>
       </div>
 
+      </section>
       {/* Book panel */}
+      <aside className="ps-listing-detail-booking" aria-label="Book this parking space">
       {booked ? (
         <div style={{ background: C.mossLight, border: "1px solid "+C.moss, borderRadius: 12, padding: 18, marginBottom: 20, textAlign: "center" }}>
           <div style={{ fontSize: 28, marginBottom: 6 }}>🎉</div>
@@ -2413,6 +2424,8 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
 
         </div>
       )}
+      </aside>
+      </div>
 {showCalendar && (
         <Modal title="Choose a date" onClose={() => setShowCalendar(false)}>
           <MiniCalendar selected={date} onSelect={(d) => { setDate(d); setShowCalendar(false); }} />
@@ -3417,7 +3430,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
     : null;
 
   if (hostDemoOpen && inventoryEmpty) return <HostDemoPreview MapComponent={ListingsMap} onClose={() => setHostDemoOpen(false)} onHostClick={onHostClick} />;
-  if (selectedListing) return <ListingDetail key={selectedListing.id} onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
+  if (selectedListing) return <ListingDetail key={selectedListing.id} initialSpotPickerOpen={false} onVehicleUpdated={onVehicleUpdated} listing={selectedListing} selectedEvent={selectedEvent} onBack={() => setSelected(null)} onMessage={onMessage} onPreviewRoute={onPreviewRoute} onNavigateToParking={onNavigateToParking} onChangeNavigationApp={onChangeNavigationApp} onRequestSignIn={onRequestSignIn} user={user} />;
 
   const parkingStatusIcon = <img src="/icons/icon-192x192.png" alt="" width={56} height={56} style={{ display: "block", margin: "0 auto", objectFit: "contain" }} />;
   const browseStatus = listingsLoading

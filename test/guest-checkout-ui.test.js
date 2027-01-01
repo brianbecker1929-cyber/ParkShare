@@ -39,7 +39,7 @@ function detailHarness({count=4,flags,fetcher,bookability='ready',clock,searchPe
   useRef:initial=>{const n=cursor++;return slots[n]||(slots[n]={current:initial});},
   useMemo:(fn,deps)=>{const n=cursor++,old=slots[n];if(!old||deps.some((value,i)=>value!==old.deps[i]))slots[n]={deps,value:fn()};return slots[n].value;},
   useEffect:(fn,deps)=>{const n=cursor++,old=slots[n];if(!old||deps.some((value,i)=>value!==old.deps[i])){slots[n]={deps,cleanup:old?.cleanup};effects.push(()=>{slots[n].cleanup?.();slots[n].cleanup=fn();});}}};
- for(const name of ['ListingThumb','ListingPhotoGallery','PriceTag','WalkingTimeLabel','Badge','Btn','EventDestinationSummary','SpotMapBoundary','ListingSatelliteView','RidesharePickupCard','Modal','MiniCalendar','SpotPicker','VehicleBadge','ReviewsSection','PaymentModal','BookingVehicleForm','GuestCheckoutFields'])values[name]=function Component(){return null;};
+ for(const name of ['ListingThumb','ListingPhotoGallery','ListingRatesOverview','ListingParkingLayoutOverview','PriceTag','WalkingTimeLabel','Badge','Btn','EventDestinationSummary','SpotMapBoundary','ListingSatelliteView','RidesharePickupCard','Modal','MiniCalendar','SpotPicker','VehicleBadge','ReviewsSection','PaymentModal','BookingVehicleForm','GuestCheckoutFields'])values[name]=function Component(){return null;};
  const Detail=new Function(...Object.keys(values),compiledDetail.code+';return ListingDetail;')(...Object.values(values));
  function render(changes={}){Object.assign(props,changes);let guard=0;do{dirty=false;cursor=0;tree=Detail(props);for(const fn of effects.splice(0))fn();assert.ok(++guard<15,'Effects settle');}while(dirty);return tree;}
  const find=predicate=>{const hit=walk(render()).find(predicate);assert.ok(hit,'Expected live control');return hit;};render();
@@ -64,6 +64,11 @@ test('actual guest form renders only contact, vehicle and terms fields with no p
 
 test('signed-out Driver can see guest checkout and checked availability without an auth request',async()=>{
  const h=detailHarness();try{await h.flush();
+  const overview=h.find(node=>node.props?.['aria-label']==='Parking listing overview');
+  for(const component of [h.values.ListingPhotoGallery,h.values.ListingRatesOverview,h.values.ListingParkingLayoutOverview]){
+   assert.equal(walk(overview).find(node=>node.type===component)?.props.listing,h.props.listing);
+  }
+  assert.equal(walk(h.render()).some(node=>node.type===h.values.Modal),false,'Signed-out Drivers can read the overview before choosing a spot');
   assert.ok(button(h,'Continue as guest'));
   assert.ok(h.requests.some(request=>request.url==='/api/guest-session'));
   assert.ok(h.requests.some(request=>request.url.startsWith('/api/listing-availability')));

@@ -182,6 +182,21 @@ test('destination changes cannot reuse a previous walking response for the same 
 
 const cards=h=>h.nodes().filter(n=>n.props?.['data-listing-id']);
 const selectedCards=h=>cards(h).filter(n=>n.props.className.includes('is-selected')).map(n=>n.props['data-listing-id']);
+for(const entry of ['card','map'])test(`real listing ${entry} action opens the full overview with the spot picker closed`,()=>{
+ const user={id:'driver-overview'},onRequestSignIn=()=>{},h=harness({listings:[{...near,bookingStatus:'ready'}],props:{user,onRequestSignIn}});
+ if(entry==='card'){
+  const action=h.nodes().find(node=>node.type==='button'&&node.props.children==='View parking');
+  assert.ok(action);action.props.onClick({stopPropagation(){}});
+ }else{
+  const map=h.map();map.onViewListing(map.listings[0]);
+ }
+ const detail=h.render();
+ assert.equal(detail.props.listing.id,near.id);
+ assert.equal(detail.props.initialSpotPickerOpen,false);
+ assert.equal(detail.props.user,user);assert.equal(detail.props.onRequestSignIn,onRequestSignIn);
+ assert.equal(typeof detail.props.onBack,'function');detail.props.onBack();h.render();
+ assert.equal(h.map().listings[0].id,near.id,'Back returns to the same real inventory');
+});
 test('BUG-005173: choosing a non-first pin selects its matching card despite identical titles',()=>{
   const h=harness();h.map().onSelect(far);h.render();
   assert.deepEqual(selectedCards(h),['db-2']);assert.equal(h.map().selected.id,'db-2');
