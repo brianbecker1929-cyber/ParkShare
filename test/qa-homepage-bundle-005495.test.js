@@ -13,7 +13,12 @@ test('BUG-005495 the real Vite initial graph excludes the password dictionary an
     initial.add(name); const chunk = chunks.get(name); assert.ok(chunk, name);
     chunk.imports.forEach(visit);
   }
-  for (const chunk of chunks.values()) if (chunk.isEntry) visit(chunk.fileName);
+  // Homepage visitors do not download independent review documents.
+  const homeEntry = [...chunks.values()].find(chunk => chunk.isEntry && chunk.facadeModuleId?.endsWith('/index.html'));
+  assert.ok(homeEntry, 'the actual homepage entry is present');
+  visit(homeEntry.fileName);
+  for (const chunk of chunks.values()) if (chunk.isEntry && chunk !== homeEntry)
+    assert.ok(!initial.has(chunk.fileName), 'standalone previews stay outside the homepage graph');
   const dictionaryChunks = [...chunks.values()].filter(chunk => Object.keys(chunk.modules).some(id => id.includes('/node_modules/zxcvbn/')));
   assert.equal(dictionaryChunks.length, 1, 'the same local strength estimator is still delivered');
   assert.ok(!initial.has(dictionaryChunks[0].fileName), 'a static import/preload would undo the repair');

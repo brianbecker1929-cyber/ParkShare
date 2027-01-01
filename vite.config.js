@@ -11,6 +11,7 @@ export default defineConfig({
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
         ...(process.env.VERCEL_ENV === 'production' ? {} : {
           pricingPreview: fileURLToPath(new URL('./pricing-preview.html', import.meta.url)),
+          drivewayPlanner: fileURLToPath(new URL('./driveway-planner.html', import.meta.url)),
         }),
       },
     },
