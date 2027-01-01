@@ -3094,7 +3094,7 @@ function BrowseView({ onVehicleUpdated, onMessage, onPreviewRoute, onNavigateToP
   // A direct review link stays isolated from real inventory; the empty-state
   // preview still closes as soon as real parking becomes available.
   const [hostDemoSource, setHostDemoSource] = useState(() =>
-    new URLSearchParams(window.location?.search || "").get("demo") === "driveway" ? "link" : null);
+    typeof window !== "undefined" && new URLSearchParams(window.location?.search || "").get("demo") === "driveway" ? "link" : null);
   const hostDemoOpen = hostDemoSource === "link" || (hostDemoSource === "empty" && inventoryEmpty);
   const demoEntryRef = useRef(null);
   const previousDemoOpen = useRef(false);

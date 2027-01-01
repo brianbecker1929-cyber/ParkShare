@@ -31,7 +31,7 @@ const treeNodes=root=>{
   visit(root);return result;
 };
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
-function harness({listings=[near,far],props={},route=async()=>({}),place=null,autocomplete=null,loaded=true,listingError=null,listingLoading=false,hasMore=false,location}={}){
+function harness({listings=[near,far],props={},route=async()=>({}),place=null,autocomplete=null,loaded=true,listingError=null,listingLoading=false,hasMore=false,location,browserAvailable=true}={}){
   const state=[],refs=[],effects=[],layouts=[],timers=new Map();let si=0,ri=0,ei=0,li=0,id=0,dirty=false,root,mapProps,positionSuccess,positionError;
   let refreshCount=0,loadMoreCount=0;
   const routesCalled=[];
@@ -52,7 +52,7 @@ function harness({listings=[near,far],props={},route=async()=>({}),place=null,au
     ListingsMap:Maps,HostDemoPreview:HostPreview,ListingThumb:Stub,PriceTag:Stub,WalkingTimeLabel:({label})=>React.createElement('span',null,label),ListingDetail:Stub,Btn:Stub,
     normalizeEventRow:x=>x,
     supabase:{from:()=>({select:()=>({eq:async()=>({data:[]})})})},
-    window:{location,google,getComputedStyle:column=>({overflowY:column.overflowY||'auto'})},google,navigator:{geolocation:{getCurrentPosition:(ok,fail)=>{positionSuccess=ok;positionError=fail;}}},
+    window:browserAvailable?{location,google,getComputedStyle:column=>({overflowY:column.overflowY||'auto'})}:undefined,google,navigator:{geolocation:{getCurrentPosition:(ok,fail)=>{positionSuccess=ok;positionError=fail;}}},
     setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:key=>timers.delete(key),
   };
   const {BrowseView,ParkingSearchEmptyState}=factory(deps);
@@ -387,6 +387,13 @@ test('explicit sample review remains isolated when genuine inventory arrives or 
 for(const location of [undefined,{hash:'#/parking'},{search:''},{search:'?demo=other'},{search:'?demolition=driveway'},{search:'?demo=%E0%A4%A'}])test(`only the exact demo query opens a linked sample (${JSON.stringify(location)})`,()=>{
  const h=harness({listings:[near],location});
  assert.equal(h.demo(),undefined);assert.deepEqual(h.map().listings.map(row=>row.id),[near.id]);
+});
+
+for(const [listings,expected] of [[[],/Parking spaces are coming soon/],[[near],/ps-browse-listing-card/]])test(`browse renders ${listings.length?'real inventory':'the empty state'} without a browser window`,()=>{
+ const h=harness({listings,browserAvailable:false,location:{search:'?demo=driveway'}});
+ assert.match(h.html(),expected);
+ assert.equal(h.demo(),undefined,'Server rendering must not infer a client query or open a sample');
+ assert.deepEqual(h.map().listings.map(row=>row.id),listings.map(row=>row.id));
 });
 
 test('empty loading and failed requests retain their separate states and a working retry',()=>{
