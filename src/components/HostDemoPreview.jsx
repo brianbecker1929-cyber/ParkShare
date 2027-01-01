@@ -1,6 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {HOST_DEMO_LISTINGS, HOST_DEMO_RATE_LABELS} from '../lib/hostDemoListings.js';
-import DemoDrivewayGrid from './DemoDrivewayGrid.jsx';
 
 const cad = value => new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD', maximumFractionDigits: 0}).format(value);
 
@@ -81,7 +80,7 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
       <img src="/icons/icon-192x192.png" width="40" height="40" alt="" />
       <div>
         <strong>Demo—unavailable to book</strong>
-        <p>These are example listings with illustrative prices and locations, not real parking spaces.</p>
+        <p>This is an example listing with illustrative prices and location, not a real parking space.</p>
       </div>
       <button type="button" className="ps-host-demo-back" onClick={onClose}>Back to available parking</button>
     </div>
@@ -100,9 +99,7 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
       <div className="ps-host-demo-detail-grid">
         <div>
           <div className="ps-host-demo-gallery">
-            {opened.photos.map((src, index) => src === '/driveway-template.png'
-              ? <DemoDrivewayGrid key={src} rentableCount={opened.spaces}/>
-              : <img key={src} src={src} alt={index === 0 ? opened.photoAlt : 'Example driveway photograph'} />)}
+            {opened.photos.map((src, index) => <img key={src} src={src} alt={index === 0 ? opened.photoAlt : 'Example driveway photograph'} />)}
           </div>
           <h3>About this example</h3>
           <p>{opened.description}</p>
@@ -119,7 +116,7 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
         </aside>
       </div>
     </div> : <div className="ps-host-demo-explore">
-      <div ref={mapContainer} className="ps-host-demo-map" aria-label="Demo map with illustrative locations">
+      <div ref={mapContainer} className="ps-host-demo-map" aria-label="Demo map with an illustrative location">
         <MapComponent
           demoMode
           listings={HOST_DEMO_LISTINGS}
@@ -127,13 +124,11 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
           onSelect={listing => setSelectedId(HOST_DEMO_LISTINGS.some(example => example.id === listing?.id) ? listing.id : null)}
           onViewListing={listing => viewExample(listing)}
         />
-        <span className="ps-host-demo-map-label">Illustrative locations · no real parking availability</span>
+        <span className="ps-host-demo-map-label">Illustrative location · no real parking availability</span>
       </div>
-      <div className="ps-host-demo-cards" aria-label="Example driveway listings">
+      <div className="ps-host-demo-cards" aria-label="Example driveway listing">
         {HOST_DEMO_LISTINGS.map(listing => <article key={listing.id} className={`ps-host-demo-card${selectedId === listing.id ? ' is-selected' : ''}`}>
-          {listing.img === '/driveway-template.png'
-            ? <DemoDrivewayGrid rentableCount={listing.spaces} className="ps-host-demo-card-photo is-diagram"/>
-            : <img className="ps-host-demo-card-photo" src={listing.img} alt={listing.photoAlt} loading="lazy" />}
+          <img className="ps-host-demo-card-photo" src={listing.img} alt={listing.photoAlt} loading="lazy" />
           <div className="ps-host-demo-card-copy">
             <span className="ps-host-demo-badge">Example listing · unavailable to book</span>
             <h2>{listing.title}</h2>

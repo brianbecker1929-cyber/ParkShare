@@ -51,9 +51,9 @@ async function withDemo(run, {setup} = {}) {
 }
 
 test('sample inventory has isolated non-database IDs, illustrative locations and approved public assets', async () => {
-  assert.equal(HOST_DEMO_LISTINGS.length, 2);
+  assert.equal(HOST_DEMO_LISTINGS.length, 1);
   assert.equal(new Set(HOST_DEMO_LISTINGS.map(example => example.id)).size, HOST_DEMO_LISTINGS.length);
-  const approved = ['/parkshare-driveway-photo-example.webp', '/driveway-template.png'];
+  const approved = ['/parkshare-driveway-photo-example.webp'];
   for (const listing of HOST_DEMO_LISTINGS) {
     assert.match(listing.id, /^example-driveway-\d+$/);
     assert.ok(Number.isNaN(Number(listing.id)));
@@ -69,6 +69,7 @@ test('sample inventory has isolated non-database IDs, illustrative locations and
       assert.equal((await stat(new URL('../public' + asset, import.meta.url))).isFile(), true);
     }
     assert.ok(approved.includes(listing.img));
+    assert.deepEqual(listing.photos, [listing.img], 'The sample must use one consistent driveway photograph.');
   }
 });
 
@@ -90,16 +91,9 @@ test('the standalone demo graph has no application, authentication or payment pr
 
 test('overview labels the map and every sample as examples and shows the four rate choices', () => withDemo(async h => {
   assert.match(document.body.textContent, /Demo—unavailable to book/);
-  assert.match(document.body.textContent, /not real parking spaces/);
-  assert.equal(document.querySelectorAll('article').length, 2);
-  assert.equal(document.querySelectorAll('.ps-host-demo-badge').length, 2);
-  const sampleGrid = document.querySelector('article .ps-demo-driveway-grid');
-  assert.ok(sampleGrid);
-  assert.equal(sampleGrid.getAttribute('role'), 'img');
-  assert.match(computeAccessibleName(sampleGrid), /four parking spots.*unavailable to book/);
-  assert.deepEqual([...sampleGrid.querySelectorAll('[data-example-spot]')].map(element => element.dataset.exampleSpot), ['A', 'B', 'C', 'D']);
-  assert.equal(sampleGrid.querySelectorAll('.is-rentable').length, HOST_DEMO_LISTINGS[1].spaces);
-  assert.equal(sampleGrid.querySelectorAll('button, a, input, [tabindex]').length, 0);
+  assert.match(document.body.textContent, /not a real parking space/);
+  assert.equal(document.querySelectorAll('article').length, 1);
+  assert.equal(document.querySelectorAll('.ps-host-demo-badge').length, 1);
   for (const card of document.querySelectorAll('article')) {
     assert.match(card.textContent, /Example listing · unavailable to book/);
     assert.match(card.textContent, /Illustrative Host prices · CAD/);
@@ -114,23 +108,21 @@ test('overview labels the map and every sample as examples and shows the four ra
 }));
 
 test('a sample card opens read-only details and returns keyboard focus to its View example button', () => withDemo(async h => {
-  await h.click(buttons('View example')[1]);
-  assert.equal(document.querySelector('.ps-host-demo-detail h2').textContent, HOST_DEMO_LISTINGS[1].title);
+  await h.click(buttons('View example')[0]);
+  assert.equal(document.querySelector('.ps-host-demo-detail h2').textContent, HOST_DEMO_LISTINGS[0].title);
   assert.equal(document.activeElement, document.querySelector('.ps-host-demo-detail h2'));
   assert.match(document.body.textContent, /This example cannot be reserved or paid for/);
   assert.match(document.body.textContent, /does not identify a real driveway for rent/);
-  assert.equal(document.querySelectorAll('.ps-host-demo-gallery > img').length, 1);
-  const diagram = document.querySelector('.ps-host-demo-gallery > .ps-demo-driveway-grid');
-  assert.ok(diagram);
-  assert.equal(diagram.querySelectorAll('[data-example-spot]').length, 4);
-  assert.equal(diagram.querySelectorAll('.is-rentable').length, HOST_DEMO_LISTINGS[1].spaces);
+  assert.equal(document.querySelectorAll('.ps-host-demo-gallery img').length, 1);
+  assert.equal(document.querySelector('.ps-host-demo-gallery img').getAttribute('src'), HOST_DEMO_LISTINGS[0].img);
+  assert.equal(document.querySelector('img[src="/driveway-template.png"]'), null);
   assert.deepEqual([...document.querySelectorAll('dt')].map(element => element.textContent), ['Hourly', 'Daily', 'Weekly', 'Monthly']);
   assert.equal(document.querySelector('form,input,a'), null);
   assert.ok([...document.querySelectorAll('button')].every(element => !/^(?:Book|Pay|Reserve|Sign in|Continue as guest|Preview route|Confirm)/i.test(computeAccessibleName(element))));
   await h.click(button('Back to demo map'));
   assert.equal(document.querySelector('.ps-host-demo-detail'), null);
-  assert.equal(document.activeElement, buttons('View example')[1]);
-  assert.equal(h.map().selected.id, HOST_DEMO_LISTINGS[1].id);
+  assert.equal(document.activeElement, buttons('View example')[0]);
+  assert.equal(h.map().selected.id, HOST_DEMO_LISTINGS[0].id);
 }));
 
 test('map and card selections stay synchronized and map View example opens the same read-only details', () => withDemo(async h => {
@@ -139,33 +131,26 @@ test('map and card selections stay synchronized and map View example opens the s
   await h.click(buttons('Show example on map')[0]);
   assert.equal(shown, 1);
   assert.equal(h.map().selected.id, HOST_DEMO_LISTINGS[0].id);
-  await h.invoke(() => h.map().onSelect(HOST_DEMO_LISTINGS[1]));
-  assert.equal(document.querySelector('article.is-selected h2').textContent, HOST_DEMO_LISTINGS[1].title);
-  await h.invoke(() => h.map().onViewListing(HOST_DEMO_LISTINGS[1]));
-  assert.equal(document.querySelector('.ps-host-demo-detail h2').textContent, HOST_DEMO_LISTINGS[1].title);
+  await h.invoke(() => h.map().onSelect(null));
+  assert.equal(document.querySelector('article.is-selected'), null);
+  await h.invoke(() => h.map().onSelect(HOST_DEMO_LISTINGS[0]));
+  assert.equal(document.querySelector('article.is-selected h2').textContent, HOST_DEMO_LISTINGS[0].title);
+  await h.invoke(() => h.map().onViewListing(HOST_DEMO_LISTINGS[0]));
+  assert.equal(document.querySelector('.ps-host-demo-detail h2').textContent, HOST_DEMO_LISTINGS[0].title);
   await h.click(button('Back to demo map'));
-  assert.equal(document.activeElement, buttons('View example')[1]);
+  assert.equal(document.activeElement, buttons('View example')[0]);
   await h.invoke(() => h.map().onSelect(null));
   assert.equal(h.map().selected, null);
 }));
 
-test('the house-photo example also shows its four-position grid with two illustrative rentable spaces', () => withDemo(async h => {
-  await h.click(buttons('View example')[0]);
-  const gallery = document.querySelector('.ps-host-demo-gallery');
-  assert.equal(gallery.querySelectorAll(':scope > img').length, 1, 'The real house photograph remains separate.');
-  const diagram = gallery.querySelector('.ps-demo-driveway-grid');
-  assert.equal(diagram.querySelectorAll('[data-example-spot]').length, 4);
-  assert.equal(diagram.querySelectorAll('.is-rentable').length, HOST_DEMO_LISTINGS[0].spaces);
-  assert.match(computeAccessibleName(diagram), /Spot A: private.*Spot B: private.*Spot C: for rent in this example.*Spot D: for rent in this example/);
-  assert.match(document.body.textContent, /2 example parking spots offered for rent/);
-}));
-
-test('unexpected real listing IDs cannot enter the isolated sample detail', () => withDemo(async h => {
-  await h.invoke(() => h.map().onViewListing({id: 'db-14', title: 'Private fixture'}));
-  await h.invoke(() => h.map().onSelect({id: 'db-14'}));
-  assert.equal(document.querySelector('.ps-host-demo-detail'), null);
-  assert.equal(h.map().selected, null);
-  assert.doesNotMatch(document.body.textContent, /Private fixture/);
+test('real listings and the removed second example cannot enter the isolated sample detail', () => withDemo(async h => {
+  for (const id of ['db-14', 'example-driveway-2']) {
+    await h.invoke(() => h.map().onViewListing({id, title: 'Removed or private fixture'}));
+    await h.invoke(() => h.map().onSelect({id}));
+    assert.equal(document.querySelector('.ps-host-demo-detail'), null);
+    assert.equal(h.map().selected, null);
+    assert.doesNotMatch(document.body.textContent, /Removed or private fixture/);
+  }
 }));
 
 test('Back and Host actions call only their supplied navigation callbacks', () => withDemo(async h => {
