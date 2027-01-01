@@ -15,7 +15,7 @@ export default function ParkingSearchDates({period, onChange}) {
     } catch (problem) {setError(problem.message);}
   };
   return <details className="ps-search-dates" open={period ? true : undefined}>
-    <summary>{period ? 'Parking dates · totals include service fee' : 'Choose dates to compare total prices'}</summary>
+    <summary>{period ? 'Parking dates · totals include service fee' : 'When do you need parking?'}</summary>
     <form onSubmit={submit}>
       <div className="ps-search-date-fields">
         <label>Arrival<input type="datetime-local" step="900" required value={arrival} onChange={event=>setArrival(event.target.value)} aria-describedby={`${id}-help`} /></label>

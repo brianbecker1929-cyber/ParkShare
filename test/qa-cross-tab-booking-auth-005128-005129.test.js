@@ -137,7 +137,9 @@ test("App wires cross-tab login, preserves Browse listing state, and explains si
   assert.match(app, /client: supabase/);
   assert.match(app, /onUser: \(nextUser\) => setUser\(nextUser\)/);
   assert.match(app, /screen === "app" && \(tab === "Browse" \|\| requestedRoute\.private\)/);
-  assert.match(app, /Your session is signed out\. Sign in to continue booking/);
+  assert.match(app, /const guestChoice=!user && <section className="ps-guest-choice" aria-label="Checkout options">/);
+  assert.match(app, /guestCheckoutStatus==='disabled' && <p>Guest checkout is unavailable right now\. Sign in to continue booking/);
+  assert.match(app, /className="ps-guest-signin" onClick=\{onRequestSignIn\}/);
   assert.match(app, /onRequestSignIn=\{onRequestSignIn\}/);
   assert.match(app, /Sign in\s*<\/button>/);
   assert.match(app, /setSelectedVehicleId\(current => bookableVehicles\.some/);

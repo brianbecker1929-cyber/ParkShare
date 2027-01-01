@@ -126,7 +126,7 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
           <p>{opened.description}</p>
           <ul className="ps-host-demo-features">{opened.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
           <h3>Parking details</h3>
-          <p>{opened.spaces} example parking {opened.spaces === 1 ? 'spot' : 'spots'} · Host-set availability</p>
+          <p>{opened.spaces} example parking {opened.spaces === 1 ? 'spot' : 'spots'} offered for rent · Host-set availability</p>
           <p>{opened.accessInstructions}</p>
         </div>
         <aside className="ps-host-demo-detail-pricing" aria-label="Example booking options">
@@ -169,4 +169,3 @@ export default function HostDemoPreview({MapComponent, onClose, onHostClick}) {
     </div>}
   </section>;
 }
-

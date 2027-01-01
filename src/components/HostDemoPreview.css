@@ -45,8 +45,23 @@
 .ps-host-demo[data-compact="true"] .ps-host-demo-banner strong { font-size: 11px; line-height: 1.35; }
 .ps-host-demo[data-compact="true"] .ps-host-demo-banner > button { margin: 0; min-height: 44px; max-width: 145px; padding: 5px 8px; font-size: 10px !important; }
 .ps-host-demo-intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 26px 28px; max-width: 1460px; margin: auto; }
-.ps-host-demo-intro > div { max-width: 760px; }
-.ps-host-demo-intro h1 { margin: 0 0 8px; font-size: clamp(22px, 2.8vw, 30px); line-height: 1.25; }
+.ps-host-demo-intro > div { max-width: 760px; min-width: 0; }
+.ps-host-demo-intro h1 {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 0 10px;
+  padding: 12px 22px;
+  border: 1.5px solid var(--demo-navy);
+  border-radius: 999px;
+  color: var(--demo-navy);
+  background: var(--demo-amber);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: clamp(22px, 2.8vw, 30px);
+  line-height: 1.25;
+  text-align: center;
+}
+.ps-host-demo-intro h1:focus-visible { outline-color: var(--demo-navy); }
 .ps-host-demo-intro p { margin: 0; line-height: 1.65; font-size: 13px; }
 .ps-host-demo-intro > button { flex: 0 0 auto; }
 .ps-host-demo-explore { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(350px, 0.9fr); gap: 20px; max-width: 1460px; padding: 0 28px 32px; margin: auto; align-items: start; }
@@ -114,4 +129,3 @@
   .ps-host-demo-gallery > .ps-host-demo-driveway { --demo-image-height: 230px; }
   .ps-host-demo-detail > h2 { font-size: 24px; }
 }
-

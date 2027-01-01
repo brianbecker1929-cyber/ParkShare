@@ -84,7 +84,7 @@ test('every example offers all four illustrative CAD rates compatible with the e
 
 test('the standalone demo graph has no application, authentication or payment provider dependency', () => {
   const inputs = Object.keys(built.metafile.inputs).join('\n');
-  assert.doesNotMatch(inputs, /(?:src\/App\.jsx|supabaseClient|GuestBookingPage|_guest-booking|_booking-actor|api\/_lib\.js)/);
+  assert.doesNotMatch(inputs, /(?:src\/App\.jsx|supabaseClient|GuestBookingPage|DrivewayPlanner|drivewayAerial|_guest-booking|_booking-actor|api\/_lib\.js)/);
   const externals = Object.values(built.metafile.outputs).flatMap(output => output.imports).filter(item => item.external).map(item => item.path);
   assert.deepEqual([...new Set(externals)], ['react']);
 });
