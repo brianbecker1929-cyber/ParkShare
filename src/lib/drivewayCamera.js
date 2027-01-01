@@ -44,12 +44,12 @@ export function drivewayFromAnchors(left, right, garage) {
     centre: {x: midpoint.x + up.x * length / 2, y: midpoint.y + up.y * length / 2}};
 }
 
-// Fit the actual driveway into the pavement part of the existing template.
-// Uniform scale preserves dimensions even when a driveway is wider/shorter than
-// the sample. A small inset prevents strokes and corner handles being clipped.
-export function fitDrivewayCamera(boundary, {width, height = 320, angle = 0} = {}) {
+// Preserve the illustration's pavement framing by default. Real aerials may use
+// the larger driveway frame; both modes preserve dimensions with uniform scale.
+export function fitDrivewayCamera(boundary, {width, height = 320, angle = 0, framing = 'template'} = {}) {
   if (!viewportOK({width, height}) || !finite(angle) || !Array.isArray(boundary)
-    || boundary.length < 3 || boundary.length > 24 || !boundary.every(validPoint)) return null;
+    || boundary.length < 3 || boundary.length > 24 || !boundary.every(validPoint)
+    || !['template', 'driveway'].includes(framing)) return null;
   const worldWidth = Math.max(...boundary.map(p => p.x)) - Math.min(...boundary.map(p => p.x));
   const worldHeight = Math.max(...boundary.map(p => p.y)) - Math.min(...boundary.map(p => p.y));
   const signedArea = boundary.reduce((sum, p, i) => {
@@ -64,12 +64,14 @@ export function fitDrivewayCamera(boundary, {width, height = 320, angle = 0} = {
   const drivewayWidth = maxX - minX, drivewayLength = maxY - minY;
   if (drivewayWidth < 2.7 - EPS || drivewayLength < 5.5 - EPS) return null;
   const artHeight = Math.min(height, width / DRIVEWAY_TEMPLATE_ASPECT), artWidth = artHeight * DRIVEWAY_TEMPLATE_ASPECT;
-  const pixelsPerMetre = Math.min(artWidth * 0.53 * 0.95 / drivewayWidth, artHeight * 0.66 * 0.95 / drivewayLength);
+  const targetWidth = framing === 'driveway' ? width * 0.88 : artWidth * 0.53 * 0.95;
+  const targetHeight = framing === 'driveway' ? height * 0.82 : artHeight * 0.66 * 0.95;
+  const pixelsPerMetre = Math.min(targetWidth / drivewayWidth, targetHeight / drivewayLength);
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
   // Template pavement: left23%, right24%, top16%, bottom18%.
-  // Match its slight left/up offset rather than stretching the aerial photo.
-  const cameraX = cx + artWidth * 0.005 / pixelsPerMetre;
-  const cameraY = cy - artHeight * 0.01 / pixelsPerMetre;
+  // Aerials centre the actual driveway; the illustration retains its offset.
+  const cameraX = cx + (framing === 'template' ? artWidth * 0.005 / pixelsPerMetre : 0);
+  const cameraY = cy - (framing === 'template' ? artHeight * 0.01 / pixelsPerMetre : 0);
   const camera = {x: cameraX * right.x + cameraY * up.x, y: cameraX * right.y + cameraY * up.y,
     span: width / pixelsPerMetre, bearing};
   return cameraOK(camera) ? camera : null;

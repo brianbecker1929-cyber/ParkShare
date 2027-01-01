@@ -73,3 +73,16 @@ html,body{margin:0;padding:0}
 @media(max-width:480px){.dp-main{padding:14px 12px 28px}.dp-card{padding:16px 12px}.dp-card h1{font-size:22px}.dp-header{padding:10px 16px}.dp-search-row{flex-wrap:wrap}.dp-search-row input{flex-basis:100%}.dp-search-row button{width:100%}.dp-spot-chips{grid-template-columns:repeat(2,minmax(0,1fr))}.dp-count-row{gap:8px}.dp-count{font-size:11px}.dp-map-heading{margin-top:10px}.dp-footer-actions .dp-text-button{font-size:11px}}
 
 .dp-count-row{flex-wrap:wrap}.dp-layout-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.dp-map-instruction{font-size:11px}
+.dp-view-switch{display:flex;gap:6px;margin:8px 0}
+.driveway-planner .dp-view-switch button{min-height:38px;padding:6px 12px;font-size:11px;background:#f5f4ed;border-color:#c9cdc8}
+.driveway-planner .dp-view-switch button[aria-pressed=true]{background:#0e1b2e;color:#fff;border-color:#0e1b2e}
+.dp-edit-actions{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.driveway-planner .dp-edit-actions button{flex:1;min-width:115px;font-size:12px}
+.driveway-planner .dp-edit-actions button:first-child{background:#ffca05;border-color:#0e1b2e}
+.dp-spot-editor{background:#faf8ef;border:1px solid #d9d9cc;border-radius:10px;padding:12px;margin:8px 0;font-size:12px}
+.dp-spot-editor>label{display:grid;gap:5px;font-weight:700}
+.dp-spot-editor select{font:inherit;background:white;border:1px solid #bcc1c3;border-radius:8px;padding:9px;min-height:44px;width:100%;color:#0e1b2e}
+.dp-spot-edit-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.driveway-planner .dp-spot-edit-buttons button{font-size:11px;flex:1;padding:7px}
+.dp-spot-editor>p{font-size:11px;color:#68717a;margin:10px 0 3px}
+.dp-spot.is-selected polygon{stroke:#0e1b2e;stroke-width:3;stroke-dasharray:5 2}

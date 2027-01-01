@@ -151,6 +151,78 @@ export function removeSpace(input, id) {
   if (!plan) throw new TypeError('Invalid driveway draft.');
   return {...plan, confirmed: false, spots: plan.spots.filter(spot => spot.id !== id)};
 }
+const drivewayIssue = plan => validatePlan({...plan, spots: []}).issues.find(message => message !== 'Add or generate at least one parking space.' && message !== 'Select at least one space to offer for rent.');
+const placementIssue = (plan, spot) => {
+  if (spot.width < 1.8 || spot.width > 4 || spot.length < 3.5 || spot.length > 8) return 'Use a spot width of 1.8–4 m and a length of 3.5–8 m.';
+  const corners = spotCorners(spot);
+  if (!contained(corners, plan.boundary)) return 'Keep the whole spot inside the marked driveway.';
+  if (plan.exclusions.some(poly => polygonsOverlap(corners, poly))) return 'Keep this spot outside the keep-clear areas.';
+  if (plan.spots.some(other => other.id !== spot.id && polygonsOverlap(corners, spotCorners(other)))) return 'This spot overlaps another parking spot.';
+  return '';
+};
+// UI-facing geometry edits reject unsafe placements instead of silently moving
+// the other spots. The lower-level updateSpace remains available for drafts
+// that need to retain an invalid position while it is being corrected.
+export function tryUpdateSpace(input, id, patch) {
+  const plan = normalize(input);
+  if (!plan) throw new TypeError('Invalid driveway draft.');
+  const existing = plan.spots.find(spot => spot.id === id);
+  const unchanged = reason => ({plan, changed: false, reason});
+  if (!existing) return unchanged('Choose a parking spot to edit.');
+  if (!object(patch)) return unchanged('Enter valid parking spot measurements.');
+  for (const key of ['x', 'y', 'width', 'length', 'angle']) if (key in patch && (!finite(patch[key]) || Math.abs(patch[key]) > (key === 'angle' ? 36000 : ['width', 'length'].includes(key) ? 50 : 1000))) return unchanged('Enter valid parking spot measurements.');
+  if ('forRent' in patch && typeof patch.forRent !== 'boolean') return unchanged('Choose whether this parking spot is for rent or private.');
+  const next = updateSpace(plan, id, patch), spot = next.spots.find(value => value.id === id);
+  const issue = drivewayIssue(next) || placementIssue(next, spot);
+  if (issue) return unchanged(issue);
+  if (JSON.stringify(spot) === JSON.stringify(existing)) return unchanged('');
+  return {plan: next, changed: true, reason: '', spot};
+}
+// Add only a full-size space that fits the Host-marked ground. Private spaces
+// occupy ground too. No outline expansion, shrinking or existing-space edits
+// are performed to make a new suggestion fit.
+export function addSuggestedSpace(input, options = {}) {
+  const plan = normalize(input);
+  if (!plan) throw new TypeError('Invalid driveway draft.');
+  const unchanged = reason => ({plan, changed: false, reason});
+  if (!object(options)) return unchanged('Enter valid parking spot measurements.');
+  if (plan.spots.length >= MAX_PLANNER_SPOTS || plan.nextSpot >= 1_000_000) return unchanged(`This review planner supports up to ${MAX_PLANNER_SPOTS} parking spots.`);
+  const issue = drivewayIssue(plan);
+  if (issue) return unchanged(issue);
+  if (Object.keys(validatePlan(plan).spotIssues).length) return unchanged('Correct the existing parking spots before adding another.');
+  const width = options.width ?? plan.spots[0]?.width ?? 2.7, length = options.length ?? plan.spots[0]?.length ?? 5.5, rawAngle = options.angle ?? plan.spots[0]?.angle ?? 0;
+  if (![width, length, rawAngle].every(finite) || width < 1.8 || width > 4 || length < 3.5 || length > 8 || Math.abs(rawAngle) > 36000) return unchanged('Use a spot width of 1.8–4 m and a length of 3.5–8 m.');
+  const angle = ((rawAngle % 360) + 360) % 360, radians = angle * Math.PI / 180;
+  const u = {x: Math.cos(radians), y: -Math.sin(radians)}, v = {x: Math.sin(radians), y: Math.cos(radians)};
+  const project = p => ({x: p.x * u.x + p.y * u.y, y: p.x * v.x + p.y * v.y});
+  const outline = plan.boundary.map(project), minU = Math.min(...outline.map(p => p.x)), maxU = Math.max(...outline.map(p => p.x)), minV = Math.min(...outline.map(p => p.y)), maxV = Math.max(...outline.map(p => p.y));
+  const columns = [], rows = [], gap = 0.25;
+  for (let column = minU + width / 2; column <= maxU - width / 2 + EPS; column += width + gap) columns.push(column);
+  for (let row = maxV - length / 2; row >= minV + length / 2 - EPS; row -= length + gap) rows.push(row);
+  const candidates = [];
+  if (point(options)) candidates.push({x: options.x, y: options.y});
+  const candidate = (column, row) => ({x: column * u.x + row * v.x, y: column * u.y + row * v.y});
+  for (const row of rows) for (const column of columns) candidates.push(candidate(column, row));
+  // Include aligned positions beside custom/moved spots and boundary corners,
+  // so addition can fill a removed bay without regenerating the whole grid.
+  columns.push(maxU - width / 2, (minU + maxU) / 2);rows.push(minV + length / 2, (minV + maxV) / 2);
+  for (const p of outline) {columns.push(p.x + width / 2, p.x - width / 2);rows.push(p.y + length / 2, p.y - length / 2);}
+  for (const existing of plan.spots) {
+    const c = project(existing), corners = spotCorners(existing).map(project);
+    columns.push(c.x, Math.min(...corners.map(p => p.x)) - width / 2 - gap, Math.max(...corners.map(p => p.x)) + width / 2 + gap);
+    rows.push(c.y, Math.min(...corners.map(p => p.y)) - length / 2 - gap, Math.max(...corners.map(p => p.y)) + length / 2 + gap);
+  }
+  const unique = values => [...new Map(values.map(value => [Math.round(value / EPS), value])).values()];
+  for (const row of unique(rows)) for (const column of unique(columns)) if (column >= minU + width / 2 - EPS && column <= maxU - width / 2 + EPS && row >= minV + length / 2 - EPS && row <= maxV - length / 2 + EPS) candidates.push(candidate(column, row));
+  const seen = new Set();
+  for (const location of candidates) {
+    const key = `${Math.round(location.x / EPS)}:${Math.round(location.y / EPS)}`;
+    if (seen.has(key)) continue;seen.add(key);
+    const spot = {...nextIdentity(plan.nextSpot), ...location, width, length, angle, forRent: false};
+    if (!placementIssue(plan, spot)) return {plan: {...plan, confirmed: false, nextSpot: plan.nextSpot + 1, spots: [...plan.spots, spot]}, changed: true, reason: '', spot};
+  }
+  return unchanged('No additional full-size spot could be placed inside the marked driveway. Correct the driveway area or move an existing spot.');
+}
 export function generateSpaces(input, {width = 2.7, length = 5.5, angle = 0, gap = 0.25} = {}) {
   const plan = normalize(input);
   if (!plan) throw new TypeError('Invalid driveway draft.');

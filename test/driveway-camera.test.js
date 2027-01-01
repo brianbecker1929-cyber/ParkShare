@@ -76,6 +76,34 @@ test('wide and short driveways keep their real shape while fitting the portrait 
  const p=driveway.boundary.map(point=>worldToScreen(point,camera,{width:560,height:320}));
  close((p[1].x-p[0].x)/(p[0].y-p[3].y),20/8);
 });
+test('driveway framing centres and fills the larger phone and desktop area without stretching',()=>{
+ for(const width of [280,390,560])for(const bearing of [0,37,90,180,270,359])for(const dimensions of [[6.5,12],[20,8]]){
+  const [drivewayWidth,drivewayLength]=dimensions,offset={x:21,y:-13};
+  const driveway=drivewayFromAnchors(
+   rotate({x:-drivewayWidth/2,y:-drivewayLength/2},bearing,offset),
+   rotate({x:drivewayWidth/2,y:-drivewayLength/2},bearing,offset),
+   rotate({x:0,y:drivewayLength/2},bearing,offset));
+  const viewport={width,height:320},camera=fitDrivewayCamera(driveway.boundary,{...viewport,angle:bearing,framing:'driveway'});
+  close(camera.x,offset.x);close(camera.y,offset.y);
+  const corners=driveway.boundary.map(p=>worldToScreen(p,camera,viewport));
+  const minX=Math.min(...corners.map(p=>p.x)),maxX=Math.max(...corners.map(p=>p.x));
+  const minY=Math.min(...corners.map(p=>p.y)),maxY=Math.max(...corners.map(p=>p.y));
+  close((minX+maxX)/2,width/2);close((minY+maxY)/2,160);
+  assert.ok(minX>=width*.06-1e-6&&maxX<=width*.94+1e-6);
+  assert.ok(minY>=320*.09-1e-6&&maxY<=320*.91+1e-6);
+  assert.ok(Math.abs(maxX-minX-width*.88)<1e-6||Math.abs(maxY-minY-320*.82)<1e-6);
+  close((maxX-minX)/(maxY-minY),drivewayWidth/drivewayLength);
+ }
+});
+test('larger driveway framing leaves the default and explicit template camera unchanged',()=>{
+ const boundary=makeDriveway(37,{x:12,y:-6}).boundary,viewport={width:390,height:320,angle:37};
+ const original=JSON.stringify(boundary);
+ const defaultCamera=fitDrivewayCamera(boundary,viewport);
+ assert.deepEqual(fitDrivewayCamera(boundary,{...viewport,framing:'template'}),defaultCamera);
+ assert.ok(fitDrivewayCamera(boundary,{...viewport,framing:'driveway'}).span<defaultCamera.span);
+ assert.equal(JSON.stringify(boundary),original);
+ assert.equal(fitDrivewayCamera(boundary,{...viewport,framing:'unknown'}),null);
+});
 test('projection uses equal scale and perpendicular axes at every bearing',()=>{
  for(const bearing of [0,37,90,180,270]){
   const camera={x:12,y:-4,span:30,bearing},viewport={width:390,height:320};
