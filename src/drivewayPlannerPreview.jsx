@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import DrivewayPlanner from './components/DrivewayPlanner.jsx';
+import IllustratedDrivewayPlanner from './components/IllustratedDrivewayPlanner.jsx';
 import './components/DrivewayPlanner.css';
 
 class PlannerErrorBoundary extends React.Component {
@@ -13,5 +13,5 @@ class PlannerErrorBoundary extends React.Component {
 }
 
 createRoot(document.getElementById('root')).render(
-  <React.StrictMode><PlannerErrorBoundary><DrivewayPlanner /></PlannerErrorBoundary></React.StrictMode>,
+  <React.StrictMode><PlannerErrorBoundary><IllustratedDrivewayPlanner /></PlannerErrorBoundary></React.StrictMode>,
 );
