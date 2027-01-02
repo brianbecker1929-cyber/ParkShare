@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {legalPolicyConfiguration,configuredLegalRelease,acceptRegisteredLegal} from '../api/_legal-acceptance.js';
 import {LEGAL_DRAFT_RELEASE} from '../shared/legalRelease.js';
 import {LEGAL_PUBLISHED_RELEASE} from '../shared/legalPublishedRelease.js';
+import {LEGAL_PREVIOUS_PUBLISHED_RELEASE} from '../shared/legalPreviousRelease.js';
 
 const qa={LEGAL_POLICY_QA_ENABLED:'true',VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC',
  SUPABASE_URL:'https://heqxirlsorcztsawaldg.supabase.co',VITE_SUPABASE_URL:'https://heqxirlsorcztsawaldg.supabase.co',STRIPE_SECRET_KEY:'sk_test_synthetic'};
@@ -30,6 +31,7 @@ test('QA retains its historical draft default and only trusted deployment config
  assert.throws(()=>legalPolicyConfiguration({...qa,STRIPE_SECRET_KEY:'rk_live_synthetic'}),{code:'legal_policy_qa_configuration'});
  const active=legalPolicyConfiguration({...qa,LEGAL_POLICY_RELEASE_ID:LEGAL_PUBLISHED_RELEASE.id});
  assert.equal(active.release,LEGAL_PUBLISHED_RELEASE);assert.equal(active.supplierAddress,null);
+ assert.equal(legalPolicyConfiguration({...qa,LEGAL_POLICY_RELEASE_ID:LEGAL_PREVIOUS_PUBLISHED_RELEASE.id}).release,LEGAL_PREVIOUS_PUBLISHED_RELEASE);
  assert.throws(()=>legalPolicyConfiguration({...qa,LEGAL_POLICY_RELEASE_ID:'future'}),{code:'legal_policy_configuration'});
  assert.throws(()=>configuredLegalRelease(qa,LEGAL_PUBLISHED_RELEASE),{code:'legal_policy_configuration'});
  assert.throws(()=>configuredLegalRelease({...qa,LEGAL_POLICY_RELEASE_ID:LEGAL_PUBLISHED_RELEASE.id},LEGAL_DRAFT_RELEASE),{code:'legal_policy_configuration'});
@@ -40,7 +42,7 @@ test('Production requires the exact project, both database URLs, Stripe Live, fi
  assert.equal(legalPolicyConfiguration({...production,STRIPE_SECRET_KEY:'rk_live_synthetic'}).release,LEGAL_PUBLISHED_RELEASE);
  for(const change of [{VERCEL_ENV:'preview'},{VERCEL_PROJECT_ID:qa.VERCEL_PROJECT_ID},{SUPABASE_URL:qa.SUPABASE_URL},
  {VITE_SUPABASE_URL:qa.VITE_SUPABASE_URL},{SUPABASE_URL:'https://biydlfekindgaslgktsx.supabase.co',VITE_SUPABASE_URL:'https://biydlfekindgaslgktsx.supabase.co'},{STRIPE_SECRET_KEY:'sk_test_synthetic'},{STRIPE_SECRET_KEY:'rk_test_synthetic'},
- {LEGAL_POLICY_RELEASE_ID:LEGAL_DRAFT_RELEASE.id},{LEGAL_SUPPLIER_ADDRESS:undefined},{LEGAL_SUPPLIER_ADDRESS:'  '},
+ {LEGAL_POLICY_RELEASE_ID:LEGAL_DRAFT_RELEASE.id},{LEGAL_POLICY_RELEASE_ID:LEGAL_PREVIOUS_PUBLISHED_RELEASE.id},{LEGAL_SUPPLIER_ADDRESS:undefined},{LEGAL_SUPPLIER_ADDRESS:'  '},
  {VITE_LEGAL_SUPPLIER_ADDRESS:undefined},{VITE_LEGAL_SUPPLIER_ADDRESS:'Different address'},
  {LEGAL_SUPPLIER_ADDRESS:'Synthetic\nAddress',VITE_LEGAL_SUPPLIER_ADDRESS:'Synthetic\nAddress'},
  {LEGAL_SUPPLIER_ADDRESS:'a'.repeat(501),VITE_LEGAL_SUPPLIER_ADDRESS:'a'.repeat(501)}]){
@@ -48,6 +50,19 @@ test('Production requires the exact project, both database URLs, Stripe Live, fi
  }
  assert.throws(()=>configuredLegalRelease(production,{...LEGAL_PUBLISHED_RELEASE,bundleSha256:'0'.repeat(64)}),{code:'legal_policy_configuration'});
  assert.throws(()=>configuredLegalRelease(production,{...LEGAL_PUBLISHED_RELEASE,documents:LEGAL_PUBLISHED_RELEASE.documents.slice(1)}),{code:'legal_policy_configuration'});
+});
+
+test('the retained January 2 release keeps its own pinned readiness, acceptance and consumer-name requirements',async()=>{
+ const previous=LEGAL_PREVIOUS_PUBLISHED_RELEASE,env={...qa,LEGAL_POLICY_RELEASE_ID:previous.id};
+ const body={acceptTerms:true,releaseId:previous.id},db=database();
+ const receipt=await acceptRegisteredLegal({db,user:{id:USER},body,env,role:'driver',context:'driver_checkout'});
+ assert.equal(receipt.releaseId,'2027-01-02');assert.equal(receipt.bundleSha256,previous.bundleSha256);assert.equal(receipt.consumerName,'Synthetic Consumer');
+ assert.equal(db.calls[0].columns,'role,name');
+ assert.deepEqual(db.calls.find(call=>call.name==='legal_policy_published_release_ready').args,{p_release_id:previous.id,p_bundle_sha256:previous.bundleSha256});
+ assert.deepEqual(db.calls.find(call=>call.name==='record_legal_policy_acceptance').args.p_documents,previous.documents);
+ await assert.rejects(()=>acceptRegisteredLegal({db:database({name:null}),user:{id:USER},body,env,role:'driver',context:'driver_checkout'}),{code:'legal_consumer_name_required'});
+ await assert.rejects(()=>acceptRegisteredLegal({db:database(),user:{id:USER},body:{...body,releaseId:LEGAL_PUBLISHED_RELEASE.id},env}),{code:'legal_release_changed'});
+ await assert.rejects(()=>acceptRegisteredLegal({db:database({publishedReady:false}),user:{id:USER},body,env}),{code:'legal_acceptance_unavailable'});
 });
 
 test('final acceptance verifies the installed pinned release before saving and never lets a request choose its release',async()=>{

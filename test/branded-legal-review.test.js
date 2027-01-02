@@ -7,13 +7,13 @@ import {PARKSHARE_ROUTES} from '../src/lib/routes.js';
 import {readOnlyMarkup,createPublicRenderer} from '../scripts/public-content.mjs';
 
 let files,byName,originalFetch,networkCalls=0;
-const flags=['VERCEL_ENV','VITE_LEGAL_POLICY_PREVIEW','LEGAL_POLICY_LOCAL_PREVIEW','VITE_LEGAL_ACCEPTANCE_QA_ENABLED','LEGAL_POLICY_QA_ENABLED','VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY','STRIPE_SECRET_KEY'];
+const flags=['VERCEL_ENV','VITE_LEGAL_POLICY_PREVIEW','LEGAL_POLICY_LOCAL_PREVIEW','VITE_LEGAL_ACCEPTANCE_QA_ENABLED','LEGAL_POLICY_QA_ENABLED','VITE_SUPABASE_URL','VITE_SUPABASE_ANON_KEY','STRIPE_SECRET_KEY','VITE_LEGAL_POLICY_VERSION','LEGAL_SUPPLIER_ADDRESS','VITE_LEGAL_SUPPLIER_ADDRESS'];
 const previous=new Map(flags.map(name=>[name,process.env[name]]));
 const domFor=path=>new JSDOM(byName.get(reviewRouteFile(path)).data,{url:'https://staged-review.invalid'+path,virtualConsole:new VirtualConsole()});
 before(async()=>{
  originalFetch=globalThis.fetch;globalThis.fetch=()=>{networkCalls++;throw Error('No network is allowed while staging the website');};
  Object.assign(process.env,{VERCEL_ENV:'production',VITE_LEGAL_POLICY_PREVIEW:'false',LEGAL_POLICY_LOCAL_PREVIEW:'false',VITE_LEGAL_ACCEPTANCE_QA_ENABLED:'true',LEGAL_POLICY_QA_ENABLED:'true',
-  VITE_SUPABASE_URL:'https://fake-live-project.invalid',VITE_SUPABASE_ANON_KEY:'synthetic-never-ship-this-key',STRIPE_SECRET_KEY:'sk_live_synthetic_never_ship'});
+  VITE_SUPABASE_URL:'https://fake-live-project.invalid',VITE_SUPABASE_ANON_KEY:'synthetic-never-ship-this-key',STRIPE_SECRET_KEY:'sk_live_synthetic_never_ship',LEGAL_SUPPLIER_ADDRESS:'DO NOT DISPLAY INHERITED ADDRESS',VITE_LEGAL_SUPPLIER_ADDRESS:'DO NOT DISPLAY INHERITED ADDRESS'});
  files=await buildBrandedLegalReview();byName=new Map(files.map(file=>[file.file,file]));
 });
 after(()=>{globalThis.fetch=originalFetch;for(const [name,value]of previous)if(value===undefined)delete process.env[name];else process.env[name]=value;});
@@ -44,6 +44,11 @@ test('the public policy page uses its real non-landing Header variant, while ord
 });
 
 test('the static deployment cannot inherit application bootstrap, APIs, credentials, forms or jobs',()=>{
+ const terms=domFor('/terms');
+ assert.match(terms.window.document.body.textContent,/Planned effective date: January 11, 2027/);
+ assert.match(terms.window.document.body.textContent,/customerservice@myparkshare.ca/);
+ assert.doesNotMatch(terms.window.document.body.textContent,/DO NOT DISPLAY INHERITED ADDRESS/);terms.window.close();
+ for(const version of ['2027-01-02','2027-01-11'])assert.ok(byName.has(`legal/versions/${version}/manifest.json`));
  assert.equal(networkCalls,0);assert.equal(process.env.VERCEL_ENV,'production','The generator restores the calling process flags');
  assert.ok(!files.some(file=>/^(?:api|\.vercel|node_modules)\//.test(file.file)||/\.(?:m?js|tsx?|jsx)$/.test(file.file)));
  for(const file of files.filter(file=>file.file.endsWith('.html'))){

@@ -9,6 +9,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {PARKSHARE_ROUTES,SITE_ORIGIN} from '../src/lib/routes.js';
+import {LEGAL_FINAL_VERSION,legalBuildDefines} from '../shared/legalPolicyPreview.js';
 import {createPublicRenderer,readOnlyMarkup,escapeHtml} from './public-content.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -60,7 +61,7 @@ async function compiledAgreementExamples() {
   const directory=await mkdtemp(join(root,'node_modules/.cache/branded-agreement-'));
   try {
     const output=await build({entryPoints:[join(root,'src/components/LegalAgreement.jsx')],bundle:true,format:'esm',platform:'node',packages:'external',write:false,
-      define:{__PARKSHARE_LEGAL_QA__:'true',__PARKSHARE_LEGAL_ACCEPTANCE_QA__:'true'}});
+      define:legalBuildDefines({LEGAL_POLICY_LOCAL_PREVIEW:'true',VITE_LEGAL_POLICY_PREVIEW:'true',VITE_LEGAL_ACCEPTANCE_QA_ENABLED:'true',VITE_LEGAL_POLICY_VERSION:LEGAL_FINAL_VERSION})});
     const entry=join(directory,'agreement.mjs');await writeFile(entry,output.outputFiles[0].text);
     const {default:Agreement,LegalAgreementText}=await import(pathToFileURL(entry).href);
     const account=role=>React.createElement('label',{style:{display:'flex',gap:10,alignItems:'flex-start',fontSize:13,lineHeight:1.65}},
@@ -116,7 +117,8 @@ function removeUnavailableContent(document,publicPaths) {
 export async function buildBrandedLegalReview() {
   const previous=new Map();
   const flags={VITE_LEGAL_POLICY_PREVIEW:'true',LEGAL_POLICY_LOCAL_PREVIEW:'true',VERCEL_ENV:undefined,
-    VITE_LEGAL_ACCEPTANCE_QA_ENABLED:'false',LEGAL_POLICY_QA_ENABLED:'false'};
+    VITE_LEGAL_ACCEPTANCE_QA_ENABLED:'false',LEGAL_POLICY_QA_ENABLED:'false',VITE_LEGAL_POLICY_VERSION:LEGAL_FINAL_VERSION,
+    LEGAL_SUPPLIER_ADDRESS:undefined,VITE_LEGAL_SUPPLIER_ADDRESS:undefined};
   for(const [name,value]of Object.entries(flags)){previous.set(name,process.env[name]);if(value===undefined)delete process.env[name];else process.env[name]=value;}
   let renderer;
   try {
@@ -155,7 +157,7 @@ export async function buildBrandedLegalReview() {
       if(entry.placement){const main=document.querySelector('main');if(!main)throw Error('The branded legal shell has no main content');main.innerHTML=entry.placement;}
       // The placement examples retain real component wording while opening the
       // proposed pages inside this staged website. Original archives stay exact.
-      if(entry.placement)for(const anchor of document.querySelectorAll('main a[href]'))for(const id of legalIds)if(anchor.getAttribute('href')===`/legal/versions/2027-01-01-draft/${id}.html`)anchor.setAttribute('href','/'+id);
+      if(entry.placement)for(const anchor of document.querySelectorAll('main a[href]'))for(const id of legalIds)if(anchor.getAttribute('href')===`/legal/versions/${LEGAL_FINAL_VERSION}/${id}.html`)anchor.setAttribute('href','/'+id);
       removeUnavailableContent(document,publicPaths);
       document.body.insertAdjacentHTML('afterbegin',notice);
       const body=document.body.innerHTML;
@@ -165,7 +167,7 @@ export async function buildBrandedLegalReview() {
     }
     references.add('/icons/favicon.ico');
     // Include the retainable archives without rewriting their immutable bytes.
-    for(const version of ['2027-01-01-draft','legacy-2027-01-01'])for(const name of await readdir(join(root,'public/legal/versions',version)))if(/\.html$|^manifest\.json$/.test(name))references.add(`/legal/versions/${version}/${name}`);
+    for(const version of ['2027-01-01-draft','legacy-2027-01-01','2027-01-02',LEGAL_FINAL_VERSION])for(const name of await readdir(join(root,'public/legal/versions',version)))if(/\.html$|^manifest\.json$/.test(name))references.add(`/legal/versions/${version}/${name}`);
     const publicRoot=await realpath(join(root,'public'));
     for(const reference of references) {
       let target;try{target=new URL(reference,REVIEW_ORIGIN);}catch{continue;}

@@ -1,5 +1,5 @@
 import React from 'react';
-import {LEGAL_ACCEPTANCE_QA, LEGAL_POLICY_PREVIEW, LEGAL_POLICY_FINAL_RELEASE, LEGAL_SUPPLIER_ADDRESS, legalAgreementPath} from '../lib/legalPolicy.js';
+import {LEGAL_ACCEPTANCE_QA, LEGAL_POLICY_PREVIEW, LEGAL_POLICY_FINAL_RELEASE, LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL, LEGAL_SUPPLIER_ADDRESS, legalAgreementPath} from '../lib/legalPolicy.js';
 import {SUPPORT_EMAIL,SUPPORT_PHONE} from '../lib/supportContact.js';
 
 const link = (kind, label) => <a href={legalAgreementPath(kind)} target="_blank" rel="noopener noreferrer">{label}</a>;
@@ -27,7 +27,7 @@ export default function LegalAgreement({checked,onChange,role='driver',disabled=
       <input id={id} type="checkbox" checked={checked} disabled={disabled} onChange={event=>onChange(event.target.checked)} style={{marginTop:5,flexShrink:0}} />
       <span><LegalAgreementText role={role}/></span>
     </label>
-    {LEGAL_POLICY_FINAL_RELEASE && <p style={{fontSize:12,lineHeight:1.6,margin:'10px 0 0'}}>ESKA Technologies Inc., operator of MyParkShare · {SUPPORT_EMAIL} · {SUPPORT_PHONE}{LEGAL_SUPPLIER_ADDRESS ? ` · ${LEGAL_SUPPLIER_ADDRESS}` : ''}</p>}
+    {LEGAL_POLICY_FINAL_RELEASE && <p style={{fontSize:12,lineHeight:1.6,margin:'10px 0 0'}}>ESKA Technologies Inc., operator of MyParkShare · {LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL} · {SUPPORT_PHONE}{LEGAL_SUPPLIER_ADDRESS ? ` · ${LEGAL_SUPPLIER_ADDRESS}` : ''}</p>}
     {LEGAL_POLICY_PREVIEW && !LEGAL_ACCEPTANCE_QA && <p style={{fontSize:12,margin:'8px 0 0'}}>The agreement above uses the existing policy version. <a href="/terms" target="_blank" rel="noopener noreferrer">Review the proposed updates</a>.</p>}
   </div>;
 }

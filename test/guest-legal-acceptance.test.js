@@ -2,6 +2,7 @@ import test,{afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseGuestDetails,createGuestActor} from '../api/_guest-booking.js';
 import {LEGAL_PUBLISHED_RELEASE} from '../shared/legalPublishedRelease.js';
+import {LEGAL_PREVIOUS_PUBLISHED_RELEASE} from '../shared/legalPreviousRelease.js';
 
 const release={id:'2027-01-01-draft',bundleSha256:'a'.repeat(64),documents:[{id:'terms',url:'/legal/versions/2027-01-01-draft/terms.html',sha256:'b'.repeat(64)}]};
 const qa={LEGAL_POLICY_QA_ENABLED:'true',VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC',
@@ -60,4 +61,16 @@ test('final guest creation uses the named RPC and validates its stored name befo
  assert.deepEqual(db.calls.map(x=>x.name),['legal_policy_acceptances_ready','booking_legal_copies_ready','legal_policy_published_release_ready','guest_create_participant_with_named_legal']);
  assert.equal(db.calls[3].args.p_contact_name,'Prince');assert.equal(db.calls[3].args.p_release_id,LEGAL_PUBLISHED_RELEASE.id);assert.equal(actor.name,'Prince');assert.ok(res.headers['Set-Cookie']);
  const failed=response();await assert.rejects(()=>createGuestActor(request,failed,{db:dbFixture({badName:true}),details:input,origin:'https://qa-legal.invalid'}),{code:'guest_unavailable'});assert.equal(failed.headers['Set-Cookie'],undefined);
+});
+
+test('retained January 2 guest checkout still requires and verifies its name and exact archived release',async()=>{
+ const previous=LEGAL_PREVIOUS_PUBLISHED_RELEASE;
+ Object.assign(process.env,qa,{LEGAL_POLICY_RELEASE_ID:previous.id});
+ const input={...details,releaseId:previous.id,name:'  Prince  '};
+ assert.throws(()=>parseGuestDetails({...input,name:undefined},{env:process.env}),{code:'guest_name_required'});
+ const db=dbFixture(),res=response(),actor=await createGuestActor(request,res,{db,details:input,origin:'https://qa-legal.invalid'});
+ assert.deepEqual(db.calls.map(call=>call.name),['legal_policy_acceptances_ready','booking_legal_copies_ready','legal_policy_published_release_ready','guest_create_participant_with_named_legal']);
+ assert.deepEqual(db.calls[2].args,{p_release_id:previous.id,p_bundle_sha256:previous.bundleSha256});
+ assert.equal(db.calls[3].args.p_contact_name,'Prince');assert.deepEqual(db.calls[3].args.p_documents,previous.documents);
+ assert.equal(actor.termsVersion,previous.id);assert.equal(actor.name,'Prince');assert.ok(res.headers['Set-Cookie']);
 });

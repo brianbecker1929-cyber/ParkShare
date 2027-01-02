@@ -2,7 +2,7 @@ export const LEGAL_QA_PROJECT_ID = 'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC';
 export const LEGAL_QA_DATABASE_URL = 'https://heqxirlsorcztsawaldg.supabase.co';
 export const LEGAL_PRODUCTION_PROJECT_ID = 'prj_oGpk1UWJ0NfPfAIxBYQv6bkv437z';
 export const LEGAL_PRODUCTION_DATABASE_URL = 'https://oyxrussraxjgqwzpwyca.supabase.co';
-export const LEGAL_FINAL_VERSION = '2027-01-02';
+export const LEGAL_FINAL_VERSION = '2027-01-11';
 
 export function legalProductionBuildEnabled(env = {}) {
   const address=typeof env.LEGAL_SUPPLIER_ADDRESS==='string'?env.LEGAL_SUPPLIER_ADDRESS.trim():'';

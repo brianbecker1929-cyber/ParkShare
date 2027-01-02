@@ -21,7 +21,7 @@ const compiled=Object.fromEntries(await Promise.all(Object.entries(pieces).map(a
   return [name,(await transform(source.slice(from,source.indexOf(end,from)),{loader:'jsx'})).code];
 })));
 function component(kind,preview,{finalRelease=false,published=false,supplierAddress=''}={}){
-  const values={React,C,LEGAL_POLICY_PREVIEW:preview,LEGAL_POLICY_FINAL_RELEASE:finalRelease,LEGAL_POLICY_PUBLISHED:published,LEGAL_POLICY_EFFECTIVE_DATE:'January 2, 2027',LEGAL_SUPPLIER_ADDRESS:supplierAddress,SUPPORT_EMAIL,SUPPORT_PHONE,SUPPORT_PHONE_URI,
+  const values={React,C,LEGAL_POLICY_PREVIEW:preview,LEGAL_POLICY_FINAL_RELEASE:finalRelease,LEGAL_POLICY_PUBLISHED:published,LEGAL_POLICY_EFFECTIVE_DATE:'January 11, 2027',LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL:finalRelease?'customerservice@myparkshare.ca':SUPPORT_EMAIL,LEGAL_SUPPLIER_ADDRESS:supplierAddress,SUPPORT_EMAIL,SUPPORT_PHONE,SUPPORT_PHONE_URI,
     useState:state,useRef:value=>({current:value}),useEffect:()=>{},Header:()=>null,HomeFooter:()=>null,
     ContactField:()=>null,ResponsiveMascot:()=>null};
   const name={footer:'HomeFooter',trust:'TrustPage',help:'HelpPage',contact:'ContactPage'}[kind];
@@ -98,11 +98,15 @@ test('the Contact card adds the owner-approved phone only in policy preview with
   }
 });
 
-test('final-mode Contact displays only a supplied business address and omits empty or non-string values',()=>{
+test('final-mode Contact uses customer service and the approved phone while omitting an unavailable business address',()=>{
   const supplied='100 Test Avenue\nExample City, ON A1A 1A1';
   for(const supplierAddress of ['', '   ', null, {}, supplied]){
     const {Component}=component('contact',true,{finalRelease:true,supplierAddress});
     const card=walk(Component({})).find(node=>node.props.className==='ps-contact-details');
+    const links=walk(card).filter(node=>node.type==='a');
+    assert.deepEqual(links.map(node=>node.props.href),['mailto:customerservice@myparkshare.ca',SUPPORT_PHONE_URI]);
+    assert.equal(text(links[0]),'customerservice@myparkshare.ca');
+    assert.equal(text(links[1]),'416-670-0559');
     const address=walk(card).find(node=>node.type==='address');
     if(supplierAddress===supplied){
       assert.ok(address);assert.equal(text(address),supplied);
@@ -137,13 +141,13 @@ test('the final release uses current policy wording while QA still identifies pu
     const guide=walk(tree).find(node=>node.props['aria-label']==='Booking policies');
     assert.ok(guide);
     assert.doesNotMatch(text(guide),/proposed/i);
-    assert.match(text(guide),/January 2, 2027/);
+    assert.match(text(guide),/January 11, 2027/);
     if(published){
-      assert.match(text(guide),/Effective January 2, 2027/);
+      assert.match(text(guide),/Effective January 11, 2027/);
       assert.doesNotMatch(text(guide),/not yet published|planned|subject to publication/i);
     }else{
       assert.match(text(guide),/Final release preview — not yet published/);
-      assert.match(text(guide),/Planned effective date: January 2, 2027, subject to publication/);
+      assert.match(text(guide),/Planned effective date: January 11, 2027, subject to publication/);
     }
     const answers=help.data.flatMap(category=>category.groups.flatMap(group=>group.items));
     assert.doesNotMatch(answers.find(item=>item.q==="What if the parking space isn't available when I arrive?").a,/proposed/i);

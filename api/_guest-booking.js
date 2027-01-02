@@ -1,6 +1,6 @@
 import {createHash,createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
 import {validateBookingVehicle,bookingVehicleMetadata} from '../src/lib/bookingVehicle.js';
-import {configuredLegalRelease,validateLegalAcknowledgment,validateLegalReceipt,ensureLegalPolicyReady} from './_legal-acceptance.js';
+import {configuredLegalRelease,validateLegalAcknowledgment,validateLegalReceipt,ensureLegalPolicyReady,isPublishedLegalRelease} from './_legal-acceptance.js';
 
 // Guest capabilities are independent of Supabase authentication and grant access
 // only to the reservation attached to their private participant UUID.
@@ -35,7 +35,7 @@ export function parseGuestDetails(payload={},{env=process.env,release}={}){
   const active=configuredLegalRelease(env,release);
   const legal=active?validateLegalAcknowledgment({acceptTerms:payload.acceptTerms,releaseId:payload.releaseId},active):null;
   let name;
-  if(legal?.id==='2027-01-02'){
+  if(isPublishedLegalRelease(legal)){
     name=typeof payload.name==='string'?payload.name.trim():'';
     if(name.length<1||name.length>120||/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(name))throw new GuestBookingError('Enter your name for the booking agreement (1–120 characters).',400,'guest_name_required');
   }
@@ -128,7 +128,7 @@ export async function createGuestActor(req,res,{db,details,expiresAt,origin,rele
   const ip=typeof forwarded==='string'?forwarded.split(',')[0].trim():req.socket?.remoteAddress||'unknown';
   const digest=value=>createHmac('sha256',key()).update('guest-throttle-v1|'+guestEnvironment()+'|'+value).digest('hex');
   if(legal)await ensureLegalPolicyReady(db,legal);
-  const named=legal?.id==='2027-01-02';
+  const named=isPublishedLegalRelease(legal);
   const result=await db.rpc(named?'guest_create_participant_with_named_legal':legal?'guest_create_participant_with_legal':'guest_create_participant',{p_id:participantId,p_email:details.email,p_vehicle:details.vehicle,
     p_ip_digest:digest('ip:'+ip),p_email_digest:digest('email:'+details.email),p_expires_at:expiry,
     ...(legal?{p_release_id:legal.id,p_bundle_sha256:legal.bundleSha256,p_documents:legal.documents}:{}),...(named?{p_contact_name:details.name}:{})});

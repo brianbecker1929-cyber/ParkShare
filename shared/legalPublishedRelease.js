@@ -1,35 +1,35 @@
 // Generated from the immutable final archive. Activation is separate from preparation.
 export const LEGAL_PUBLISHED_RELEASE = Object.freeze({
-  "id": "2027-01-02",
+  "id": "2027-01-11",
   "status": "prepared-final",
   "effectiveAt": null,
-  "sourceSha256": "57c72ba5043ea82d6462d7427f52c662266d6978025567ff5696bd7c41d40764",
-  "bundleSha256": "aedc3711088664a4bb8ba644c5fad2ccdaac5fcf0a6b1c929f39172b08f2573f",
+  "sourceSha256": "c7b693253c61c73c13bbf5210bc98373cf55baa59193487728f98fa9abe9ec19",
+  "bundleSha256": "c2ab3f1b7fa0871e16f66dee119817992fd7ce88229b724c1c732725c83f2a55",
   "documents": [
     {
       "id": "terms",
-      "url": "/legal/versions/2027-01-02/terms.html",
-      "sha256": "4a7bf030cdc4f328960d045a001f865a71eba03d7656ed68621ef3fb95b1259a"
+      "url": "/legal/versions/2027-01-11/terms.html",
+      "sha256": "a02042700a9275bcf8582e8b36b2bb25e98f104ab35528fa4fe9dd477ac36275"
     },
     {
       "id": "payments",
-      "url": "/legal/versions/2027-01-02/payments.html",
-      "sha256": "b953957ed1b16ad5db9337b2248dac3301d818a5a95baa61a62e686c0aee6caa"
+      "url": "/legal/versions/2027-01-11/payments.html",
+      "sha256": "4b86d8d690a998e5564dd15fab034c5ff4a5e8d18b108d34932fbfb8a46a0e03"
     },
     {
       "id": "cancellations",
-      "url": "/legal/versions/2027-01-02/cancellations.html",
-      "sha256": "43054222c8899d7f87d8945c802c141ec325caf4920cc6759f08894dfc6797cd"
+      "url": "/legal/versions/2027-01-11/cancellations.html",
+      "sha256": "87f40243c8ac8c20add98e53e6b7e56d6efccb32baac02fd18b8fc027965a2ef"
     },
     {
       "id": "liability",
-      "url": "/legal/versions/2027-01-02/liability.html",
-      "sha256": "d9e5a8f3462b05b5c8a501510b142917896f598b6347b836323c073ece2638eb"
+      "url": "/legal/versions/2027-01-11/liability.html",
+      "sha256": "a673682de820d3b6353e951743a5920e35c0a0ea4ec704f392c4805b0829199c"
     },
     {
       "id": "privacy",
-      "url": "/legal/versions/2027-01-02/privacy.html",
-      "sha256": "879efd49aaa3482fe9c5bd5f6f4c13a3545535a4da57ce57c3b522a0fbbfe5aa"
+      "url": "/legal/versions/2027-01-11/privacy.html",
+      "sha256": "a366ceda64b55b475431fee9381cde8f19602c0c9ef2c13248be702202ac6247"
     }
   ]
 });

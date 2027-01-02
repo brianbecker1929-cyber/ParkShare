@@ -13,7 +13,7 @@ function assertSharedSupportImport(code, modulePath) {
     `SUPPORT_EMAIL is imported from ${modulePath}`);
 }
 
-test("published support inbox matches the existing contact-form destination", () => {
+test("the operational support inbox keeps the existing contact-form destination", () => {
   assert.equal(SUPPORT_EMAIL, "info@myparkshare.ca");
 });
 
@@ -53,7 +53,7 @@ test("contact endpoint uses the shared inbox, sets Reply-To and keeps failure ro
   assert.doesNotMatch(code, /support@myparkshare\.ca/i);
 });
 
-test("all public legal and contact links resolve through the canonical mailbox", async () => {
+test("legacy legal and contact links retain the original support mailbox", async () => {
   const app = await read("../src/App.jsx");
   assertSharedSupportImport(app, "./lib/supportContact");
   assert.match(app, /<LegalLink href=\{\x60mailto:\$\{SUPPORT_EMAIL\}\x60\}>\{SUPPORT_EMAIL\}<\/LegalLink>/);

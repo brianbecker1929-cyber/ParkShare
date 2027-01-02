@@ -123,16 +123,18 @@ test('the policy component has no account, payment, database or application depe
 test('final QA uses the selected release copy while clearly withholding a publication claim',async()=>{
   const {Component}=await loadPolicyPage({
     __PARKSHARE_LEGAL_QA__:'true',__PARKSHARE_LEGAL_ACCEPTANCE_QA__:'true',
-    __PARKSHARE_LEGAL_VERSION__:'"2027-01-02"',__PARKSHARE_LEGAL_FINAL__:'true',__PARKSHARE_LEGAL_PUBLISHED__:'false',
+    __PARKSHARE_LEGAL_VERSION__:'"2027-01-11"',__PARKSHARE_LEGAL_FINAL__:'true',__PARKSHARE_LEGAL_PUBLISHED__:'false',
   });
   const dom=new JSDOM(renderToStaticMarkup(React.createElement(Component,{kind:'terms'})));
   const page=dom.window.document;
-  assert.equal(page.querySelector('[data-legal-version]').dataset.legalVersion,'2027-01-02');
+  assert.equal(page.querySelector('[data-legal-version]').dataset.legalVersion,'2027-01-11');
   assert.equal(page.querySelector('[data-legal-status]').dataset.legalStatus,'final-preview');
   const notice=page.querySelector('[aria-label="Final release preview notice"]');
   assert.match(notice.textContent,/Final release preview — not yet published/);
-  assert.match(notice.textContent,/Planned effective date: January 2, 2027, subject to publication/);
+  assert.match(notice.textContent,/Planned effective date: January 11, 2027, subject to publication/);
   assert.equal(page.querySelector('[aria-label="Policy effective date"]'),null);
+  assert.ok(page.querySelector('a[href="mailto:customerservice@myparkshare.ca"]'));
+  assert.doesNotMatch(page.querySelector('[aria-label="Business contact"]').textContent,/info@myparkshare.ca/);
   assert.doesNotMatch(page.querySelector('article').textContent,/proposed polic(?:y|ies)|Draft dated/i);
   assert.match(page.querySelector('.ps-legal-draft-date').textContent,/Publication pending/);
   dom.window.close();
@@ -141,14 +143,14 @@ test('final QA uses the selected release copy while clearly withholding a public
 test('only an active published release labels all five final policies effective',async()=>{
   const {Component}=await loadPolicyPage({
     __PARKSHARE_LEGAL_QA__:'true',__PARKSHARE_LEGAL_ACCEPTANCE_QA__:'true',
-    __PARKSHARE_LEGAL_VERSION__:'"2027-01-02"',__PARKSHARE_LEGAL_FINAL__:'true',__PARKSHARE_LEGAL_PUBLISHED__:'true',
+    __PARKSHARE_LEGAL_VERSION__:'"2027-01-11"',__PARKSHARE_LEGAL_FINAL__:'true',__PARKSHARE_LEGAL_PUBLISHED__:'true',
   });
   for(const policy of LEGAL_PUBLISHED_DOCUMENTS){
     const dom=new JSDOM(renderToStaticMarkup(React.createElement(Component,{kind:policy.id})));
     const page=dom.window.document;
     assert.equal(page.querySelector('[data-legal-status]').dataset.legalStatus,'published');
-    assert.match(page.querySelector('[aria-label="Policy effective date"]').textContent,/Effective January 2, 2027/);
-    assert.match(page.querySelector('.ps-legal-draft-date').textContent,/Version 2027-01-02/);
+    assert.match(page.querySelector('[aria-label="Policy effective date"]').textContent,/Effective January 11, 2027/);
+    assert.match(page.querySelector('.ps-legal-draft-date').textContent,/Version 2027-01-11/);
     assert.equal(page.querySelector('h1').textContent,policy.title);
     assert.doesNotMatch(page.body.textContent,/proposed polic(?:y|ies)|not yet published|not yet effective|Draft dated|Publication pending/i);
     assert.equal(page.querySelectorAll('article > section').length,policy.sections.length);

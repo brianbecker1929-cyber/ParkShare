@@ -97,7 +97,7 @@ import { premiumVehicleUrl } from "./lib/premiumVehicle";
 import { getRouteForState, getRouteFromPath, updateRouteMetadata } from "./lib/routes";
 import { AVAILABILITY_DAYS, createAvailabilityPreset, formatAvailabilitySummary, hasAnyAvailability, normalizeAvailability } from "./lib/listingAvailability";
 import LegalAgreement, {LegalAgreementText} from './components/LegalAgreement.jsx';
-import {LEGAL_POLICY_PREVIEW,LEGAL_ACCEPTANCE_QA,LEGAL_POLICY_FINAL_RELEASE,LEGAL_POLICY_PUBLISHED,LEGAL_POLICY_EFFECTIVE_DATE,LEGAL_SUPPLIER_ADDRESS,LEGAL_DRAFT_VERSION,legalAgreementPath,legalAcceptancePayload,recordLegalAcceptance} from './lib/legalPolicy.js';
+import {LEGAL_POLICY_PREVIEW,LEGAL_ACCEPTANCE_QA,LEGAL_POLICY_FINAL_RELEASE,LEGAL_POLICY_PUBLISHED,LEGAL_POLICY_EFFECTIVE_DATE,LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,LEGAL_SUPPLIER_ADDRESS,LEGAL_DRAFT_VERSION,legalAgreementPath,legalAcceptancePayload,recordLegalAcceptance} from './lib/legalPolicy.js';
 import { addCalendarDays, dateInScheduleTimezone, isCalendarDate, validateHostAvailabilityExceptions, validateHostExceptionDates } from "./lib/availabilityExceptionDates";
 
 const LegalPolicyPage = React.lazy(() => import("./legal/LegalPolicyPage.jsx"));
@@ -11635,7 +11635,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
             {LEGAL_POLICY_PREVIEW && typeof LEGAL_SUPPLIER_ADDRESS === 'string' && LEGAL_SUPPLIER_ADDRESS.trim() && <address className="ps-contact-business-address" aria-label="Business contact address">{LEGAL_SUPPLIER_ADDRESS}</address>}
           </div>
           {LEGAL_POLICY_PREVIEW ? <div className="ps-contact-detail-links">
-            <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+            <a href={`mailto:${LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL}`}>{LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL}</a>
             <a href={SUPPORT_PHONE_URI}>{SUPPORT_PHONE}</a>
           </div> : <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>}
         </section>

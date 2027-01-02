@@ -1,5 +1,6 @@
 import {LEGAL_DRAFT_RELEASE} from '../shared/legalRelease.js';
 import {LEGAL_PUBLISHED_RELEASE} from '../shared/legalPublishedRelease.js';
+import {LEGAL_PREVIOUS_PUBLISHED_RELEASE} from '../shared/legalPreviousRelease.js';
 
 const QA_PROJECT='prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC';
 const QA_DATABASE='https://heqxirlsorcztsawaldg.supabase.co';
@@ -7,12 +8,17 @@ const PRODUCTION_PROJECT='prj_oGpk1UWJ0NfPfAIxBYQv6bkv437z';
 const PRODUCTION_DATABASE='https://oyxrussraxjgqwzpwyca.supabase.co';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256=/^[0-9a-f]{64}$/;
-const RELEASE_IDS=new Set(['2027-01-01-draft','2027-01-02']);
+const PUBLISHED_RELEASES=new Map([LEGAL_PREVIOUS_PUBLISHED_RELEASE,LEGAL_PUBLISHED_RELEASE].map(release=>[release.id,release]));
+const RELEASE_IDS=new Set([LEGAL_DRAFT_RELEASE.id,...PUBLISHED_RELEASES.keys()]);
 const CONTEXTS={driver:new Set(['driver_terms','driver_checkout','account_signup']),host:new Set(['host_terms','host_onboarding','host_application','account_signup'])};
 
 export class LegalAcceptanceError extends Error {
   constructor(message,status=503,code='legal_acceptance_unavailable') {super(message);this.status=status;this.code=code;}
 }
+
+// A retained final release keeps its receipt requirements when a newer package
+// is prepared. The trusted deployment still selects one exact release.
+export function isPublishedLegalRelease(release){return PUBLISHED_RELEASES.has(release?.id);}
 
 // Both modes default off. Their targets and key classes are independent, so a
 // copied Preview flag or stale review branch cannot activate live acceptance.
@@ -27,7 +33,7 @@ export function legalPolicyConfiguration(env=process.env) {
     if(env.VERCEL_ENV!=='production'||env.VERCEL_PROJECT_ID!==PRODUCTION_PROJECT
       ||env.SUPABASE_URL!==PRODUCTION_DATABASE||env.VITE_SUPABASE_URL!==PRODUCTION_DATABASE
       ||!/^(?:sk|rk)_live_[^\s]+$/.test(env.STRIPE_SECRET_KEY||'')
-      ||env.LEGAL_POLICY_RELEASE_ID!==undefined&&env.LEGAL_POLICY_RELEASE_ID!=='2027-01-02'||!addressValid) {
+      ||env.LEGAL_POLICY_RELEASE_ID!==undefined&&env.LEGAL_POLICY_RELEASE_ID!==LEGAL_PUBLISHED_RELEASE.id||!addressValid) {
       throw new LegalAcceptanceError('The published legal release requires the verified Production project, database, Stripe Live mode and approved supplier address.',503,'legal_policy_production_configuration');
     }
     return {mode:'production',release:LEGAL_PUBLISHED_RELEASE,supplierAddress};
@@ -40,7 +46,7 @@ export function legalPolicyConfiguration(env=process.env) {
   const id=env.LEGAL_POLICY_RELEASE_ID??LEGAL_DRAFT_RELEASE.id;
   if(!RELEASE_IDS.has(id))throw new LegalAcceptanceError('The configured legal release is unavailable.',503,'legal_policy_configuration');
   if((supplierAddress||env.VITE_LEGAL_SUPPLIER_ADDRESS)&&!addressValid)throw new LegalAcceptanceError('The server and browser supplier address must match.',503,'legal_policy_qa_configuration');
-  return {mode:'qa',release:id===LEGAL_DRAFT_RELEASE.id?LEGAL_DRAFT_RELEASE:LEGAL_PUBLISHED_RELEASE,supplierAddress:addressValid?supplierAddress:null};
+  return {mode:'qa',release:id===LEGAL_DRAFT_RELEASE.id?LEGAL_DRAFT_RELEASE:PUBLISHED_RELEASES.get(id),supplierAddress:addressValid?supplierAddress:null};
 }
 
 export function legalPolicyEnabled(env=process.env){return legalPolicyConfiguration(env)!==null;}
@@ -101,7 +107,7 @@ export async function ensureLegalPolicyReady(db,release) {
   if(result.error||result.data!==true)throw new LegalAcceptanceError('The legal acceptance service is not ready. Please try again.');
   const copies=await db.rpc('booking_legal_copies_ready');
   if(copies.error||copies.data!==true)throw new LegalAcceptanceError('The booking agreement copy service is not ready. Please try again.');
-  if(release?.id===LEGAL_PUBLISHED_RELEASE.id){
+  if(isPublishedLegalRelease(release)){
     const published=await db.rpc('legal_policy_published_release_ready',{p_release_id:release.id,p_bundle_sha256:release.bundleSha256});
     if(published.error||published.data!==true)throw new LegalAcceptanceError('The published legal release is not installed. Please try again.');
   }
@@ -114,7 +120,7 @@ export async function acceptRegisteredLegal({db,user,body,env=process.env,releas
   if(!active)throw new LegalAcceptanceError('The legal release is not active.',404,'legal_policy_disabled');
   const archived=validateLegalAcknowledgment(body,active);
   if(!user||user.isGuest||!UUID.test(user.id||''))throw new LegalAcceptanceError('Sign in to accept these terms.',401,'legal_acceptance_auth_required');
-  const needsConsumerName=archived.id===LEGAL_PUBLISHED_RELEASE.id&&context==='driver_checkout';
+  const needsConsumerName=isPublishedLegalRelease(archived)&&context==='driver_checkout';
   const profile=await db.from('profiles').select(needsConsumerName?'role,name':'role').eq('id',user.id).maybeSingle();
   if(profile.error)throw new LegalAcceptanceError('Your account role could not be verified. Please try again.');
   const accountRole=profile.data?.role;

@@ -28,7 +28,7 @@ const legalFixtures=Object.fromEntries(await Promise.all(Object.entries({
  legacy:{preview:false,acceptance:false},preview:{preview:true,acceptance:false},acceptance:{preview:true,acceptance:true},final:{preview:true,acceptance:true,final:true},
 }).map(async([mode,flags])=>{
  const built=await build({stdin:{contents:`export {default as LegalAgreement,LegalAgreementText} from './src/components/LegalAgreement.jsx'; export * from './src/lib/legalPolicy.js';`,resolveDir:new URL('..',import.meta.url).pathname},bundle:true,platform:'node',format:'cjs',packages:'external',write:false,
-  define:{__PARKSHARE_LEGAL_QA__:JSON.stringify(flags.preview),__PARKSHARE_LEGAL_ACCEPTANCE_QA__:JSON.stringify(flags.acceptance),__PARKSHARE_LEGAL_FINAL__:JSON.stringify(flags.final===true),__PARKSHARE_LEGAL_PUBLISHED__:'false',__PARKSHARE_LEGAL_VERSION__:JSON.stringify(flags.final?'2027-01-02':'2027-01-01-draft')}});
+  define:{__PARKSHARE_LEGAL_QA__:JSON.stringify(flags.preview),__PARKSHARE_LEGAL_ACCEPTANCE_QA__:JSON.stringify(flags.acceptance),__PARKSHARE_LEGAL_FINAL__:JSON.stringify(flags.final===true),__PARKSHARE_LEGAL_PUBLISHED__:'false',__PARKSHARE_LEGAL_VERSION__:JSON.stringify(flags.final?'2027-01-11':'2027-01-01-draft')}});
  const compiled={exports:{}};
  new Function('require','module','exports',built.outputFiles[0].text)(createRequire(import.meta.url),compiled,compiled.exports);
  return [mode,compiled.exports];
@@ -523,6 +523,18 @@ test('previewing proposed policies leaves actual guest consent pinned to the leg
 
 const finalGuestDetails=(name='Guest Driver')=>({...guestDetails(),name,acceptTerms:false});
 
+test('the staged final agreement shows customer service and the approved phone while legacy display and archive links stay unchanged',()=>{
+ for(const mode of ['legacy','preview','acceptance'])assert.equal(legalFixtures[mode].LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,'info@myparkshare.ca');
+ assert.equal(legalFixtures.final.LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,'customerservice@myparkshare.ca');
+ const markup=renderToStaticMarkup(React.createElement(legalFixtures.final.LegalAgreement,{checked:false,onChange(){}}));
+ assert.match(markup,/ESKA Technologies Inc\., operator of MyParkShare · customerservice@myparkshare\.ca · 416-670-0559/);
+ assert.doesNotMatch(markup,/info@myparkshare\.ca|Business address|address pending/);
+ const paths=[...markup.matchAll(/href="([^"]+)"/g)].map(match=>match[1]);
+ assert.equal(paths.length,5);assert.ok(paths.every(path=>path.startsWith('/legal/versions/2027-01-11/')));
+ assert.equal(legalFixtures.preview.legalAgreementPath('terms'),'/legal/versions/legacy-2027-01-01/terms.html');
+ assert.equal(legalFixtures.acceptance.legalAgreementPath('terms'),'/legal/versions/2027-01-01-draft/terms.html');
+});
+
 test('the selected final release collects the full name above email using the existing guest field design',()=>{
  const Fields=guestFieldsComponent('final');
  const markup=renderToStaticMarkup(React.createElement(Fields,{value:finalGuestDetails(),onChange(){}}));
@@ -570,7 +582,7 @@ test('final guest checkout sends the accepted named contract with the server-sel
   setFinalPolicyAcceptance(h,true);await h.pay();
   assert.equal(h.requests.length,1);
   assert.equal(h.requests[0].body.guest.name,'Guest Driver');
-  assert.equal(h.requests[0].body.guest.releaseId,'2027-01-02');
+  assert.equal(h.requests[0].body.guest.releaseId,'2027-01-11');
   assert.equal(h.requests[0].body.guest.acceptTerms,true);
   assert.equal(h.authReads.length,0);
  }finally{h.stop();}
