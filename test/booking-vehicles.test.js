@@ -12,7 +12,7 @@ test("booking review requires a saved vehicle selection", () => {
   assert.match(app, /ps-booking-vehicle-options/);
   assert.match(app, /role="radiogroup"/);
   assert.match(app, /vehicleId: selectedVehicle\.id/);
-  assert.match(app, /disabled=\{redirecting \|\| !selectedVehicle\}/);
+  assert.match(app, /disabled=\{redirecting \|\| !selectedVehicle(?: \|\| LEGAL_ACCEPTANCE_QA && !legalAccepted)?\}/);
   assert.match(app, /getVehicleAssetPath\(vehicle\)/);
 });
 

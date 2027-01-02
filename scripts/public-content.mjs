@@ -6,6 +6,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {join} from 'node:path';
 import {SITE_ORIGIN, PARKSHARE_ROUTES} from '../src/lib/routes.js';
 import {SUPPORT_EMAIL} from '../src/lib/supportContact.js';
+import {legalBuildDefines} from '../shared/legalPolicyPreview.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export const escapeHtml = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll("'", '&#39;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -29,8 +30,12 @@ function actionDestination(label) {
   if (/^(explore )?trust & safety$/.test(text)) return '/trust-and-safety';
   if (/^(help|help & faq|view all help & faq)$/.test(text)) return '/help';
   if (/^(contact us|contact|contact myparkshare|contact support)$/.test(text)) return '/contact';
-  if (/^(about|about myparkshare)$/.test(text)) return '/about';
-  if (/^(legal & t\/c|terms of service|terms and conditions)$/.test(text)) return '/terms';
+  if (/^(about|about us|about myparkshare)$/.test(text)) return '/about';
+  if (/^discover(?:\s*[▴▾])?$/.test(text)) return '/discover';
+  if (/^(legal & t\/c|terms of service|terms and conditions|terms & conditions)$/.test(text)) return '/terms';
+  if (/^(payment processing(?: agreement)?|payments(?: and| &)? host payouts?|payments and host payout policy)$/.test(text)) return '/payments';
+  if (/^(cancellations? (?:and|&) refunds?|cancellation and refund policy)$/.test(text)) return '/cancellations';
+  if (/^(safety (?:and|&) liability|safety,? insurance and liability|parking safety, insurance and liability policy|liability disclaimer)$/.test(text)) return '/liability';
   if (text === 'privacy policy') return '/privacy';
   return null;
 }
@@ -48,12 +53,15 @@ export function readOnlyMarkup(html) {
 
 export async function createPublicRenderer() {
   let source = await readFile(join(root, 'src/App.jsx'), 'utf8');
+  // Policy pages are deferred in the interactive app, but their complete text
+  // must remain synchronous in static documents and downloadable copies.
+  source = source.replace('const LegalPolicyPage = React.lazy(() => import("./legal/LegalPolicyPage.jsx"));', 'import LegalPolicyPage from "./legal/LegalPolicyPage.jsx";');
   if (!source.includes('export default function App(')) throw new Error('Public rendering entry could not be identified');
   // Build-only entry: reuse authored pages and the anonymous homepage App tree.
   // Effects do not run here; service/network access remains forbidden.
   source = 'const useLayoutEffect = React.useEffect;\n' + source.replace('export default function App(', 'function App(').replace('useEffect, useLayoutEffect,', 'useEffect,').replaceAll('fetchPriority=', 'fetchpriority=')
     + '\nexport {App,LandingPage,HostPage,HostCalculatorPage,DriverPage,AboutPage,TrustPage,HelpPage,ContactPage,LegalPage,BrowseView,DiscoverView,HELP_DATA};';
-  const result = await build({stdin: {contents: source, resolveDir: join(root, 'src'), sourcefile: 'App.jsx', loader: 'jsx'}, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, define: {'import.meta.env': '{}'},
+  const result = await build({stdin: {contents: source, resolveDir: join(root, 'src'), sourcefile: 'App.jsx', loader: 'jsx'}, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, loader:{'.css':'empty'}, define: {'import.meta.env': '{}', ...legalBuildDefines(process.env)},
     plugins: [{name: 'public-render-no-services', setup(b) {
       b.onResolve({filter: /supabaseClient(?:\.js)?$/}, () => ({path: 'services', namespace: 'public-only'}));
       b.onResolve({filter: /^@react-google-maps\/api$/}, () => ({path: 'maps', namespace: 'public-only'}));
@@ -71,12 +79,16 @@ export async function createPublicRenderer() {
     const overview = `<footer data-public-overview=""><p>MyParkShare is operated by ESKA Technologies Inc. and connects Drivers with private parking Hosts in Canada. Availability depends on the listings offered by Hosts.</p>${navigation}<noscript><p>Enable JavaScript for live maps, booking, account features and forms. For support, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p></noscript></footer>`;
     return {
       questions,
-      render(route) {
+      render(route, {readOnlyNavigation = false} = {}) {
         if (route.private) return {html: '', jsonLd: ''};
         const components = {landing: 'LandingPage', host: 'HostPage', 'host-calculator': 'HostCalculatorPage', driver: 'DriverPage', about: 'AboutPage', trust: 'TrustPage', help: 'HelpPage', contact: 'ContactPage', legal: 'LegalPage'};
         const Component = route.path === '/' ? pages.App : route.screen === 'app' ? pages[route.tab === 'Browse' ? 'BrowseView' : 'DiscoverView'] : pages[components[route.screen]];
         if (!Component) throw new Error('Missing public page renderer: ' + route.path);
         const props = {user: null, tab: route.tab || 'Browse', section: route.anchor || 'terms', mode: route.tab === 'Restaurants' ? 'restaurants' : route.tab === 'Events & Festivals' ? 'events' : null};
+        // A standalone staged snapshot needs the same conditional public
+        // navigation as the interactive page. These callbacks never execute
+        // during rendering; readOnlyMarkup turns their buttons into links.
+        if(readOnlyNavigation)for(const key of ['onLogoClick','onTabChange','onHostClick','onDriverClick','onAboutClick','onTrustClick','onHelpClick','onContactClick','onLegalClick','onShowAuth'])props[key]=()=>{};
         const oldFetch = globalThis.fetch;
         let html;
         try { globalThis.fetch = () => {throw new Error('Network access is unavailable during public rendering');}; html = (route.path === '/' ? renderToString : renderToStaticMarkup)(React.createElement(Component, props)); }

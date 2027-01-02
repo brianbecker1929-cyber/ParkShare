@@ -6,6 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {transformSync} from 'esbuild';
 import {signupOutcome} from '../src/lib/authForm.js';
 import {validateDriverProfile,getDriverProfileCompletion} from '../src/lib/driverProfile.js';
+import {legacyLegalFixture} from './helpers/legacy-legal-fixture.js';
 const app=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
 const source=readFileSync(new URL('../api/profile.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace('export default async function handler','return async function handler');
 const method=(req,res,verb)=>{if(req.method===verb)return true;res.status(405).json({error:'Method not allowed'});return false;};
@@ -68,8 +69,8 @@ function signupHarness(result,throwing=false,signupRole=null){
  const state=[];let index=0,root;const events=[];
  const hooks={useState(initial){const i=index++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],value=>{state[i]=typeof value==='function'?value(state[i]):value;}];}};
  const supabase={auth:{signUp:async()=>{events.push('signup');if(throwing)throw Error('offline');return result;},resetPasswordForEmail:async(email)=>{events.push(['reset',email]);return {data:{},error:null};},resend:async()=>{events.push('resend');return {data:{user:null,session:null},error:null};}}};
- const make=new Function('React','useState','useRef','useEffect','emptyAuthForm','isUnconfirmedEmailError','MIN_NEW_PASSWORD_LENGTH','signupOutcome','validateAuthForm','supabase','C','window','buildAppUser',modalCode+';return SignInModal;');
- const Modal=make(React,hooks.useState,initial=>{const i=index++;if(!(i in state))state[i]={current:initial};return state[i];},()=>{},emptyAuthForm,isUnconfirmedEmailError,MIN_NEW_PASSWORD_LENGTH,signupOutcome,validateAuthForm,supabase,{}, {location:{origin:'https://synthetic.invalid'}},()=>{throw Error('unexpected authentication');});
+ const make=new Function(...Object.keys(legacyLegalFixture),'React','useState','useRef','useEffect','emptyAuthForm','isUnconfirmedEmailError','MIN_NEW_PASSWORD_LENGTH','signupOutcome','validateAuthForm','supabase','C','window','buildAppUser',modalCode+';return SignInModal;');
+ const Modal=make(...Object.values(legacyLegalFixture),React,hooks.useState,initial=>{const i=index++;if(!(i in state))state[i]={current:initial};return state[i];},()=>{},emptyAuthForm,isUnconfirmedEmailError,MIN_NEW_PASSWORD_LENGTH,signupOutcome,validateAuthForm,supabase,{}, {location:{origin:'https://synthetic.invalid'}},()=>{throw Error('unexpected authentication');});
  const props={initialScreen:'signup',signupRole,onAuth:()=>events.push('auth'),onClose:()=>events.push('close')};
  function render(){index=0;root=Modal(props);return root;}
  function text(n){return renderToStaticMarkup(n).replace(/<[^>]+>/g,'');}

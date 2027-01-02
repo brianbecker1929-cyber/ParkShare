@@ -189,7 +189,7 @@ function driverTicketFields(args) {
     TIME_REMAINING: e(args.timeRemaining || "Not provided"),
     ADDED_TIME: e(args.addedTime || "Not provided"),
     AMOUNT_CHARGED: e(args.amountCharged || "Not provided"),
-    PRICING_BREAKDOWN_BLOCK: pricingReceiptHtml(args) + bookingCancellationHtml(args),
+    PRICING_BREAKDOWN_BLOCK: pricingReceiptHtml(args) + bookingCancellationHtml(args) + (args.agreementCopyHtml || ''),
     EXTENSION_PAYMENT_MESSAGE: e(args.amountChargedCents === 0 ? 'No additional payment was needed. Your space is reserved longer.' : 'Your extension is paid and your space is reserved longer.'),
     HOST_EXTENSION_PAYMENT_MESSAGE: e(args.amountChargedCents === 0 ? `${args.driverName || 'Your Driver'} added time with no additional payment.` : `${args.driverName || 'Your Driver'} has paid for extra time in your driveway.`),
     NEW_END_TIME: e(args.newEndTime || "Not provided"),

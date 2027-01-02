@@ -5,9 +5,10 @@ import {departureCalendarDate,endHourForDate,endHourForInstant} from '../src/lib
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {transform} from 'esbuild';
+import {build,transform} from 'esbuild';
 import {bookingReadinessMessage} from '../src/lib/bookingReadiness.js';
 import {getListingSpotLayout} from '../src/lib/listingSpotLayout.js';
 import {canChooseListingSpot,availabilityRequestKey,listingSpotStatusText,listingAvailabilityMessage} from '../src/lib/spotAvailability.js';
@@ -23,15 +24,24 @@ import {VEHICLE_TYPES} from '../src/lib/vehicleTypes.js';
 import {validId} from '../src/lib/privateListingAccess.js';
 import * as bookingCancellation from '../src/lib/bookingCancellation.js';
 const source=await readFile(new URL('../src/App.jsx',import.meta.url),'utf8');
+const legalFixtures=Object.fromEntries(await Promise.all(Object.entries({
+ legacy:{preview:false,acceptance:false},preview:{preview:true,acceptance:false},acceptance:{preview:true,acceptance:true},final:{preview:true,acceptance:true,final:true},
+}).map(async([mode,flags])=>{
+ const built=await build({stdin:{contents:`export {default as LegalAgreement,LegalAgreementText} from './src/components/LegalAgreement.jsx'; export * from './src/lib/legalPolicy.js';`,resolveDir:new URL('..',import.meta.url).pathname},bundle:true,platform:'node',format:'cjs',packages:'external',write:false,
+  define:{__PARKSHARE_LEGAL_QA__:JSON.stringify(flags.preview),__PARKSHARE_LEGAL_ACCEPTANCE_QA__:JSON.stringify(flags.acceptance),__PARKSHARE_LEGAL_FINAL__:JSON.stringify(flags.final===true),__PARKSHARE_LEGAL_PUBLISHED__:'false',__PARKSHARE_LEGAL_VERSION__:JSON.stringify(flags.final?'2027-01-11':'2027-01-01-draft')}});
+ const compiled={exports:{}};
+ new Function('require','module','exports',built.outputFiles[0].text)(createRequire(import.meta.url),compiled,compiled.exports);
+ return [mode,compiled.exports];
+})));
 const compiledDetail=await transform(source.slice(source.indexOf('function ListingDetail('),source.indexOf('// The email opens the actual booked listing')).replaceAll('import.meta.env.VITE_GOOGLE_MAPS_API_KEY','false'),{loader:'jsx'});
 const C={navy:'#0E1B2E',moss:'#42865b',muted:'#666',hazard:'#e2571c',concrete:'#eee'};
 function walk(node,out=[]){if(!node||typeof node!=='object')return out;out.push(node);for(const child of React.Children.toArray(node.props?.children))walk(child,out);return out;}
 const open=count=>({available:true,hostScheduleOpen:true,spacesTotal:count,spacesFree:count,spotStatus:Object.fromEntries(Array.from({length:count},(_,i)=>[String.fromCharCode(65+i),true]))});
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function detailHarness({count=4,flags,fetcher,bookability='ready',clock,searchPeriod,guestEnabled=true,guestProbe,signedIn=false,initialSpotPickerOpen=false}={}){
+function detailHarness({count=4,flags,fetcher,bookability='ready',clock,searchPeriod,guestEnabled=true,guestProbe,signedIn=false,initialSpotPickerOpen=false,legalMode='legacy'}={}){
  const slots=[],effects=[],requests=[],scrolls=[],intervals=new Map();let cursor=0,dirty=false,tree,timerId=0;
  const props={onRequestSignIn:()=>{},initialSpotPickerOpen,listing:{id:'db-7',spaces:flags?flags.filter(Boolean).length:count,spots:flags?.map(forRent=>({forRent}))||[],title:'Synthetic layout',price:12,features:[],searchPeriod,timeZone:'America/Toronto'},user:signedIn?{id:'driver',vehicleMake:'Honda',vehicleModel:'Accord',vehicleColour:'Blue',licensePlate:'QA 250'}:null};
- const values={emptyGuestCheckout,validateGuestCheckout,guestVehiclePreview,parkingSearchSelection,listingRateSummary,quoteListing,pricingLineLabel,parkingCalendarMonthEnd,departureCalendarDate,endHourForDate,endHourForInstant,React,C,useListingBookability:()=>({status:bookability,retry:()=>{}}),bookingReadinessMessage,getListingSpotLayout,canChooseListingSpot,availabilityRequestKey,listingAvailabilityMessage,formatBookNowTimes:(zone,hours)=>formatBookNowTimes(zone,hours,clock===undefined?Date.now():clock),getBookableVehicles,futureBookingDate,localCalendarDate,calculateBookingAmounts,validateBookingDuration,validateScheduledBooking,invalidScheduledHours,MAX_BOOKING_HOURS,
+ const values={...legalFixtures[legalMode],emptyGuestCheckout,validateGuestCheckout,guestVehiclePreview,parkingSearchSelection,listingRateSummary,quoteListing,pricingLineLabel,parkingCalendarMonthEnd,departureCalendarDate,endHourForDate,endHourForInstant,React,C,useListingBookability:()=>({status:bookability,retry:()=>{}}),bookingReadinessMessage,getListingSpotLayout,canChooseListingSpot,availabilityRequestKey,listingAvailabilityMessage,formatBookNowTimes:(zone,hours)=>formatBookNowTimes(zone,hours,clock===undefined?Date.now():clock),getBookableVehicles,futureBookingDate,localCalendarDate,calculateBookingAmounts,validateBookingDuration,validateScheduledBooking,invalidScheduledHours,MAX_BOOKING_HOURS,
   getEventParkingSuggestion:()=>null,isListingImageUrl:()=>false,formatVehicleVisualSummary:()=>'Saved primary vehicle',formatAvailabilitySummary:()=>'Open',formatHour:value=>String(value),money:value=>`$${value.toFixed(2)}`,bookingCheckoutKey:({chosenSpot,date})=>`${chosenSpot}:${date}`,HOUR_OPTIONS:Array.from({length:96},(_,i)=>i/4),END_HOUR_OPTIONS:Array.from({length:191},(_,i)=>(i+1)/4),
   window:{scrollTo:options=>scrolls.push(options),setInterval:fn=>{intervals.set(++timerId,fn);return timerId;},clearInterval:id=>intervals.delete(id),addEventListener(){},removeEventListener(){}},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},
   fetch:async(url,options)=>{requests.push({url,options});if(url==='/api/guest-session')return guestProbe?guestProbe(url,options):{ok:true,json:async()=>({enabled:guestEnabled})};if(fetcher)return fetcher(url,options);return {ok:true,json:async()=>open(count)};},
@@ -57,12 +67,14 @@ const refFor=node=>Number(React.version.split('.')[0])>=19?node.props.ref:node.r
 const nodeText=node=>React.Children.toArray(node?.props?.children).map(child=>typeof child==='object'?nodeText(child):String(child)).join('');
 const stepHeadings=h=>walk(h.render()).filter(node=>node.type==='h3'&&node.props.className==='ps-booking-step-heading').map(nodeText);
 const inlineLayout=h=>h.find(node=>node.type===h.values.ListingParkingLayoutOverview);
+const compiledGuestFields=await transform(source.slice(source.indexOf('function GuestCheckoutFields('),source.indexOf('async function persistDriverProfile(')),{loader:'jsx'});
+function guestFieldsComponent(legalMode='legacy',{useState=React.useState}={}){
+ const values={...legalFixtures[legalMode],React,useState,validateGuestCheckout,VEHICLE_MAKES,VEHICLE_MODELS,VEHICLE_COLOURS,VEHICLE_TYPES};
+ return new Function(...Object.keys(values),compiledGuestFields.code+';return GuestCheckoutFields;')(...Object.values(values));
+}
 
 test('actual guest form renders only contact, vehicle and terms fields with no password or signup profile',async()=>{
- const section=source.slice(source.indexOf('function GuestCheckoutFields('),source.indexOf('async function persistDriverProfile('));
- const compiled=await transform(section,{loader:'jsx'});
- const values={React,useState:React.useState,validateGuestCheckout,VEHICLE_MAKES,VEHICLE_MODELS,VEHICLE_COLOURS,VEHICLE_TYPES};
- const Fields=new Function(...Object.keys(values),compiled.code+';return GuestCheckoutFields;')(...Object.values(values));
+ const Fields=guestFieldsComponent();
  const markup=renderToStaticMarkup(React.createElement(Fields,{value:emptyGuestCheckout(),onChange(){}}));
  assert.match(markup,/No account or password/);assert.match(markup,/type="email"/);assert.match(markup,/type="checkbox"/);
  for(const id of ['guest-checkout-email','guest-checkout-vehicle-make','guest-checkout-vehicle-model','guest-checkout-vehicle-colour','guest-checkout-vehicle-license-plate'])assert.ok(markup.includes('id="'+id+'"'),id);
@@ -341,11 +353,11 @@ const user=(id='A')=>({id,vehicleMake:'Honda',vehicleModel:'Civic',vehicleColour
 const session=id=>({data:{session:id?{user:{id},access_token:id+'-synthetic'}:null},error:null});
 const response=()=>({ok:true,status:200,json:async()=>({url:'https://checkout.stripe.com/synthetic-only'})});
 function nodes(node,predicate,out=[]){if(!node||typeof node!=='object')return out;if(predicate(node))out.push(node);for(const child of React.Children.toArray(node.props?.children))nodes(child,predicate,out);return out;}
-function paymentHarness({auth=async()=>session('A'),refresh=async()=>session('A'),post=async()=>response()}={}){
+function paymentHarness({auth=async()=>session('A'),refresh=async()=>session('A'),post=async()=>response(),legalMode='legacy'}={}){
  const slots=[],effects=[],setups=[],writes=[],requests=[],redirects=[],vehicles=[],authReads=[],refreshes=[];let cursor=0,dirty=false,tree,closed=0,successes=0;
  let props={listing:{id:'db-7',title:'Synthetic parking',price:12,spaces:4,address:'Public fixture'},hours:2,chosenSpot:1,date:new Date(2030,9,20),startHour:9,endHour:11,selectedEvent:{id:23},user:user(),selectedVehicleId:'primary'};
- const Modal=()=>null,Btn=()=>null;
- const values={guestVehiclePreview,...bookingCancellation,React,C:{},Modal,Btn,ListingThumb:()=>null,VehicleBadge:()=>null,SpotPicker:()=>null,EventDestinationSummary:()=>null,formatHour:x=>String(x),money:x=>'$'+Number(x).toFixed(2),formatVehicleVisualSummary:()=>'',getBookableVehicles,validId,localCalendarDate,calculateBookingAmounts,console:{error:()=>{}},window:{location:{assign:url=>redirects.push(url)}},supabase:{auth:{getSession:()=>{authReads.push(true);return auth(authReads.length);},refreshSession:()=>{refreshes.push(true);return refresh(refreshes.length);}}},fetch:async(url,options)=>{requests.push({url,options,body:JSON.parse(options.body)});return post(url,options);},useState:initial=>{const n=cursor++;if(!(n in slots))slots[n]={value:typeof initial==='function'?initial():initial};return [slots[n].value,v=>{writes.push(n);const next=typeof v==='function'?v(slots[n].value):v;if(next!==slots[n].value){slots[n].value=next;dirty=true;}}];},useRef:initial=>{const n=cursor++;return slots[n]||(slots[n]={current:initial});},useEffect:(fn,deps)=>{const n=cursor++,old=slots[n];if(!old||deps.some((x,i)=>x!==old.deps[i])){slots[n]={deps,cleanup:old?.cleanup};effects.push(()=>{slots[n].cleanup?.();slots[n].cleanup=fn();setups[n]=fn;});}}};
+ const Modal=({title,children})=>React.createElement('section',{'aria-label':title},children),Btn=({children,onClick,disabled})=>React.createElement('button',{type:'button',onClick,disabled},children);
+ const values={...legalFixtures[legalMode],guestVehiclePreview,...bookingCancellation,React,C:{},Modal,Btn,ListingThumb:()=>null,VehicleBadge:()=>null,SpotPicker:()=>null,EventDestinationSummary:()=>null,formatHour:x=>String(x),money:x=>'$'+Number(x).toFixed(2),formatVehicleVisualSummary:()=>'',getBookableVehicles,validId,localCalendarDate,calculateBookingAmounts,console:{error:()=>{}},window:{location:{assign:url=>redirects.push(url)}},supabase:{auth:{getSession:()=>{authReads.push(true);return auth(authReads.length);},refreshSession:()=>{refreshes.push(true);return refresh(refreshes.length);}}},fetch:async(url,options)=>{requests.push({url,options,body:JSON.parse(options.body)});return post(url,options);},useState:initial=>{const n=cursor++;if(!(n in slots))slots[n]={value:typeof initial==='function'?initial():initial};return [slots[n].value,v=>{writes.push(n);const next=typeof v==='function'?v(slots[n].value):v;if(next!==slots[n].value){slots[n].value=next;dirty=true;}}];},useRef:initial=>{const n=cursor++;return slots[n]||(slots[n]={current:initial});},useEffect:(fn,deps)=>{const n=cursor++,old=slots[n];if(!old||deps.some((x,i)=>x!==old.deps[i])){slots[n]={deps,cleanup:old?.cleanup};effects.push(()=>{slots[n].cleanup?.();slots[n].cleanup=fn();setups[n]=fn;});}}};
  values.getListingSpotLayout=getListingSpotLayout;
  const funcs=new Function(...Object.keys(values),compiledPayment.code+';return {PaymentModal,key:typeof bookingCheckoutKey==="function"?bookingCheckoutKey:null};')(...Object.values(values));
  function render(changes={}){props={...props,...changes};let count=0;do{dirty=false;cursor=0;tree=funcs.PaymentModal({...props,onClose:()=>closed++,onSuccess:()=>successes++,onVehicleChange:id=>vehicles.push(id)});for(const fn of effects.splice(0))fn();assert.ok(++count<8);}while(dirty);return tree;}
@@ -354,7 +366,7 @@ function paymentHarness({auth=async()=>session('A'),refresh=async()=>session('A'
  const close=()=>find(n=>n.type===Modal).props.onClose();
  const stop=()=>{for(const slot of slots)slot?.cleanup?.();};
  const replay=()=>{for(const [n,fn] of setups.entries())if(fn){slots[n].cleanup?.();slots[n].cleanup=fn();}render();};
- render();return {render,find,pay,close,stop,replay,requests,redirects,vehicles,writes,authReads,refreshes,key:funcs.key,get props(){return props;},get closed(){return closed;},get successes(){return successes;},get text(){return JSON.stringify(render());}};
+ render();return {render,find,pay,close,stop,replay,requests,redirects,vehicles,writes,authReads,refreshes,values,key:funcs.key,get props(){return props;},get closed(){return closed;},get successes(){return successes;},get text(){return JSON.stringify(render());}};
 }
 
 test('actual guest Review & pay sends one guest checkout with no account session or Bearer token',async()=>{
@@ -366,6 +378,7 @@ test('actual guest Review & pay sends one guest checkout with no account session
   assert.equal(request.options.credentials,'same-origin');assert.equal(Object.hasOwn(request.options.headers,'Authorization'),false);
   assert.equal(request.body.guest.email,'guest@example.invalid');assert.equal(request.body.guest.acceptTerms,true);
   assert.equal(request.body.guest.vehicle.licensePlate,'GUEST 12');assert.equal(request.body.spotLabel,'B');
+  assert.equal(Object.hasOwn(request.body.guest,'releaseId'),false);assert.equal(Object.hasOwn(request.body,'legalAcceptance'),false);
   assert.equal(h.successes,0,'Stripe navigation is not payment confirmation');
  }finally{h.stop();}
 });
@@ -385,5 +398,211 @@ test('changing guest contact/vehicle invalidates an old in-flight checkout respo
   h.render({user:null,guest:first,selectedVehicleId:'guest-checkout'});const work=h.pay();await tick();
   h.render({guest:{...first,email:'different@example.invalid'}});pending.resolve(response());await work;
   assert.equal(h.requests.length,1);assert.equal(h.redirects.length,0);
+ }finally{h.stop();}
+});
+
+const paymentAgreement=h=>h.find(node=>node.type===h.values.LegalAgreement);
+function setFinalPolicyAcceptance(h,checked){
+ const agreement=paymentAgreement(h);
+ const checkbox=walk(agreement.type(agreement.props)).find(node=>node.type==='input'&&node.props.type==='checkbox');
+ assert.ok(checkbox,'The real LegalAgreement component supplies the final checkbox');
+ checkbox.props.onChange({target:{checked}});
+ h.render();
+}
+
+test('acceptance QA defers guest policy consent until final Review & pay without blocking contact and spot selection',async()=>{
+ const Fields=guestFieldsComponent('acceptance');
+ const value={...guestDetails(),acceptTerms:false};
+ const markup=renderToStaticMarkup(React.createElement(Fields,{value,onChange(){}}));
+ assert.doesNotMatch(markup,/type="checkbox"/,'The identity form must not present a second policy acceptance');
+ assert.match(markup,/review and accept the booking policies before payment/);
+ assert.match(markup,/href="\/legal\/versions\/2027-01-01-draft\/privacy\.html"/);
+ const h=detailHarness({legalMode:'acceptance'});try{
+  await enterGuest(h);completeGuest(h,value);
+  assert.equal(guestForms(h).length,0);
+  inlineLayout(h).props.onChoose(1);h.render();
+  assert.equal(h.pay().props.disabled,false,'Valid contact and vehicle details can proceed to the final review');
+  h.pay().props.onClick();
+  const payment=h.find(node=>node.type===h.values.PaymentModal).props;
+  assert.equal(payment.guest.acceptTerms,false,'The earlier form must not fabricate final acceptance');
+  assert.equal(payment.guest.email,'guest@example.invalid');
+  assert.equal(payment.chosenSpot,1);
+ }finally{h.stop();}
+});
+
+test('the actual final QA checkbox blocks both Guest and registered checkout before authentication or fetch',async()=>{
+ for(const guest of [true,false]){
+  const h=paymentHarness({legalMode:'acceptance'});try{
+   if(guest)h.render({user:null,guest:validateGuestCheckout({...guestDetails(),acceptTerms:false},{requireTerms:false}).guest,selectedVehicleId:'guest-checkout'});
+   const agreement=paymentAgreement(h);
+   assert.equal(agreement.props.checked,false);
+   assert.equal(agreement.props.id,'payment-policy-acceptance');
+   const markup=renderToStaticMarkup(h.render());
+   assert.match(markup,/id="payment-policy-acceptance" type="checkbox"/);
+   assert.match(markup,/Terms of Service/);
+   assert.match(markup,/Payments and Host Payout Policy/);
+   assert.match(markup,/Cancellation and Refund Policy/);
+   assert.match(markup,/Parking Safety, Insurance and Liability Policy/);
+   assert.equal(h.find(node=>node.type===h.values.Btn).props.disabled,true);
+   await h.pay();
+   assert.equal(h.requests.length,0,'Even a direct stale click callback must not bypass acceptance');
+   assert.equal(h.authReads.length,0);assert.equal(h.refreshes.length,0);assert.equal(h.redirects.length,0);
+   assert.match(h.text,/Review and accept the booking policies before continuing/);
+  }finally{h.stop();}
+ }
+});
+
+test('only activated QA guest payments attach the draft release ID after actual final checkbox acceptance',async()=>{
+ for(const legalMode of ['legacy','preview','acceptance']){
+  const h=paymentHarness({legalMode});try{
+   const guest=validateGuestCheckout(guestDetails()).guest;
+   h.render({user:null,guest,selectedVehicleId:'guest-checkout'});
+   if(legalMode==='acceptance'){
+    setFinalPolicyAcceptance(h,true);
+    assert.equal(paymentAgreement(h).props.checked,true);
+   }
+   await h.pay();
+   assert.equal(h.requests.length,1);assert.equal(h.redirects.length,1);
+   const request=h.requests[0];
+   assert.equal(request.body.guest.acceptTerms,true);
+   assert.equal(request.body.guest.email,'guest@example.invalid');
+   assert.equal(request.body.guest.vehicle.licensePlate,'GUEST 12');
+   assert.equal(Object.hasOwn(request.body.guest,'releaseId'),legalMode==='acceptance');
+   if(legalMode==='acceptance')assert.equal(request.body.guest.releaseId,'2027-01-01-draft');
+   assert.equal(Object.hasOwn(request.body,'legalAcceptance'),false,'Guest acceptance belongs to the guest payload');
+   assert.equal(h.authReads.length,0);assert.equal(Object.hasOwn(request.options.headers,'Authorization'),false);
+  }finally{h.stop();}
+ }
+});
+
+test('registered QA final acceptance sends the actual release payload without changing the guest contract',async()=>{
+ const h=paymentHarness({legalMode:'acceptance'});try{
+  setFinalPolicyAcceptance(h,true);
+  assert.equal(h.find(node=>node.type===h.values.Btn).props.disabled,false);
+  await h.pay();
+  assert.equal(h.requests.length,1);
+  assert.deepEqual(h.requests[0].body.legalAcceptance,{acceptTerms:true,releaseId:'2027-01-01-draft'});
+  assert.equal(Object.hasOwn(h.requests[0].body,'guest'),false);
+  assert.equal(h.requests[0].options.headers.Authorization,'Bearer A-synthetic');
+ }finally{h.stop();}
+});
+
+test('changing the final reviewed interval resets QA acceptance and blocks checkout until the new details are accepted',async()=>{
+ const h=paymentHarness({legalMode:'acceptance'});try{
+  h.render({user:null,guest:validateGuestCheckout(guestDetails()).guest,selectedVehicleId:'guest-checkout'});
+  setFinalPolicyAcceptance(h,true);
+  assert.equal(h.find(node=>node.type===h.values.Btn).props.disabled,false);
+  h.render({hours:3,endHour:12});
+  assert.equal(paymentAgreement(h).props.checked,false);
+  assert.equal(h.find(node=>node.type===h.values.Btn).props.disabled,true);
+  await h.pay();assert.equal(h.requests.length,0);
+  setFinalPolicyAcceptance(h,true);await h.pay();
+  assert.equal(h.requests.length,1);assert.equal(h.requests[0].body.hours,3);
+  assert.equal(h.requests[0].body.guest.releaseId,'2027-01-01-draft');
+ }finally{h.stop();}
+});
+
+test('previewing proposed policies leaves actual guest consent pinned to the legacy archive',()=>{
+ const Fields=guestFieldsComponent('preview');
+ const markup=renderToStaticMarkup(React.createElement(Fields,{value:emptyGuestCheckout(),onChange(){}}));
+ assert.match(markup,/type="checkbox"/,'Preview alone retains the existing early guest acceptance');
+ const paths=[...markup.matchAll(/href="([^"]+)"/g)].map(match=>match[1]);
+ assert.deepEqual(paths,[
+  '/legal/versions/legacy-2027-01-01/liability.html',
+  '/legal/versions/legacy-2027-01-01/terms.html',
+  '/legal/versions/legacy-2027-01-01/privacy.html',
+ ]);
+ assert.doesNotMatch(markup,/\/legal\/versions\/2027-01-01-draft\//);
+ const agreement=renderToStaticMarkup(React.createElement(legalFixtures.preview.LegalAgreement,{checked:false,onChange(){}}));
+ const label=agreement.match(/<label[^>]*>([\s\S]*?)<\/label>/)?.[1];
+ assert.ok(label);
+ assert.deepEqual([...label.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),paths);
+ assert.match(agreement,/agreement above uses the existing policy version/);
+ assert.match(agreement,/href="\/terms"[^>]*>Review the proposed updates/);
+});
+
+const finalGuestDetails=(name='Guest Driver')=>({...guestDetails(),name,acceptTerms:false});
+
+test('the staged final agreement shows platform contact and registration while legacy display and archive links stay unchanged',()=>{
+ for(const mode of ['legacy','preview','acceptance']){
+  assert.equal(legalFixtures[mode].LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,'info@myparkshare.ca');
+  const legacyMarkup=renderToStaticMarkup(React.createElement(legalFixtures[mode].LegalAgreement,{checked:false,onChange(){}}));
+  assert.doesNotMatch(legacyMarkup,/GST\/HST registration|799251640RT0001/);
+ }
+ assert.equal(legalFixtures.final.LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,'customerservice@myparkshare.ca');
+ const markup=renderToStaticMarkup(React.createElement(legalFixtures.final.LegalAgreement,{checked:false,onChange(){}}));
+ assert.match(markup,/ESKA Technologies Inc\., operator of MyParkShare · customerservice@myparkshare\.ca · 416-670-0559/);
+ assert.match(markup,/Platform GST\/HST registration: 799251640RT0001/);
+ assert.doesNotMatch(markup,/info@myparkshare\.ca|Business address|address pending/);
+ const paths=[...markup.matchAll(/href="([^"]+)"/g)].map(match=>match[1]);
+ assert.equal(paths.length,5);assert.ok(paths.every(path=>path.startsWith('/legal/versions/2027-01-11/')));
+ assert.equal(legalFixtures.preview.legalAgreementPath('terms'),'/legal/versions/legacy-2027-01-01/terms.html');
+ assert.equal(legalFixtures.acceptance.legalAgreementPath('terms'),'/legal/versions/2027-01-01-draft/terms.html');
+});
+
+test('the selected final release collects the full name above email using the existing guest field design',()=>{
+ const Fields=guestFieldsComponent('final');
+ const markup=renderToStaticMarkup(React.createElement(Fields,{value:finalGuestDetails(),onChange(){}}));
+ assert.match(markup,/for="guest-checkout-name">Full name/);
+ assert.match(markup,/id="guest-checkout-name" type="text" autoComplete="name" required="" maxLength="120"/);
+ assert.ok(markup.indexOf('id="guest-checkout-name"')<markup.indexOf('id="guest-checkout-email"'));
+ assert.match(markup,/class="ps-profile-field"/);
+ assert.doesNotMatch(markup,/type="password"|type="tel"|type="checkbox"/);
+ for(const mode of ['legacy','preview','acceptance']){
+  const ExistingFields=guestFieldsComponent(mode);
+  const existing=renderToStaticMarkup(React.createElement(ExistingFields,{value:guestDetails(),onChange(){}}));
+  assert.doesNotMatch(existing,/guest-checkout-name/,'Legacy and January1draft forms retain their existing field contract.');
+ }
+ let draft=finalGuestDetails('Before');
+ const InteractiveFields=guestFieldsComponent('final',{useState:initial=>[initial,()=>{}]});
+ const tree=InteractiveFields({value:draft,onChange:update=>{draft=typeof update==='function'?update(draft):update;}});
+ const input=walk(tree).find(node=>node.props?.id==='guest-checkout-name');
+ input.props.onChange({target:{value:'After Name'}});
+ assert.equal(draft.name,'After Name');assert.equal(Object.hasOwn(draft.vehicle,'name'),false);
+});
+
+test('final guest identity requires a valid name before spot selection and retains a trimmed mononym',async()=>{
+ const h=detailHarness({legalMode:'final'});try{
+  await enterGuest(h);
+  for(const name of ['',undefined,'A'.repeat(121),'Guest\nDriver','Guest\u0085Driver','Guest\u009fDriver','Guest\u2028Driver','Guest\u2029Driver']){
+   guestFields(h).props.onChange({...finalGuestDetails(),name});h.render();
+   assert.equal(button(h,'Continue to parking time').props.disabled,true);
+   assert.equal(inlineLayout(h).props.selectionEnabled,false);
+   inlineLayout(h).props.onChoose(1);h.render();
+   assert.equal(inlineLayout(h).props.chosen,null);
+  }
+  completeGuest(h,finalGuestDetails('  Adele  '));
+  assert.equal(guestForms(h).length,0);
+  inlineLayout(h).props.onChoose(1);h.render();assert.equal(h.pay().props.disabled,false);
+  h.pay().props.onClick();
+  assert.equal(h.find(node=>node.type===h.values.PaymentModal).props.guest.name,'Adele');
+ }finally{h.stop();}
+});
+
+test('final guest checkout sends the accepted named contract with the server-selected final release',async()=>{
+ const h=paymentHarness({legalMode:'final'});try{
+  const result=validateGuestCheckout(finalGuestDetails('  Guest Driver  '),{requireTerms:false,requireName:true});
+  assert.equal(result.valid,true);
+  h.render({user:null,guest:result.guest,selectedVehicleId:'guest-checkout'});
+  setFinalPolicyAcceptance(h,true);await h.pay();
+  assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].body.guest.name,'Guest Driver');
+  assert.equal(h.requests[0].body.guest.releaseId,'2027-01-11');
+  assert.equal(h.requests[0].body.guest.acceptTerms,true);
+  assert.equal(h.authReads.length,0);
+ }finally{h.stop();}
+});
+
+test('changing a final guest name resets consent and invalidates an older in-flight agreement checkout',async()=>{
+ const pending=later(),h=paymentHarness({legalMode:'final',post:()=>pending.promise});try{
+  const guest=validateGuestCheckout(finalGuestDetails('First Driver'),{requireTerms:false,requireName:true}).guest;
+  h.render({user:null,guest,selectedVehicleId:'guest-checkout'});
+  setFinalPolicyAcceptance(h,true);const work=h.pay();await tick();
+  assert.equal(h.requests.length,1);assert.equal(h.requests[0].body.guest.name,'First Driver');
+  h.render({guest:{...guest,name:'Second Driver'}});
+  assert.equal(paymentAgreement(h).props.checked,false);
+  assert.equal(h.find(node=>node.type===h.values.Btn).props.disabled,true);
+  pending.resolve(response());await work;
+  assert.equal(h.redirects.length,0,'A checkout for the previous consumer name must not become active.');
  }finally{h.stop();}
 });

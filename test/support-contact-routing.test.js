@@ -5,8 +5,15 @@ import { SUPPORT_EMAIL } from "../src/lib/supportContact.js";
 import { buildEmailPayload } from "../api/_email.js";
 
 const read = name => readFile(new URL(name, import.meta.url), "utf8");
+function assertSharedSupportImport(code, modulePath) {
+  const imports = [...code.matchAll(/import\s*\{([^}]+)\}\s*from\s*["']([^"']+)["']/g)];
+  const declaration = imports.find(match => match[2] === modulePath);
+  assert.ok(declaration, `Named imports from ${modulePath} exist`);
+  assert.ok(declaration[1].split(',').map(name => name.trim()).includes('SUPPORT_EMAIL'),
+    `SUPPORT_EMAIL is imported from ${modulePath}`);
+}
 
-test("published support inbox matches the existing contact-form destination", () => {
+test("the operational support inbox keeps the existing contact-form destination", () => {
   assert.equal(SUPPORT_EMAIL, "info@myparkshare.ca");
 });
 
@@ -38,7 +45,7 @@ test("existing transactional email without Reply-To preserves its original paylo
 
 test("contact endpoint uses the shared inbox, sets Reply-To and keeps failure routing consistent", async () => {
   const code = await read("../api/contact.js");
-  assert.match(code, /import \{ SUPPORT_EMAIL \} from "\.\.\/src\/lib\/supportContact\.js"/);
+  assertSharedSupportImport(code, "../src/lib/supportContact.js");
   assert.match(code, /to: SUPPORT_EMAIL,/);
   assert.match(code, /replyTo: cleanEmail,/);
   assert.match(code, /Please email \$\{SUPPORT_EMAIL\} directly/);
@@ -46,9 +53,9 @@ test("contact endpoint uses the shared inbox, sets Reply-To and keeps failure ro
   assert.doesNotMatch(code, /support@myparkshare\.ca/i);
 });
 
-test("all public legal and contact links resolve through the canonical mailbox", async () => {
+test("legacy legal and contact links retain the original support mailbox", async () => {
   const app = await read("../src/App.jsx");
-  assert.match(app, /import \{ SUPPORT_EMAIL \} from "\.\/lib\/supportContact"/);
+  assertSharedSupportImport(app, "./lib/supportContact");
   assert.match(app, /<LegalLink href=\{\x60mailto:\$\{SUPPORT_EMAIL\}\x60\}>\{SUPPORT_EMAIL\}<\/LegalLink>/);
   assert.match(app, /<a href=\{\x60mailto:\$\{SUPPORT_EMAIL\}\x60\}>\{SUPPORT_EMAIL\}<\/a>/);
   assert.doesNotMatch(app, /mailto:Support@myparkshare\.ca/i);
@@ -57,7 +64,7 @@ test("all public legal and contact links resolve through the canonical mailbox",
 test("booking confirmations and reminders default to the same public support address", async () => {
   for (const file of ["../api/stripe-webhook.js", "../api/send-reminders.js"]) {
     const src = await read(file);
-    assert.match(src, /import \{ SUPPORT_EMAIL \} from "\.\.\/src\/lib\/supportContact\.js"/);
+    assertSharedSupportImport(src, "../src/lib/supportContact.js");
     assert.match(src, /process\.env\.SUPPORT_EMAIL \|\| SUPPORT_EMAIL/);
     assert.doesNotMatch(src, /"support@myparkshare\.ca"/i);
   }

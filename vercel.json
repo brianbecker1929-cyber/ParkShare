@@ -71,8 +71,14 @@
     }
   ],
   "rewrites": [
-    {"source":"/guest-booking","destination":"/guest-booking/index.html"},
-    {"source":"/guest-booking/","destination":"/guest-booking/index.html"},
+    {
+      "source": "/guest-booking",
+      "destination": "/guest-booking/index.html"
+    },
+    {
+      "source": "/guest-booking/",
+      "destination": "/guest-booking/index.html"
+    },
     {
       "source": "/driveway-template.png",
       "destination": "/driveway-template.png"
@@ -260,6 +266,14 @@
     {
       "source": "/host-applications/",
       "destination": "/host-applications/index.html"
+    },
+    {
+      "source": "/cancellations",
+      "destination": "/cancellations/index.html"
+    },
+    {
+      "source": "/cancellations/",
+      "destination": "/cancellations/index.html"
     }
   ],
   "crons": [
@@ -285,6 +299,9 @@
     }
   ],
   "functions": {
+    "api/stripe-webhook.js": {
+      "includeFiles": "public/legal/versions/**"
+    },
     "api/host-listings.js": {
       "includeFiles": "node_modules/geo-tz/data/timezones.geojson.*"
     },

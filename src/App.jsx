@@ -92,11 +92,15 @@ import { MAX_GUEST_VEHICLES, getBookableVehicles, getDriverProfileCompletion, no
 import { VEHICLE_COLOURS, VEHICLE_MAKES, VEHICLE_MODELS } from "./lib/vehicleOptions";
 import { formatVehicleVisualSummary, getVehicleAssetPath, getVehicleBodyType, getVehicleColourName, hasDedicatedVehicleColourAsset } from "./lib/vehicleVisuals";
 import { hasDrivewayVehicle } from "./lib/drivewayCar";
-import { SUPPORT_EMAIL } from "./lib/supportContact";
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_URI, PLATFORM_GST_HST_NUMBER } from "./lib/supportContact";
 import { premiumVehicleUrl } from "./lib/premiumVehicle";
 import { getRouteForState, getRouteFromPath, updateRouteMetadata } from "./lib/routes";
 import { AVAILABILITY_DAYS, createAvailabilityPreset, formatAvailabilitySummary, hasAnyAvailability, normalizeAvailability } from "./lib/listingAvailability";
+import LegalAgreement, {LegalAgreementText} from './components/LegalAgreement.jsx';
+import {LEGAL_POLICY_PREVIEW,LEGAL_ACCEPTANCE_QA,LEGAL_POLICY_FINAL_RELEASE,LEGAL_POLICY_PUBLISHED,LEGAL_POLICY_EFFECTIVE_DATE,LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,LEGAL_SUPPLIER_ADDRESS,LEGAL_DRAFT_VERSION,legalAgreementPath,legalAcceptancePayload,recordLegalAcceptance} from './lib/legalPolicy.js';
 import { addCalendarDays, dateInScheduleTimezone, isCalendarDate, validateHostAvailabilityExceptions, validateHostExceptionDates } from "./lib/availabilityExceptionDates";
+
+const LegalPolicyPage = React.lazy(() => import("./legal/LegalPolicyPage.jsx"));
 
 // Palette: official ParkShare brand — navy (#0E1B2E) and amber (#FFC107),
 // the same pair used in the logo/app icon and Parker's uniform. Warm
@@ -1107,7 +1111,7 @@ function bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHo
   return JSON.stringify([user?.id || null, listing.id, listing.title, listing.price, listing.pricingTariff || listing.pricing_tariff, hours, chosenSpot ?? null,
     date instanceof Date ? localCalendarDate(date) : null, startHour ?? null, endHour ?? null,
     selectedVehicleId || null, vehicle ? [vehicle.vehicleType, vehicle.vehicleMake, vehicle.vehicleModel, vehicle.vehicleColour, vehicle.licensePlate] : null,
-    selectedEvent?.id ?? null, guest ? [guest.email,guest.acceptTerms] : null]);
+    selectedEvent?.id ?? null, guest ? [guest.email,guest.acceptTerms,guest.name || null] : null]);
 }
 
 function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHour, endHour, selectedEvent, onClose, onSuccess, user, selectedVehicleId, onVehicleChange, availableData = null, guest = null }) {
@@ -1116,6 +1120,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
   const [errors, setErrors] = useState({});
   const [stripeError, setStripeError] = useState("");
   const [redirecting, setRedirecting] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const checkoutModalActive = useRef(false);
   const checkoutAttempt = useRef(null);
   const checkoutKey = bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHour, selectedEvent, user, selectedVehicleId, guest });
@@ -1132,6 +1137,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
     owner.active = true;
     checkoutModalActive.current = true;
     setRedirecting(false); setStripeError("");
+    setLegalAccepted(false);
     return () => {
       owner.active = false;
       checkoutModalActive.current = false;
@@ -1186,6 +1192,10 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
       setStripeError("Add or complete your vehicle in Choose your spot before booking.");
       return;
     }
+    if (LEGAL_ACCEPTANCE_QA && !legalAccepted) {
+      setStripeError('Review and accept the booking policies before continuing.');
+      return;
+    }
 
     const attempt = { owner, active: true, busy: true };
     checkoutAttempt.current = attempt;
@@ -1203,7 +1213,8 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
         spotLabel: chosenSpot !== null && chosenSpot !== undefined ? spotLabel(chosenSpot) : undefined,
         bookingDate: date instanceof Date ? localCalendarDate(date) : undefined,
         startHour, endHour, vehicleId: selectedVehicle.id, eventId: selectedEvent?.id || undefined,
-        ...(guest ? {guest} : {}),
+        ...(guest ? {guest:{...guest,...(LEGAL_ACCEPTANCE_QA ? {acceptTerms:legalAccepted,releaseId:LEGAL_DRAFT_VERSION} : {})}}
+          : LEGAL_ACCEPTANCE_QA ? {legalAcceptance:legalAcceptancePayload(legalAccepted)} : {}),
       });
       let authorization;
       if (!guest) {
@@ -1395,9 +1406,10 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
           )}
           {stripeError && <div role="alert" style={{ color: C.red, fontSize: 12, marginBottom: 10, textAlign: "center" }}>{stripeError}</div>}
           {guest && <p role="note" style={{fontSize:13,color:C.navy}}>Guest booking · confirmation and a secure management link will be emailed to {guest.email}. No account is created.</p>}
+          {LEGAL_ACCEPTANCE_QA && <LegalAgreement checked={legalAccepted} onChange={setLegalAccepted} disabled={redirecting} id="payment-policy-acceptance" />}
           {isRealListing ? (
             <>
-              <Btn onClick={payWithStripe} full disabled={redirecting || !selectedVehicle}>
+              <Btn onClick={payWithStripe} full disabled={redirecting || !selectedVehicle || LEGAL_ACCEPTANCE_QA && !legalAccepted}>
                 {redirecting ? "Redirecting to secure checkout…" : "Pay with Stripe →"}
               </Btn>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 11, color: C.muted, marginTop: 10 }}>
@@ -1846,7 +1858,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   const [guestDraft,setGuestDraft]=useState(emptyGuestCheckout);
   const guestStepHeading=useRef(null);
   const bookingTimeHeading=useRef(null);
-  const guestValidation=useMemo(()=>guestMode ? validateGuestCheckout(guestDraft) : null,[guestMode,guestDraft]);
+  const guestValidation=useMemo(()=>guestMode ? validateGuestCheckout(guestDraft,{requireTerms:!LEGAL_ACCEPTANCE_QA,requireName:LEGAL_POLICY_FINAL_RELEASE}) : null,[guestMode,guestDraft]);
   const guest=guestMode && !user && guestValidation?.valid ? guestValidation.guest : null;
   const checkoutIdentityReady=Boolean(user) || Boolean(guestAvailable && guest);
   function focusBookingSection(ref) {
@@ -2193,7 +2205,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
         {guestMode && guestAvailable && (guestDetailsOpen || !guest ? <>
           <GuestCheckoutFields value={guestDraft} onChange={setGuestDraft} />
           <button type="button" className="ps-guest-primary" disabled={!guest} onClick={()=>{if(guest)setGuestDetailsOpen(false);}}>Continue to parking time</button>
-          {!guest && <p className="ps-booking-step-help">Enter your email, vehicle details and agreement above to continue.</p>}
+          {!guest && <p className="ps-booking-step-help">Enter your {LEGAL_POLICY_FINAL_RELEASE ? "full name, email and vehicle details" : "email and vehicle details"} to continue.</p>}
         </> : <div className="ps-guest-details-ready">
           <strong>Guest details ready</strong>
           <span>Receipt and booking link: {guest.email}</span>
@@ -5448,13 +5460,23 @@ function ListDrivewayView({ user }) {
   const [photoError, setPhotoError] = useState("");
   const [uploadProgress, setUploadProgress] = useState("");
   const [publishing, setPublishing] = useState(false);
-  const publication = useMemo(() => createListingPublication({client: supabase, hostId: user?.id, submit: submitHostApplication, receiptPrefix: "parkshare:host-application"}), [user?.id]);
+  const [hostLegalAccepted,setHostLegalAccepted] = useState(false);
+  const hostLegalAcceptedRef = useRef(hostLegalAccepted);
+  hostLegalAcceptedRef.current = hostLegalAccepted;
+  const publication = useMemo(() => createListingPublication({client: supabase, hostId: user?.id,
+    submit: (client, payload, fetcher, hostId) => {
+      const acceptance=legalAcceptancePayload(hostLegalAcceptedRef.current);
+      // A pending receipt keeps its original request, photos and price. Only
+      // the outgoing copy can gain freshly acknowledged QA policies when a
+      // legacy draft needs them; an already-submitted replay needs no consent.
+      return submitHostApplication(client,acceptance?.acceptTerms ? {...payload,legalAcceptance:acceptance} : payload,fetcher,hostId);
+    }, receiptPrefix: "parkshare:host-application"}), [user?.id]);
   const publicationRef = useRef(publication);
   publicationRef.current = publication;
   const [publicationPending, setPublicationPending] = useState(() => publication.pending);
   const [publishedDetails, setPublishedDetails] = useState(null);
   const [submitted, setSubmitted] = useState(false);
-  useEffect(() => { setPublicationPending(publication.pending); setPublishedDetails(null); setSubmitted(false); setPublishing(false); setPublishError(""); }, [publication]);
+  useEffect(() => { setPublicationPending(publication.pending); setPublishedDetails(null); setSubmitted(false); setPublishing(false); setPublishError(""); setHostLegalAccepted(false); }, [publication]);
   const photoPreviewUrls = useRef(new Set());
   useEffect(() => () => {
     for (const url of photoPreviewUrls.current) URL.revokeObjectURL(url);
@@ -5466,6 +5488,7 @@ function ListDrivewayView({ user }) {
     price: "", pricing:listingRateOptions(), covered: false, cctv: false, lighting: false, snowRemoval: false, evCharging: false, gated: false, description: "",
     availability: createAvailabilityPreset("anytime"),
   });
+  useEffect(() => { if (LEGAL_ACCEPTANCE_QA) setHostLegalAccepted(false); }, [form]);
   const [spotMapUnavailable, setSpotMapUnavailable] = useState(false);
   const handleSpotMapUnavailable = useCallback(() => { setSpotMapUnavailable(true); setForm(current => ({...current, spots: []})); }, []);
   const [zoneResult, setZoneResult] = useState(null);
@@ -5756,6 +5779,10 @@ function ListDrivewayView({ user }) {
       setPublishError("Please sign in with a Host account before publishing your listing.");
       return;
     }
+    if (LEGAL_ACCEPTANCE_QA && !publication.pending && !hostLegalAccepted) {
+      setPublishError('Review and accept the Host policies before submitting your application.');
+      return;
+    }
     if (!publication.pending) {
       if (!form.ownershipApplicationId) {
         setPublishError("Upload private ownership proof before publishing.");
@@ -5796,6 +5823,7 @@ function ListDrivewayView({ user }) {
     try {
       const saved = await publication.publish((photoUrls) => ({
         applicationId: form.ownershipApplicationId,
+        ...(LEGAL_ACCEPTANCE_QA ? {legalAcceptance:legalAcceptancePayload(hostLegalAccepted)} : {}),
         title: fullAddress ? "Driveway at " + form.street : "New driveway listing",
         address: fullAddress,
         ...listingPricingWrite({pricing_tariff:tariffFromOptions(form.pricing)},{newListing:true}),
@@ -5845,6 +5873,10 @@ function ListDrivewayView({ user }) {
         <h2 style={{color: C.navy}}>Check your application</h2>
         <p>Your previous application has not been confirmed. Check again to safely resume the same request using its uploaded photos.</p>
         <p>Check the result before submitting another application. You can also view your Host Dashboard.</p>
+        {LEGAL_ACCEPTANCE_QA && <>
+          <p>If the application is already submitted, you can check its result without accepting new policies. If it still needs to be submitted, review and accept the current Host policies before checking again.</p>
+          <LegalAgreement checked={hostLegalAccepted} onChange={setHostLegalAccepted} role="host" disabled={publishing} id="pending-host-policy-acceptance"/>
+        </>}
         {publishError && <p role="alert" style={{color: C.red}}>{publishError}</p>}
         <Btn variant="amber" onClick={publish} disabled={publishing}>{publishing ? "Checking…" : "Check application"}</Btn>
       </div>
@@ -6450,12 +6482,13 @@ function ListDrivewayView({ user }) {
             </div>
           </div>
 
+          {LEGAL_ACCEPTANCE_QA && !publicationPending && <LegalAgreement checked={hostLegalAccepted} onChange={setHostLegalAccepted} role="host" disabled={publishing} id="host-policy-acceptance"/>}
           {publishError && <div role="alert" style={{ color: C.red, fontSize: 12.5, fontWeight: 700 }}>{publishError}</div>}
           {uploadProgress && <div role="status" style={{ color: C.moss, fontSize: 12.5, fontWeight: 700 }}>{uploadProgress}</div>}
 
           <div style={{ position: "sticky", bottom: 0, zIndex: 20, margin: "0 -28px -24px", padding: "12px 28px calc(12px + env(safe-area-inset-bottom, 0px))", background: "rgba(250,247,240,0.97)", borderTop: "1px solid " + C.concrete, boxShadow: "0 -6px 18px rgba(14,27,46,0.08)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <Btn variant="pill" disabled={publishing} onClick={() => goToStep(7)}>← Back to edit</Btn>
-            <Btn variant="amber" onClick={publish} disabled={previewIssues.length > 0 || publishing}>{publishing ? "Submitting…" : "Submit application"}</Btn>
+            <Btn variant="amber" onClick={publish} disabled={previewIssues.length > 0 || publishing || LEGAL_ACCEPTANCE_QA && !publicationPending && !hostLegalAccepted}>{publishing ? "Submitting…" : "Submit application"}</Btn>
           </div>
         </div>
       )}
@@ -7118,16 +7151,23 @@ function BookingVehicleForm({ user, onSaved, onCancel }) {
 
 function GuestCheckoutFields({value,onChange}) {
   const [touched,setTouched]=useState({});
-  const validation=validateGuestCheckout(value);
+  const validation=validateGuestCheckout(value,{requireTerms:!LEGAL_ACCEPTANCE_QA,requireName:LEGAL_POLICY_FINAL_RELEASE});
   const errors=Object.fromEntries(Object.entries(validation.errors).filter(([field])=>touched[field]));
   const update=(field,next)=>{
     setTouched(current=>({...current,[field]:true}));
-    onChange(current=>field==='email' || field==='acceptTerms' ? {...current,[field]:next}
+    onChange(current=>field==='name' || field==='email' || field==='acceptTerms' ? {...current,[field]:next}
       : {...current,vehicle:{...current.vehicle,[field]:next,...(field==='vehicleMake' ? {vehicleModel:''} : {})}});
   };
   return <section className="ps-guest-fields" aria-label="Guest checkout details">
     <h4>Your guest booking details</h4>
     <p>No account or password. Your email receives the receipt and secure booking link.</p>
+    {LEGAL_POLICY_FINAL_RELEASE && <div className="ps-profile-field">
+      <label htmlFor="guest-checkout-name">Full name <span>Required</span></label>
+      <input id="guest-checkout-name" type="text" autoComplete="name" required maxLength={120}
+        value={value.name || ''} onChange={event=>update('name',event.target.value)}
+        aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'guest-checkout-name-error' : undefined} />
+      {errors.name && <small id="guest-checkout-name-error" role="alert">{errors.name}</small>}
+    </div>}
     <div className="ps-profile-field">
       <label htmlFor="guest-checkout-email">Email <span>Required</span></label>
       <input id="guest-checkout-email" type="email" autoComplete="email" inputMode="email" required maxLength={254}
@@ -7138,10 +7178,11 @@ function GuestCheckoutFields({value,onChange}) {
     <VehicleProfileFields vehicle={value.vehicle} idPrefix="guest-checkout-vehicle" required errors={errors}
       onUpdate={update} onMakeChange={next=>update('vehicleMake',next)}
       helpText="Vehicle details identify your reserved space to the Host. They are saved with this booking." />
-    <label className="ps-guest-consent">
+    {!LEGAL_ACCEPTANCE_QA && <label className="ps-guest-consent">
       <input type="checkbox" checked={value.acceptTerms} onChange={event=>update('acceptTerms',event.target.checked)} />
-      <span>I have read and agree to the <a href="/liability" target="_blank" rel="noopener noreferrer">Disclaimer of Liability</a> and <a href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>, and acknowledge the <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, as a Driver.</span>
-    </label>
+      <span><LegalAgreementText/></span>
+    </label>}
+    {LEGAL_ACCEPTANCE_QA && <p>Your email receives the private booking link. Your Host receives the vehicle details needed to identify your reservation. <a href={legalAgreementPath('privacy')} target="_blank" rel="noopener noreferrer">Privacy Policy</a>. You will review and accept the booking policies before payment.</p>}
     {errors.acceptTerms && <p role="alert">{errors.acceptTerms}</p>}
   </section>;
 }
@@ -7824,7 +7865,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
       const result = await supabase.auth.signUp({
         email: registration.email,
         password: registration.password,
-        options: { data: { name: registration.name, role: registration.role, legal_agreed_at: new Date().toISOString() } },
+        options: { data: { name: registration.name, role: registration.role, legal_agreed_at: new Date().toISOString(), ...(LEGAL_ACCEPTANCE_QA ? {legal_version:LEGAL_DRAFT_VERSION} : {}) } },
       });
       signupReplied = true;
       if (!current()) return;
@@ -7858,6 +7899,10 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
       if (!current()) return;
       if (error || !profile || profile.id !== accountId || !["driver", "host"].includes(profile.role)) throw new Error("Signup profile unavailable");
       if (!await checkSession() || !current()) return;
+      if (LEGAL_ACCEPTANCE_QA) {
+        await recordLegalAcceptance(supabase, accountId, true);
+        if (!current() || !await checkSession()) return;
+      }
       const appUser = buildAppUser(profile, data.user);
       openAuthScreen("landing");
       if (closeOnAuth) { authModalActive.current = false; authContext.current.active = false; }
@@ -8082,7 +8127,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
                 Hi {pendingUser?.name}! What would you like to do?
               </div>
               {[
-                { role: "driver", icon: "🚗", title: "Find a driveway", sub: "Browse and book private driveways near you by the hour" },
+                { role: "driver", icon: "🚗", title: "Find a driveway", sub: "Find hourly, daily, weekly or monthly private parking near you" },
                 { role: "host", icon: "🏠", title: "List my driveway", sub: "Earn money renting out your empty driveway to drivers" },
               ].filter(r => signupRole !== "host" || r.role === "host").map(r => (
                 <button key={r.role} onClick={() => pickRole(r.role)} style={{ background: C.white, border: "2px solid "+C.concrete, borderRadius: 16, padding: "16px 14px", cursor: "pointer", textAlign: "left", display: "flex", gap: 14, alignItems: "center" }}>
@@ -8101,8 +8146,14 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
           {/* Liability disclaimer — required before finalizing signup */}
           {screen === "disclaimer" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, color: C.navy }}>Disclaimer of Liability</div>
+              <div style={{ fontWeight: 700, fontSize: 14, color: C.navy }}>{LEGAL_ACCEPTANCE_QA ? 'Your MyParkShare agreement' : 'Disclaimer of Liability'}</div>
               <div style={{ background: C.warmWhite, border: "1.5px solid "+C.concrete, borderRadius: 12, padding: "14px 16px", maxHeight: 220, overflowY: "auto", fontSize: 12.5, color: C.navy, lineHeight: 1.6 }}>
+                {LEGAL_ACCEPTANCE_QA ? <>
+                  <p>ESKA Technologies Inc. operates MyParkShare. Hosts supply the parking, and a confirmed booking creates a parking agreement between the Host and Driver.</p>
+                  <p>Hosts must have authority to offer the space, describe it accurately and provide safe access. Drivers must use the selected space and leave by the confirmed departure.</p>
+                  <p>Each party remains responsible for its own conduct and legal duties. Statutory consumer rights remain available. The linked policies explain payments, cancellations, safety, insurance and liability.</p>
+                  <p>Creating an account does not reserve parking. You will review the exact space, times, price and cancellation deadline before booking.</p>
+                </> : <>
                 <p style={{ margin: "0 0 10px" }}>
                   MyParkShare is a booking platform, not an insurer or property manager. We connect driveway owners ("Hosts") with drivers ("Drivers") and are not a party to the parking arrangement between you.
                 </p>
@@ -8116,13 +8167,14 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
                   MyParkShare is not liable for damage, injury, disputes, or losses connected to a booking, to the fullest extent the law allows.
                 </p>
                 <p style={{ margin: 0 }}>
-                  This is a summary. <a href="/liability" target="_blank" rel="noopener noreferrer" style={{ color: C.navy, fontWeight: 700 }}>Read the full Disclaimer of Liability →</a>
+                  This is a summary. <a href={legalAgreementPath('liability')} target="_blank" rel="noopener noreferrer" style={{ color: C.navy, fontWeight: 700 }}>Read the full Disclaimer of Liability →</a>
                 </p>
+                </>}
               </div>
               <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
                 <input type="checkbox" checked={agreed} disabled={loading} onChange={e => { if (canAct() && !credentialAttempt.current?.pending) setAgreed(e.target.checked); }} style={{ marginTop: 2, width: 18, height: 18, flexShrink: 0, accentColor: C.navy, cursor: "pointer" }} />
                 <span style={{ fontSize: 12.5, color: C.navy, lineHeight: 1.5 }}>
-                  I have read and agree to the Disclaimer of Liability and MyParkShare's Terms and Privacy Policy as a {pendingUser?.role === "host" ? "Host" : "Driver"}.
+                  <LegalAgreementText role={pendingUser?.role} context="account"/>
                 </span>
               </label>
               {authError && <div style={{ color: C.red, fontSize: 12, textAlign: "center" }}>{authError}</div>}
@@ -8329,8 +8381,16 @@ function HomeFooter({ onLegalClick, onContactClick, onTrustClick, onAboutClick, 
 
         <div className="ps-footer-v2-column">
           <strong>Legal</strong>
-          <button onClick={() => onLegalClick?.("terms")}>Terms &amp; Conditions</button>
-          <button onClick={() => onLegalClick?.("privacy")}>Privacy Policy</button>
+          {LEGAL_POLICY_PREVIEW ? <>
+            <button onClick={() => onLegalClick?.("terms")}>Terms of Service</button>
+            <button onClick={() => onLegalClick?.("payments")}>Payments &amp; Host Payouts</button>
+            <button onClick={() => onLegalClick?.("cancellations")}>Cancellations &amp; Refunds</button>
+            <button onClick={() => onLegalClick?.("liability")}>Safety &amp; Liability</button>
+            <button onClick={() => onLegalClick?.("privacy")}>Privacy Policy</button>
+          </> : <>
+            <button onClick={() => onLegalClick?.("terms")}>Terms &amp; Conditions</button>
+            <button onClick={() => onLegalClick?.("privacy")}>Privacy Policy</button>
+          </>}
         </div>
       </div>
       <div className="ps-footer-v2-bottom">
@@ -9137,7 +9197,15 @@ function LegalCallout({ children }) {
 }
 
 function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, onContactClick, onTrustClick, onAboutClick, onHelpClick, onHostClick, onDriverClick }) {
-  const activeSection = ["terms", "privacy", "payments", "liability"].includes(section) ? section : "terms";
+  if (LEGAL_POLICY_PREVIEW) return (
+    <div style={{minHeight:'100vh',background:C.warmWhite}}>
+      <Header tab={tab} onTabChange={onTabChange} onLogoClick={onLogoClick} user={user} onShowAuth={onShowAuth} onSignOut={onSignOut}
+        onHostClick={onHostClick} onAboutClick={onAboutClick} onTrustClick={onTrustClick} onHelpClick={onHelpClick}/>
+      <main id="main-content" tabIndex={-1}><React.Suspense fallback={<p role="status" style={{padding:24}}>Loading policy…</p>}><LegalPolicyPage kind={section} onNavigate={onLegalClick}/></React.Suspense></main>
+      <HomeFooter onLegalClick={onLegalClick} onContactClick={onContactClick} onTrustClick={onTrustClick} onAboutClick={onAboutClick} onHelpClick={onHelpClick} onHostClick={onHostClick} onDriverClick={onDriverClick}/>
+    </div>
+  );
+  const activeSection = ["terms", "privacy", "payments", "liability", "cancellations"].includes(section) ? section : "terms";
   const UPDATED = "August 22, 2026";
   const nav = [
     ["terms", "Terms of Service"],
@@ -9175,6 +9243,10 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
           </div>
         </div>
 
+        {activeSection === "cancellations" && <LegalDoc eyebrow="Booking policy" title="Cancellations and" accent="Refunds" updated={UPDATED}>
+          <LegalP>For new scheduled bookings lasting seven days (168 hours) or longer, Drivers must cancel at least 24 hours before arrival for a full automatic refund, including the service fee. Shorter scheduled bookings require at least one hour of notice. Later cancellations require MyParkShare support review. Each reservation keeps the cancellation terms accepted at checkout, including after an extension. Book Now reservations require support review after payment.</LegalP>
+          <LegalP>For other cancellation and refund questions, contact <LegalLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</LegalLink>. The policy accepted for your booking and any applicable statutory rights continue to apply.</LegalP>
+        </LegalDoc>}
         {activeSection === "terms" && (<div id="terms" style={{ scrollMarginTop: 90 }}>
           <LegalDoc eyebrow="Legal document 1 of 4" title="Terms of" accent="Service" updated={UPDATED}>
             <LegalH2>1. Agreement to Terms</LegalH2>
@@ -9614,7 +9686,12 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
           <h2>Good parking starts with good information.</h2>
           <p>Know the space. Know the expectations. Respect the reservation.</p>
           <div className="ps-trust-v2-closing-actions"><button className="ps-trust-v2-primary" onClick={onDriverClick}>Find Parking</button><button className="ps-trust-v2-closing-dark" onClick={onHostClick}>Become a Host</button></div>
-          <button className="ps-trust-v2-legal-link" onClick={onLegalClick}>Review MyParkShare Legal &amp; T/C →</button>
+          {LEGAL_POLICY_PREVIEW && <p>MyParkShare does not provide insurance or a damage guarantee. Review {LEGAL_POLICY_FINAL_RELEASE ? "the parking policies" : "the proposed parking policies"} and check your own coverage before hosting or parking.</p>}
+          <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("terms")}>{LEGAL_POLICY_PREVIEW ? LEGAL_POLICY_FINAL_RELEASE ? "Review MyParkShare policies →" : "Review proposed MyParkShare policies →" : "Review MyParkShare Legal & T/C →"}</button>
+          {LEGAL_POLICY_PREVIEW && <div style={{display:"flex",justifyContent:"center",flexWrap:"wrap",gap:"4px 20px"}}>
+            <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("cancellations")}>Cancellations and refunds →</button>
+            <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("liability")}>Safety and insurance →</button>
+          </div>}
         </section>
       </div>
 
@@ -10623,19 +10700,20 @@ const HELP_DATA = [
         { q: "What should I check before booking?", a: "Review the location, photographs, available times, price, vehicle restrictions and any instructions provided by the Host. Make sure the parking space is suitable for your vehicle before confirming your reservation." },
         { q: "How do I know where to park?", a: "Your reservation and listing information should provide the details you need to identify the correct parking space. Always review the Host's parking instructions before arriving." },
         { q: "Can I book parking in advance?", a: "Where availability allows, MyParkShare lets you reserve parking ahead of your arrival so you can plan your trip knowing where you're going to park." },
+        ...(LEGAL_POLICY_PREVIEW ? [{ q: "How do hourly, daily, weekly and monthly prices work?", a: "Hosts choose which rates to offer. Daily pricing caps 24 elapsed hours, weekly pricing caps 168 elapsed hours, and monthly pricing runs to the corresponding local date and time in the next month, using that month's last day if needed. Your confirmed arrival and departure determine when you may park. A price cap does not grant extra time or automatic renewal." }] : []),
         { q: "What if there are no spaces near my destination?", a: "Try adjusting your search area, dates or times. MyParkShare availability will continue to grow as more Hosts join the community." },
       ]},
       { sub: "Managing Your Reservation", items: [
-        { q: "Where can I find my reservation?", a: "Your MyParkShare account provides access to your booking information and relevant reservation details." },
-        { q: "How do I contact a Host?", a: "Open the relevant listing or reservation and use the available messaging option to contact the Host. You can return to the conversation through the Messages area of your MyParkShare account." },
+        { q: "Where can I find my reservation?", a: LEGAL_POLICY_PREVIEW ? "Registered Drivers can find reservations in their MyParkShare account. Guest Drivers use the private booking-management link emailed with their confirmation. Keep that link confidential and contact support if you lose it." : "Your MyParkShare account provides access to your booking information and relevant reservation details." },
+        { q: "How do I contact a Host?", a: LEGAL_POLICY_PREVIEW ? "Registered Drivers can use the available messaging option on a listing or reservation and return through Messages. Guest checkout does not include account messaging; guests can contact MyParkShare Support with their reservation reference." : "Open the relevant listing or reservation and use the available messaging option to contact the Host. You can return to the conversation through the Messages area of your MyParkShare account." },
         { q: "Can I change my reservation?", a: "Available modification options depend on the reservation and MyParkShare's applicable booking policies. Check your reservation details for the options currently available." },
-        { q: "Can I extend my parking time?", a: "If additional time is available for the space, MyParkShare may provide an option to extend your reservation. Always extend your booking before your existing reservation ends." },
+        { q: "Can I extend my parking time?", a: LEGAL_POLICY_PREVIEW ? "Request additional time through your account or private guest booking page before your reservation ends. Extra time needs an availability check, any required payment and confirmation of the new departure, even when a price cap makes the extension free. The original accepted cancellation rule stays with the reservation." : "If additional time is available for the space, MyParkShare may provide an option to extend your reservation. Always extend your booking before your existing reservation ends." },
         { q: "What happens if I'm late?", a: "Your reservation only covers the confirmed booking period. If you expect to remain longer, check whether additional time is available and extend your reservation when possible." },
         { q: "What if I can't find the parking space?", a: "Review the listing photographs, address and Host instructions first. If you still cannot identify the correct space, use the available MyParkShare communication or support options rather than parking somewhere you're unsure about." },
       ]},
       { sub: "Cancellations", items: [
         { q: "Can I cancel a reservation?", a: "For new scheduled stays of seven days (168 hours) or longer, cancel at least 24 hours before arrival for a full refund including the service fee. Shorter scheduled stays need one hour of notice. Existing bookings keep their accepted terms. Later cancellations and Book Now reservations need MyParkShare support review. Check the terms shown at checkout and in your reservation." },
-        { q: "What if the parking space isn't available when I arrive?", a: "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
+        { q: "What if the parking space isn't available when I arrive?", a: LEGAL_POLICY_PREVIEW ? `Do not park in another space without authorization or enter an unsafe area. Contact support promptly with your reservation reference and safely collected details. Under ${LEGAL_POLICY_FINAL_RELEASE ? "the policy" : "the proposed policy"}, a verified loss of all usable parking entitles you to a full refund of the affected payment and service fee; a partial loss entitles you to an appropriate partial refund, with applicable tax adjustments. Reporting a problem alone does not cancel a booking or establish fault.` : "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
       ]},
     ],
   },
@@ -10657,8 +10735,8 @@ const HELP_DATA = [
       ]},
       { sub: "Host Earnings & Payouts", items: [
         { q: "How do Hosts earn money?", a: "When Drivers book eligible parking spaces through MyParkShare, Hosts can earn income from those reservations according to MyParkShare's applicable pricing, fee and payout terms." },
-        { q: "When do I get paid?", a: "Payout timing depends on MyParkShare's current payment and payout process. Your account and applicable MyParkShare payment information should provide the most current details." },
-        { q: "Does MyParkShare charge Hosts a fee?", a: "Any applicable MyParkShare fees should be clearly disclosed before they apply. Review MyParkShare's current pricing and Host terms for details." },
+        { q: "When do I get paid?", a: LEGAL_POLICY_PREVIEW ? "Stripe fund availability and bank payouts depend on account verification, balances, payout schedules, reserves and bank processing. There is no fixed payout-date promise or promise that funds are held until parking ends. Review Payments and Host Payouts for the full explanation." : "Payout timing depends on MyParkShare's current payment and payout process. Your account and applicable MyParkShare payment information should provide the most current details." },
+        { q: "Does MyParkShare charge Hosts a fee?", a: LEGAL_POLICY_PREVIEW ? "The MyParkShare service fee is currently 15% of the parking subtotal and is added to the Driver's total. Stripe processing and applicable account fees are separate adjustments to Host proceeds. Review Payments and Host Payouts for the complete fee and refund allocation." : "Any applicable MyParkShare fees should be clearly disclosed before they apply. Review MyParkShare's current pricing and Host terms for details." },
         { q: "Are MyParkShare earnings taxable?", a: "Income earned through sharing a parking space may have tax implications. Hosts are responsible for understanding and complying with their own tax obligations. Consider consulting a qualified tax professional if you're unsure how the rules apply to you." },
       ]},
     ],
@@ -10672,7 +10750,7 @@ const HELP_DATA = [
         { q: "Will I receive a booking confirmation?", a: "After a successful reservation, Drivers should receive confirmation containing relevant booking information. Always verify that your reservation has been successfully confirmed before relying on the parking space." },
       ]},
       { sub: "Your Account", items: [
-        { q: "Do I need a MyParkShare account?", a: "Certain MyParkShare features, including making reservations and managing listings, may require an account." },
+        { q: "Do I need a MyParkShare account?", a: LEGAL_POLICY_PREVIEW ? `You can browse parking and, where guest checkout is available, book using ${LEGAL_POLICY_FINAL_RELEASE ? "your full name, email and vehicle details" : "your email and vehicle details"} without creating an account or password. Your private confirmation link manages that guest reservation. Hosting and account-only features such as messaging and reviews require an account.` : "Certain MyParkShare features, including making reservations and managing listings, may require an account." },
         { q: "What if I forget my password?", a: "Use the password recovery option on the sign-in screen and follow the instructions provided." },
         { q: "How do I update my information?", a: "Account information can be managed through the options available within your MyParkShare account." },
       ]},
@@ -10686,6 +10764,7 @@ const HELP_DATA = [
         { q: "What information should Hosts provide?", a: "Hosts should provide accurate photographs, parking instructions, availability, restrictions and other information Drivers reasonably need to understand the space they're booking." },
         { q: "What are Drivers responsible for?", a: "Drivers should park only in their reserved space, follow applicable instructions, respect the property and leave within their confirmed reservation period." },
         { q: "What should I do if something goes wrong?", a: "Use MyParkShare's available support options and provide the relevant reservation information along with a clear description of what happened. For emergencies or situations involving immediate personal safety, contact the appropriate local emergency or public safety service first." },
+        ...(LEGAL_POLICY_PREVIEW ? [{ q: "Does MyParkShare provide insurance or a damage guarantee?", a: "No. An ordinary MyParkShare reservation does not include Platform-provided insurance or a damage guarantee. Hosts should check coverage for paid parking with their insurer; Drivers should understand their vehicle coverage. The Safety, Insurance and Liability Policy explains responsibilities while preserving applicable legal rights." }] : []),
       ]},
     ],
   },
@@ -11281,6 +11360,21 @@ function HelpPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
       </section>
 
       <div className="ps-help-shell">
+        {LEGAL_POLICY_PREVIEW && <section className="ps-help-category" aria-label={LEGAL_POLICY_FINAL_RELEASE ? "Booking policies" : "Proposed booking policies"}>
+          <div className="ps-help-category-head"><h2>Parking policies, in one place.</h2></div>
+          <p style={{fontSize:13.5,lineHeight:1.75,color:C.muted}}>{LEGAL_POLICY_FINAL_RELEASE
+            ? LEGAL_POLICY_PUBLISHED
+              ? `Review the policies for guest checkout and hourly, daily, weekly and monthly bookings. Effective ${LEGAL_POLICY_EFFECTIVE_DATE}. Existing reservations keep their accepted terms.`
+              : `Final release preview — not yet published. These policies cover guest checkout and hourly, daily, weekly and monthly bookings. Planned effective date: ${LEGAL_POLICY_EFFECTIVE_DATE}, subject to publication. Existing reservations keep their accepted terms.`
+            : "Review the proposed policies for guest checkout and hourly, daily, weekly and monthly bookings. These updates are not yet effective; existing reservations keep their accepted terms."}</p>
+          <div className="ps-help-category-links">
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("terms")}>Terms of Service →</button>
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("payments")}>Payments and Host Payouts →</button>
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("cancellations")}>Cancellations and Refunds →</button>
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("liability")}>Safety and Liability →</button>
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("privacy")}>Privacy Policy →</button>
+          </div>
+        </section>}
         {searching ? (
           <div className="ps-help-search-results">
             <p style={{ fontSize: 12.5, color: C.muted, fontWeight: 600, margin: "0 0 12px" }}>
@@ -11474,7 +11568,9 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
         .ps-contact-details { background: ${C.navy}; color: ${C.white}; border-radius: 18px; padding: 24px 28px; margin-bottom: 22px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
         .ps-contact-details h2 { font-size: 18px; margin: 0 0 6px; }
         .ps-contact-details p { color: rgba(255,255,255,.72); font-size: 12.5px; margin: 0; }
+        .ps-contact-business-address { margin-top: 8px; color: rgba(255,255,255,.72); font-size: 12.5px; font-style: normal; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
         .ps-contact-details a { color: ${C.amber}; font-size: 14px; font-weight: 700; text-decoration: underline; }
+        .ps-contact-detail-links { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
         .ps-contact-form-card { background: ${C.white}; border: 1.5px solid ${C.concrete}; border-radius: 20px; padding: 30px; box-shadow: 0 8px 24px rgba(14,27,46,.06); }
         .ps-contact-form-card h2 { color: ${C.navy}; font-size: 24px; margin: 0 0 22px; }
         .ps-contact-submit { background: ${C.amber}; color: ${C.navy}; border: 2px solid ${C.navy}; border-radius: 11px; padding: 13px 24px; font: 800 13px 'Poppins',sans-serif; cursor: pointer; }
@@ -11492,6 +11588,8 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
           .ps-contact-shell { max-width: 460px; padding: 20px 24px 44px; }
           .ps-contact-details { display: block; padding: 22px 20px; text-align: center; }
           .ps-contact-details a { display: inline-block; margin-top: 14px; }
+          .ps-contact-detail-links { align-items: center; margin-top: 14px; gap: 10px; }
+          .ps-contact-detail-links a { margin-top: 0; }
           .ps-contact-form-card { padding: 22px 20px; border-radius: 16px; }
           .ps-contact-form-card h2 { font-size: 20px; }
           .ps-contact-submit { width: 100%; }
@@ -11534,8 +11632,13 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
           <div>
             <h2>Reach MyParkShare Support</h2>
             <p>For questions about parking, hosting, accounts, payments or reservations.</p>
+            {LEGAL_POLICY_PREVIEW && LEGAL_POLICY_FINAL_RELEASE && <p>ESKA Technologies Inc. (MyParkShare platform) GST/HST registration: {PLATFORM_GST_HST_NUMBER}</p>}
+            {LEGAL_POLICY_PREVIEW && typeof LEGAL_SUPPLIER_ADDRESS === 'string' && LEGAL_SUPPLIER_ADDRESS.trim() && <address className="ps-contact-business-address" aria-label="Business contact address">{LEGAL_SUPPLIER_ADDRESS}</address>}
           </div>
-          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+          {LEGAL_POLICY_PREVIEW ? <div className="ps-contact-detail-links">
+            <a href={`mailto:${LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL}`}>{LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL}</a>
+            <a href={SUPPORT_PHONE_URI}>{SUPPORT_PHONE}</a>
+          </div> : <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>}
         </section>
 
         <section className="ps-contact-form-card">
@@ -11997,7 +12100,7 @@ export default function App() {
       setScreen("app");
       setTab("Browse");
     } else if (params.get("legal")) {
-      const section = ["terms", "privacy", "payments", "liability"].includes(params.get("legal")) ? params.get("legal") : "terms";
+      const section = ["terms", "privacy", "payments", "liability", "cancellations"].includes(params.get("legal")) ? params.get("legal") : "terms";
       navigationAnchorRef.current = section;
       setLegalSection(section);
       setScreen("legal");

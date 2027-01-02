@@ -1,6 +1,16 @@
 // This review shares an existing TEST custom environment. Its private URL
 // setting must never change the accepted review's APP_URL or production.
 export function deploymentAppUrl(env) {
+  const legalReview=env.VERCEL_GIT_COMMIT_REF==='feat/legal-policies-qa-20270101'&&env.LEGAL_POLICY_QA_ENABLED==='true';
+  if(legalReview){
+    if(env.VERCEL_ENV!=='preview'||env.VERCEL_PROJECT_ID!=='prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC'
+      ||env.SUPABASE_URL!=='https://heqxirlsorcztsawaldg.supabase.co'||env.VITE_SUPABASE_URL!==env.SUPABASE_URL
+      ||!/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY||'')
+      ||env.LEGAL_POLICY_REVIEW_APP_URL!=='https://parkshare-qa-env-refund-review-eska-technologies.vercel.app'){
+      throw Error('Legal release review requires the isolated Recovery/Test environment and its exact review URL.');
+    }
+    return env.LEGAL_POLICY_REVIEW_APP_URL;
+  }
   const guestReview=env.VERCEL_GIT_COMMIT_REF === 'feat/guest-checkout-20261231';
   if (guestReview || env.VERCEL_GIT_COMMIT_REF === 'feat/long-stay-pricing-foundation-20261223') {
     if (env.VERCEL_ENV !== 'preview'

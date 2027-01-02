@@ -3,6 +3,7 @@ import {APPLICATION_UUID,HOST_APPLICATION_REVIEW_EMAIL,OWNERSHIP_DOCUMENT_BUCKET
 import {hostListingRow} from './_host-listing.js';
 import {resolveListingTimeZone} from './_listing-time-zone.js';
 import {listingPublicationIdentity} from './_listing-publication.js';
+import {legalPolicyEnabled,acceptRegisteredLegal,LegalAcceptanceError} from './_legal-acceptance.js';
 export class ApplicationError extends Error {constructor(status,message){super(message);this.status=status;}}
 export function propertyApplicationKey(value){
   const address=String(value?.address||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
@@ -119,6 +120,11 @@ export function createHostApplicationsHandler({db,requireUser,stripe,buildEmailP
         if(result.rejected)return res.status(400).json({error:result.error,safeToDiscard:true});
         return res.status(200).json({application:view(result)});
       }
+      if(legalPolicyEnabled()){
+        const acceptance=await acceptRegisteredLegal({db,user,body:input.legalAcceptance,role:'host',context:'host_application'});
+        const bound=await db.rpc('bind_host_application_legal_acceptance',{p_actor_id:user.id,p_application_id:id,p_acceptance_id:acceptance.id});
+        if(bound.error||bound.data!==true)throw new LegalAcceptanceError('We could not link your legal acceptance to this application. Please try again.');
+      }
       const origin=getOrigin(req);
       const notification=buildEmailPayload({to:HOST_APPLICATION_REVIEW_EMAIL,subject:`MyParkShare Host application ${id.slice(0,8)} — approval required`,
         html:`<h2>New MyParkShare Host application</h2><p>A completed driveway application is awaiting MyParkShare staff review. No listing is live yet.</p><p><a href="${origin}/host-applications?application=${id}">Sign in to review the application</a></p><p>Review the listing and privately stored ownership document, then choose Approve and publish or Request corrections. Documents are not attached to this email.</p>`});
@@ -127,6 +133,7 @@ export function createHostApplicationsHandler({db,requireUser,stripe,buildEmailP
       try{await deliverHostApplicationNotifications(db,sendEmailPayload,{id,limit:1});}catch{/* The durable queue retries without creating another application. */}
       return res.status(201).json({application:view(submitted)});
     }catch(error){
+      if(error instanceof LegalAcceptanceError)return res.status(error.status).json({error:error.message,code:error.code});
       if(error instanceof ApplicationError)return res.status(error.status).json({error:error.message});
       if(error instanceof RangeError)return res.status(400).json({error:error.message});
       if(error?.code==='42501')return res.status(403).json({error:'This application is unavailable to this account.'});

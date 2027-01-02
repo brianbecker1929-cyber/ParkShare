@@ -10,6 +10,7 @@ import {validateCanadianPostalCode} from '../src/lib/canadianPostalCode.js';
 import {AVAILABILITY_DAYS,createAvailabilityPreset,normalizeAvailability,formatAvailabilitySummary,hasAnyAvailability} from '../src/lib/listingAvailability.js';
 import {validateHostAvailabilityExceptions} from '../src/lib/availabilityExceptionDates.js';
 import {validateHourlyRate,NEW_LISTING_MAX_HOURLY_RATE_CAD} from '../src/lib/listingPrice.js';
+import {legacyLegalFixture} from './helpers/legacy-legal-fixture.js';
 
 const app=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
 const start=app.indexOf('function ListDrivewayView(');
@@ -24,7 +25,7 @@ function text(node){return typeof node==='string'||typeof node==='number'?String
 function harness({mapKey=''}={}){
   const state=[],refs=[],published=[];let stateCursor=0,refCursor=0;
   const journal={pending:false,publish:async()=>{published.push(true);throw Error('No real publication in this test');}};
-  const deps={listingRateOptions,listingPricingWrite,tariffFromOptions,validatePreviewRates,HostPricingPanel:'host-pricing',submitHostApplication:()=>{},React,MAP_KEY:mapKey,C:{},supabase:{},createListingPublication:()=>journal,
+  const deps={...legacyLegalFixture,listingRateOptions,listingPricingWrite,tariffFromOptions,validatePreviewRates,HostPricingPanel:'host-pricing',submitHostApplication:()=>{},React,MAP_KEY:mapKey,C:{},supabase:{},createListingPublication:()=>journal,
     hasListingCoordinates,changeListingAddress,validateCanadianPostalCode,AVAILABILITY_DAYS,createAvailabilityPreset,normalizeAvailability,
     formatAvailabilitySummary,hasAnyAvailability,validateHostAvailabilityExceptions,validateHourlyRate,NEW_LISTING_MAX_HOURLY_RATE_CAD,
     MAX_LISTING_PHOTOS:6,PriceTag:'price-tag',DrivewaySpotPreview:'spot-preview',Btn:'button',Badge:'span',ParkerTip:'aside',PinAdjustMap:'pin-map',SpotMapBoundary:'map-boundary',
