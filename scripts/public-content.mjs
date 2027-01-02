@@ -6,6 +6,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {join} from 'node:path';
 import {SITE_ORIGIN, PARKSHARE_ROUTES} from '../src/lib/routes.js';
 import {SUPPORT_EMAIL} from '../src/lib/supportContact.js';
+import {legalPreviewBuildEnabled,legalAcceptanceBuildEnabled} from '../shared/legalPolicyPreview.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export const escapeHtml = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll("'", '&#39;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -48,12 +49,15 @@ export function readOnlyMarkup(html) {
 
 export async function createPublicRenderer() {
   let source = await readFile(join(root, 'src/App.jsx'), 'utf8');
+  // Policy pages are deferred in the interactive app, but their complete text
+  // must remain synchronous in static documents and downloadable copies.
+  source = source.replace('const LegalPolicyPage = React.lazy(() => import("./legal/LegalPolicyPage.jsx"));', 'import LegalPolicyPage from "./legal/LegalPolicyPage.jsx";');
   if (!source.includes('export default function App(')) throw new Error('Public rendering entry could not be identified');
   // Build-only entry: reuse authored pages and the anonymous homepage App tree.
   // Effects do not run here; service/network access remains forbidden.
   source = 'const useLayoutEffect = React.useEffect;\n' + source.replace('export default function App(', 'function App(').replace('useEffect, useLayoutEffect,', 'useEffect,').replaceAll('fetchPriority=', 'fetchpriority=')
     + '\nexport {App,LandingPage,HostPage,HostCalculatorPage,DriverPage,AboutPage,TrustPage,HelpPage,ContactPage,LegalPage,BrowseView,DiscoverView,HELP_DATA};';
-  const result = await build({stdin: {contents: source, resolveDir: join(root, 'src'), sourcefile: 'App.jsx', loader: 'jsx'}, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, define: {'import.meta.env': '{}'},
+  const result = await build({stdin: {contents: source, resolveDir: join(root, 'src'), sourcefile: 'App.jsx', loader: 'jsx'}, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, loader:{'.css':'empty'}, define: {'import.meta.env': '{}', '__PARKSHARE_LEGAL_QA__':JSON.stringify(legalPreviewBuildEnabled(process.env)), '__PARKSHARE_LEGAL_ACCEPTANCE_QA__':JSON.stringify(legalAcceptanceBuildEnabled(process.env))},
     plugins: [{name: 'public-render-no-services', setup(b) {
       b.onResolve({filter: /supabaseClient(?:\.js)?$/}, () => ({path: 'services', namespace: 'public-only'}));
       b.onResolve({filter: /^@react-google-maps\/api$/}, () => ({path: 'maps', namespace: 'public-only'}));

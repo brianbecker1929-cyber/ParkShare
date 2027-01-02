@@ -14,6 +14,7 @@ import { isListingAvailableForWindow } from "../src/lib/listingAvailability.js";
 import { resolveLocalBookingWindow } from "./_booking-local-time.js";
 import { listingTariff, quoteListing, sameTariff } from "../src/lib/listingPricing.js";
 import {newScheduledCancellationPolicy,SHORT_STAY_CANCELLATION_POLICY,LONG_STAY_CANCELLATION_POLICY,scheduledCancellationText,BOOK_NOW_CANCELLATION_TEXT} from '../src/lib/bookingCancellation.js';
+import {legalPolicyQaEnabled,validateLegalAcknowledgment,acceptRegisteredLegal,LegalAcceptanceError} from './_legal-acceptance.js';
 
 export default async function handler(req, res) {
   if (!jsonMethod(req, res)) return;
@@ -25,11 +26,14 @@ export default async function handler(req, res) {
     // A management capability never becomes a second unrelated reservation.
     // Starting another guest checkout creates its own throttled principal.
     if (!isNewGuest && user?.isGuest) return res.status(400).json({error:'Start a new guest checkout from parking search.'});
+    const legalQa=legalPolicyQaEnabled();
+    if(legalQa&&!isNewGuest)validateLegalAcknowledgment(req.body?.legalAcceptance);
+    let legalAcceptance=null;
     let guestDetails = null;
     if (isNewGuest) {
       if (!guestCheckoutEnabled()) return res.status(503).json({error:'Guest checkout is not available yet.',code:'guest_disabled'});
       try { guestDetails = parseGuestDetails(req.body.guest); }
-      catch (error) { return res.status(error.status === 400 ? 400 : 503).json({error:error.status === 400 ? error.message : 'Guest checkout is unavailable.',code:error.code || 'guest_details_invalid'}); }
+      catch (error) { const status=[400,409].includes(error.status)?error.status:503;return res.status(status).json({error:status===503?'Guest checkout is unavailable.':error.message,code:error.code || 'guest_details_invalid'}); }
     }
 
     // Resolve the trusted redirect destination before creating Stripe resources
@@ -201,14 +205,16 @@ export default async function handler(req, res) {
       return res.status(409).json({ error: "This listing's booking price cannot be processed. Please contact support." });
     }
 
+    if(legalQa&&!isNewGuest)legalAcceptance=await acceptRegisteredLegal({db:supabaseAdmin,user,body:req.body?.legalAcceptance,role:'driver',context:'driver_checkout'});
     if (isNewGuest) {
       // Contact and vehicle data become server-owned only after all price,
       // availability and connected-Host readiness checks above have passed.
       try { user = await createGuestActor(req,res,{db:supabaseAdmin,details:guestDetails,origin,expiresAt:new Date(Math.max(Date.now(),windowEnd.getTime())+30*86400_000).toISOString()}); }
       catch (error) {
-        const status = [400,403,429].includes(error.status) ? error.status : 503;
+        const status = [400,403,409,429].includes(error.status) ? error.status : 503;
         return res.status(status).json({error:status === 503 ? 'Guest checkout is temporarily unavailable.' : error.message,code:error.code || 'guest_unavailable'});
       }
+      legalAcceptance=user.legalAcceptance||null;
     }
     const holdExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
     const { data: holdId, error: holdError } = await supabaseAdmin.rpc("reserve_priced_booking_hold", {
@@ -251,6 +257,8 @@ export default async function handler(req, res) {
       booking_date: bookingDate,
       cancellation_policy_version: cancellationPolicyVersion,
       ...(user.isGuest ? {guest_terms_version:user.termsVersion,guest_terms_accepted_at:user.termsAcceptedAt} : {}),
+      ...(legalAcceptance?{legal_acceptance_id:legalAcceptance.id,legal_release_id:legalAcceptance.releaseId,
+        legal_bundle_sha256:legalAcceptance.bundleSha256,legal_accepted_at:legalAcceptance.acceptedAt}:{}),
       // The server-owned Checkout hold stores the authoritative interval.
       // Metadata is a snapshot and MUST NOT override the hold in a webhook.
       scheduled_starts_at: scheduledStartsAt || "",
@@ -351,6 +359,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ url: session.url });
   } catch (error) {
+    if(error instanceof LegalAcceptanceError)return res.status(error.status).json({error:error.message,code:error.code});
     if (error?.code === 'public_inventory_unavailable') return res.status(503).json({error:'Parking availability could not be confirmed. Please try again.',code:error.code});
     console.error("create-checkout-session error:", error);
     return res.status(500).json({ error: error.message || "Unable to start checkout." });

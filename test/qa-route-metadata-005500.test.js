@@ -66,13 +66,13 @@ test('deployment paths resolve the matching route document and legal query alias
     const route = getRouteForState('legal', 'Browse', section); assert.equal(route.path, '/' + section);
     assert.ok(config.redirects.some(r => r.source === '/' && r.destination === route.path && r.has?.some(h => h.type === 'query' && h.key === 'legal' && h.value === section)));
   }
-  assert.ok(app.includes('section={legalSection}')); assert.ok(app.includes('href="/liability"'));
+  assert.ok(app.includes('section={legalSection}')); assert.ok(app.includes("legalAgreementPath('liability')"));
 });
 
 test('each legal route renders only its selected document with one h1, section h2s and links to the other policies', async () => {
   const start = app.indexOf('function LegalDoc('), end = app.indexOf('function ContactField(', start);
   const built = await transform(app.slice(start, end), {loader: 'jsx'});
-  const LegalPage = new Function('React', 'C', 'Header', 'HomeFooter', 'SUPPORT_EMAIL', 'getRouteForState', built.code + ';return LegalPage;')(React, {}, () => null, () => null, 'support@example.invalid', getRouteForState);
+  const LegalPage = new Function('React', 'C', 'Header', 'HomeFooter', 'SUPPORT_EMAIL', 'getRouteForState', 'LEGAL_POLICY_PREVIEW', built.code + ';return LegalPage;')(React, {}, () => null, () => null, 'support@example.invalid', getRouteForState, false);
   for (const section of ['terms', 'privacy', 'payments', 'liability']) {
     const html = renderToStaticMarkup(React.createElement(LegalPage, {section}));
     assert.equal(count(html, /<h1\b/g), 1, section); assert.ok(count(html, /<h2\b/g) > 0);

@@ -1,4 +1,5 @@
 import * as bookingCancellation from '../src/lib/bookingCancellation.js';
+import * as legalAcceptanceHelpers from '../api/_legal-acceptance.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -23,7 +24,7 @@ function fixture(kind,{badSession,providerFailure=false,registrationFailure=fals
     events.push(['create',params,options]);if(providerFailure)throw Error('unsupported parameter');
     return {id:'cs_fixture',url:'https://checkout.stripe.com/test',currency:'cad',amount_total:params.line_items.reduce((sum,line)=>sum+line.price_data.unit_amount*line.quantity,0),adaptive_pricing:{enabled:false},...badSession};
   },expire:async(...args)=>events.push(['expire',...args])}}};
-  const values={isPublicListingExcluded:async()=>false,...bookingCancellation,sendExtensionReceipt:async(...args)=>events.push(["email",...args]),jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({});return false;},requireUser:async()=>user,stripe,supabaseAdmin:db,getOrigin:()=>'https://parkshare-qa.vercel.app',
+  const values={isPublicListingExcluded:async()=>false,...bookingCancellation,...legalAcceptanceHelpers,sendExtensionReceipt:async(...args)=>events.push(["email",...args]),jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({});return false;},requireUser:async()=>user,stripe,supabaseAdmin:db,getOrigin:()=>'https://parkshare-qa.vercel.app',
     getSessionWindow:b=>scheduled?realSessionWindow(b):({start:new Date(b.paid_at||Date.now()),end:new Date(new Date(b.paid_at||Date.now()).getTime()+b.hours*3600000)}),resolveLocalBookingWindow,
     listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,calculateBookingAmounts,isRentableSpot:()=>true,isValidBookingDuration:()=>true,getBookableVehicles,isListingAvailableForWindow:()=>true,validateHourlyRate,
     resolveLocalBookingStart:()=>new Date(Date.now()+86400000),validExtensionHours,checkAvailability:async()=>({available:true}),checkSpotAvailability:async()=>({available:true}),CAD_CHECKOUT_API_VERSION,requireCadCheckout,

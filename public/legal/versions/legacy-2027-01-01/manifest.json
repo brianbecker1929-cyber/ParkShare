@@ -1,0 +1,27 @@
+{
+  "id": "legacy-2027-01-01",
+  "capturedFromCommit": "31fb1c362f83a5e71b8e618039f10aac39ace657",
+  "legacyGuestVersion": "guest-checkout-2026-12-31",
+  "documents": [
+    {
+      "id": "terms",
+      "url": "/legal/versions/legacy-2027-01-01/terms.html",
+      "sha256": "0358f906ee5b88ff8517b12902c9e779fc2281805c22be8a64cc1ed678944dd1"
+    },
+    {
+      "id": "privacy",
+      "url": "/legal/versions/legacy-2027-01-01/privacy.html",
+      "sha256": "3feaf748fdf4d14140f8a2fe25f389571eb3db153a4a0db911ff655b7c327231"
+    },
+    {
+      "id": "payments",
+      "url": "/legal/versions/legacy-2027-01-01/payments.html",
+      "sha256": "f3f28aee7e2afb3bd3fa9d68b19eac8374bf0b56339f2351d06ab1e3da33ac2e"
+    },
+    {
+      "id": "liability",
+      "url": "/legal/versions/legacy-2027-01-01/liability.html",
+      "sha256": "5906a7544834219e85f862c6fcd663d5fc4d8b66a480c49b693fb757e9215c47"
+    }
+  ]
+}

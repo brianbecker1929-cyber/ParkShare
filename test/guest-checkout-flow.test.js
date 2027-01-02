@@ -12,6 +12,8 @@ import {isListingAvailableForWindow} from '../src/lib/listingAvailability.js';
 import {resolveLocalBookingWindow} from '../api/_booking-local-time.js';
 import {checkoutRateLimit} from '../api/_checkout-rate-limit.js';
 import {CAD_CHECKOUT_API_VERSION,requireCadCheckout} from '../api/_checkout-currency.js';
+import * as legalAcceptanceHelpers from '../api/_legal-acceptance.js';
+import {LEGAL_DRAFT_RELEASE} from '../shared/legalRelease.js';
 
 const GUEST='00000000-0000-4000-8000-00000000b201';
 const DRIVER='00000000-0000-4000-8000-00000000b202';
@@ -22,7 +24,7 @@ const details=()=>({email:'Guest@Example.Invalid',vehicle:{...vehicle},acceptTer
 const source=(await readFile(new URL('../api/create-checkout-session.js',import.meta.url),'utf8'))
   .replace(/^import .*\n/gm,'').replace('export default async function handler','return async function handler');
 
-function fixture({enabled=true,paused=false,ready=true,authValid=true,actorFailure=null,holdFailure=null,saveFailure=false,missingHost=false,excluded=false,inventoryError=false,hostEmail='host@example.invalid',tariff=null}={}){
+function fixture({enabled=true,paused=false,ready=true,authValid=true,actorFailure=null,holdFailure=null,saveFailure=false,missingHost=false,excluded=false,inventoryError=false,hostEmail='host@example.invalid',tariff=null,legalQa=false,legalReady=true,legalSaveFailure=false}={}){
   const calls=[],holds=[],sessions=[],saved=[],deleted=[],selections=[];
   const listing={id:7,host_id:HOST,title:'Synthetic driveway',address:'Synthetic location',price:5,spaces:2,
     spots:[{forRent:true},{forRent:true}],availability:null,time_zone:'America/Toronto',is_paused:paused,
@@ -30,24 +32,31 @@ function fixture({enabled=true,paused=false,ready=true,authValid=true,actorFailu
   const profile={stripe_account_id:missingHost?null:'acct_synthetic',email:hostEmail};
   const user={id:DRIVER,email:'registered@example.invalid',user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'DRIVER 12'}};
   const actor={id:GUEST,email:'guest@example.invalid',name:'Guest driver',isGuest:true,guest:true,user_metadata:{vehicle_make:'Honda',vehicle_model:'Civic',vehicle_colour:'Blue',license_plate:'GUEST 12'}};
+  const qaEnv={LEGAL_POLICY_QA_ENABLED:'true',VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC',SUPABASE_URL:'https://heqxirlsorcztsawaldg.supabase.co',VITE_SUPABASE_URL:'https://heqxirlsorcztsawaldg.supabase.co',STRIPE_SECRET_KEY:'sk_test_synthetic'};
+  const legalReceipt={id:'00000000-0000-4000-8000-00000000b205',subjectId:DRIVER,subjectKind:'registered',role:'driver',context:'driver_checkout',releaseId:LEGAL_DRAFT_RELEASE.id,bundleSha256:LEGAL_DRAFT_RELEASE.bundleSha256,acceptedAt:'2027-01-01T23:00:00+00:00'};
+  if(legalQa)Object.assign(actor,{termsVersion:LEGAL_DRAFT_RELEASE.id,termsAcceptedAt:legalReceipt.acceptedAt,legalAcceptance:{...legalReceipt,subjectId:GUEST,subjectKind:'guest',context:'guest_checkout'}});
   const db={from(table){
-    const q={select(fields){selections.push({table,fields});return q;},eq(){return q;},is(){return q;},
+    let selected;
+    const q={select(fields){selected=fields;selections.push({table,fields});return q;},eq(){return q;},is(){return q;},
       update(value){saved.push({table,value});return q;},delete(){deleted.push(table);return q;},
       single:async()=>({data:table==='listings'?listing:profile,error:null}),
-      maybeSingle:async()=>({data:saveFailure?null:{id:'00000000-0000-4000-8000-00000000b204'},error:saveFailure?{code:'synthetic_failure'}:null}),
+      maybeSingle:async()=>table==='profiles'&&selected==='role'?{data:{role:'driver'},error:null}:({data:saveFailure?null:{id:'00000000-0000-4000-8000-00000000b204'},error:saveFailure?{code:'synthetic_failure'}:null}),
       then(resolve){resolve({data:null,error:null});}};
     return q;
   },rpc:async(name,args)=>{
     calls.push(name);
     if(name==='excluded_public_listing_ids')return inventoryError?{error:{code:'synthetic_failure'}}:{data:excluded?[{listing_id:7}]:[],error:null};
     if(name==='scheduled_cancellation_policy_version')return {data:bookingCancellation.LONG_STAY_CANCELLATION_POLICY,error:null};
+    if(name==='legal_policy_acceptances_ready')return {data:legalReady,error:null};
+    if(name==='record_legal_policy_acceptance')return legalSaveFailure?{error:{code:'synthetic_failure'}}:{data:legalReceipt,error:null};
     assert.equal(name,'reserve_priced_booking_hold');holds.push(args);
     return holdFailure?{error:holdFailure}:{data:'00000000-0000-4000-8000-00000000b204',error:null};
   }};
-  const values={isPublicListingExcluded,...bookingCancellation,listingTariff,quoteListing,sameTariff,getBookableVehicles,isRentableSpot,isValidBookingDuration,
+  const values={isPublicListingExcluded,...bookingCancellation,...legalAcceptanceHelpers,legalPolicyQaEnabled:()=>legalQa,
+    acceptRegisteredLegal:args=>legalAcceptanceHelpers.acceptRegisteredLegal({...args,env:qaEnv}),listingTariff,quoteListing,sameTariff,getBookableVehicles,isRentableSpot,isValidBookingDuration,
     getSessionWindow,isListingAvailableForWindow,resolveLocalBookingWindow,checkoutRateLimit,CAD_CHECKOUT_API_VERSION,requireCadCheckout,
     jsonMethod:(req,res)=>{if(req.method==='POST')return true;res.status(405).json({error:'Method not allowed'});return false;},
-    getOrigin:()=>ORIGIN,supabaseAdmin:db,guestCheckoutEnabled:()=>enabled,parseGuestDetails,
+    getOrigin:()=>ORIGIN,supabaseAdmin:db,guestCheckoutEnabled:()=>enabled,parseGuestDetails:input=>parseGuestDetails(input,{env:legalQa?qaEnv:{}}),
     requireUser:async(req,res)=>{calls.push('authenticate');if(authValid)return user;res.status(401).json({error:'Invalid session'});return null;},
     createGuestActor:async(_req,res,{details:input})=>{calls.push('create-guest');assert.equal(input.email,'guest@example.invalid');assert.equal(input.acceptTerms,true);
       if(actorFailure)throw actorFailure;res.setHeader('Set-Cookie','__Host-synthetic=access; HttpOnly; Secure; SameSite=Lax; Path=/');return actor;},
@@ -198,4 +207,30 @@ test('registered checkout preserves its authenticated owner, saved vehicle and r
   assert.equal(f.holds[0].p_renter_id,DRIVER);assert.equal(f.sessions[0].params.customer_email,'registered@example.invalid');
   assert.equal(f.sessions[0].params.metadata.license_plate,'DRIVER 12');
   assert.equal(f.sessions[0].params.success_url,ORIGIN+'/?booking_success=1&session_id={CHECKOUT_SESSION_ID}');
+});
+
+test('QA registered checkout saves the exact legal audit before reserving inventory or creating payment',async()=>{
+ const f=fixture({legalQa:true}),r=await f.call({headers:{authorization:'Bearer valid'},body:{legalAcceptance:{acceptTerms:true,releaseId:LEGAL_DRAFT_RELEASE.id}}});
+ assert.equal(r.code,200);assert.ok(f.calls.indexOf('record_legal_policy_acceptance')<f.calls.indexOf('reserve_priced_booking_hold'));
+ assert.ok(f.calls.indexOf('record_legal_policy_acceptance')<f.calls.indexOf('stripe-checkout'));
+ const metadata=f.sessions[0].params.metadata,saved=f.saved.find(x=>x.table==='booking_holds').value;
+ assert.equal(metadata.legal_release_id,LEGAL_DRAFT_RELEASE.id);assert.equal(metadata.legal_bundle_sha256,LEGAL_DRAFT_RELEASE.bundleSha256);
+ assert.equal(metadata.legal_acceptance_id,'00000000-0000-4000-8000-00000000b205');assert.deepEqual(saved.checkout_metadata,metadata);
+ assert.deepEqual(f.sessions[0].params.line_items.map(x=>x.price_data.unit_amount),[1000,150]);
+});
+
+test('QA missing/stale acknowledgement or unavailable audit storage cannot create a hold or Stripe session',async()=>{
+ for(const scenario of [{body:{}},{body:{legalAcceptance:{acceptTerms:true,releaseId:'legacy'}}},
+  {options:{legalReady:false},body:{legalAcceptance:{acceptTerms:true,releaseId:LEGAL_DRAFT_RELEASE.id}}},
+  {options:{legalSaveFailure:true},body:{legalAcceptance:{acceptTerms:true,releaseId:LEGAL_DRAFT_RELEASE.id}}}]){
+  const f=fixture({legalQa:true,...scenario.options}),r=await f.call({headers:{authorization:'Bearer valid'},body:scenario.body});
+  assert.ok([400,409,503].includes(r.code));assert.equal(f.holds.length,0);assert.equal(f.sessions.length,0);
+ }
+});
+
+test('QA guest checkout binds its own saved legal audit; legacy checkout keeps its old metadata shape',async()=>{
+ const qa=fixture({legalQa:true}),result=await qa.call({body:{guest:{...details(),releaseId:LEGAL_DRAFT_RELEASE.id}}});assert.equal(result.code,200);
+ assert.equal(qa.sessions[0].params.metadata.legal_release_id,LEGAL_DRAFT_RELEASE.id);assert.equal(qa.sessions[0].params.metadata.guest_terms_version,LEGAL_DRAFT_RELEASE.id);
+ const legacy=fixture();assert.equal((await legacy.call({body:{guest:details()}})).code,200);
+ assert.equal(legacy.sessions[0].params.metadata.legal_release_id,undefined);assert.equal(legacy.calls.includes('record_legal_policy_acceptance'),false);
 });

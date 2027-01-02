@@ -96,7 +96,11 @@ import { SUPPORT_EMAIL } from "./lib/supportContact";
 import { premiumVehicleUrl } from "./lib/premiumVehicle";
 import { getRouteForState, getRouteFromPath, updateRouteMetadata } from "./lib/routes";
 import { AVAILABILITY_DAYS, createAvailabilityPreset, formatAvailabilitySummary, hasAnyAvailability, normalizeAvailability } from "./lib/listingAvailability";
+import LegalAgreement, {LegalAgreementText} from './components/LegalAgreement.jsx';
+import {LEGAL_POLICY_PREVIEW,LEGAL_ACCEPTANCE_QA,LEGAL_DRAFT_VERSION,legalAgreementPath,legalAcceptancePayload,recordLegalAcceptance} from './lib/legalPolicy.js';
 import { addCalendarDays, dateInScheduleTimezone, isCalendarDate, validateHostAvailabilityExceptions, validateHostExceptionDates } from "./lib/availabilityExceptionDates";
+
+const LegalPolicyPage = React.lazy(() => import("./legal/LegalPolicyPage.jsx"));
 
 // Palette: official ParkShare brand — navy (#0E1B2E) and amber (#FFC107),
 // the same pair used in the logo/app icon and Parker's uniform. Warm
@@ -1116,6 +1120,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
   const [errors, setErrors] = useState({});
   const [stripeError, setStripeError] = useState("");
   const [redirecting, setRedirecting] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const checkoutModalActive = useRef(false);
   const checkoutAttempt = useRef(null);
   const checkoutKey = bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHour, selectedEvent, user, selectedVehicleId, guest });
@@ -1132,6 +1137,7 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
     owner.active = true;
     checkoutModalActive.current = true;
     setRedirecting(false); setStripeError("");
+    setLegalAccepted(false);
     return () => {
       owner.active = false;
       checkoutModalActive.current = false;
@@ -1186,6 +1192,10 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
       setStripeError("Add or complete your vehicle in Choose your spot before booking.");
       return;
     }
+    if (LEGAL_ACCEPTANCE_QA && !legalAccepted) {
+      setStripeError('Review and accept the booking policies before continuing.');
+      return;
+    }
 
     const attempt = { owner, active: true, busy: true };
     checkoutAttempt.current = attempt;
@@ -1203,7 +1213,8 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
         spotLabel: chosenSpot !== null && chosenSpot !== undefined ? spotLabel(chosenSpot) : undefined,
         bookingDate: date instanceof Date ? localCalendarDate(date) : undefined,
         startHour, endHour, vehicleId: selectedVehicle.id, eventId: selectedEvent?.id || undefined,
-        ...(guest ? {guest} : {}),
+        ...(guest ? {guest:{...guest,...(LEGAL_ACCEPTANCE_QA ? {acceptTerms:legalAccepted,releaseId:LEGAL_DRAFT_VERSION} : {})}}
+          : LEGAL_ACCEPTANCE_QA ? {legalAcceptance:legalAcceptancePayload(legalAccepted)} : {}),
       });
       let authorization;
       if (!guest) {
@@ -1395,9 +1406,10 @@ function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHou
           )}
           {stripeError && <div role="alert" style={{ color: C.red, fontSize: 12, marginBottom: 10, textAlign: "center" }}>{stripeError}</div>}
           {guest && <p role="note" style={{fontSize:13,color:C.navy}}>Guest booking · confirmation and a secure management link will be emailed to {guest.email}. No account is created.</p>}
+          {LEGAL_ACCEPTANCE_QA && <LegalAgreement checked={legalAccepted} onChange={setLegalAccepted} disabled={redirecting} id="payment-policy-acceptance" />}
           {isRealListing ? (
             <>
-              <Btn onClick={payWithStripe} full disabled={redirecting || !selectedVehicle}>
+              <Btn onClick={payWithStripe} full disabled={redirecting || !selectedVehicle || LEGAL_ACCEPTANCE_QA && !legalAccepted}>
                 {redirecting ? "Redirecting to secure checkout…" : "Pay with Stripe →"}
               </Btn>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 11, color: C.muted, marginTop: 10 }}>
@@ -1846,7 +1858,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   const [guestDraft,setGuestDraft]=useState(emptyGuestCheckout);
   const guestStepHeading=useRef(null);
   const bookingTimeHeading=useRef(null);
-  const guestValidation=useMemo(()=>guestMode ? validateGuestCheckout(guestDraft) : null,[guestMode,guestDraft]);
+  const guestValidation=useMemo(()=>guestMode ? validateGuestCheckout(guestDraft,{requireTerms:!LEGAL_ACCEPTANCE_QA}) : null,[guestMode,guestDraft]);
   const guest=guestMode && !user && guestValidation?.valid ? guestValidation.guest : null;
   const checkoutIdentityReady=Boolean(user) || Boolean(guestAvailable && guest);
   function focusBookingSection(ref) {
@@ -5448,13 +5460,23 @@ function ListDrivewayView({ user }) {
   const [photoError, setPhotoError] = useState("");
   const [uploadProgress, setUploadProgress] = useState("");
   const [publishing, setPublishing] = useState(false);
-  const publication = useMemo(() => createListingPublication({client: supabase, hostId: user?.id, submit: submitHostApplication, receiptPrefix: "parkshare:host-application"}), [user?.id]);
+  const [hostLegalAccepted,setHostLegalAccepted] = useState(false);
+  const hostLegalAcceptedRef = useRef(hostLegalAccepted);
+  hostLegalAcceptedRef.current = hostLegalAccepted;
+  const publication = useMemo(() => createListingPublication({client: supabase, hostId: user?.id,
+    submit: (client, payload, fetcher, hostId) => {
+      const acceptance=legalAcceptancePayload(hostLegalAcceptedRef.current);
+      // A pending receipt keeps its original request, photos and price. Only
+      // the outgoing copy can gain freshly acknowledged QA policies when a
+      // legacy draft needs them; an already-submitted replay needs no consent.
+      return submitHostApplication(client,acceptance?.acceptTerms ? {...payload,legalAcceptance:acceptance} : payload,fetcher,hostId);
+    }, receiptPrefix: "parkshare:host-application"}), [user?.id]);
   const publicationRef = useRef(publication);
   publicationRef.current = publication;
   const [publicationPending, setPublicationPending] = useState(() => publication.pending);
   const [publishedDetails, setPublishedDetails] = useState(null);
   const [submitted, setSubmitted] = useState(false);
-  useEffect(() => { setPublicationPending(publication.pending); setPublishedDetails(null); setSubmitted(false); setPublishing(false); setPublishError(""); }, [publication]);
+  useEffect(() => { setPublicationPending(publication.pending); setPublishedDetails(null); setSubmitted(false); setPublishing(false); setPublishError(""); setHostLegalAccepted(false); }, [publication]);
   const photoPreviewUrls = useRef(new Set());
   useEffect(() => () => {
     for (const url of photoPreviewUrls.current) URL.revokeObjectURL(url);
@@ -5466,6 +5488,7 @@ function ListDrivewayView({ user }) {
     price: "", pricing:listingRateOptions(), covered: false, cctv: false, lighting: false, snowRemoval: false, evCharging: false, gated: false, description: "",
     availability: createAvailabilityPreset("anytime"),
   });
+  useEffect(() => { if (LEGAL_ACCEPTANCE_QA) setHostLegalAccepted(false); }, [form]);
   const [spotMapUnavailable, setSpotMapUnavailable] = useState(false);
   const handleSpotMapUnavailable = useCallback(() => { setSpotMapUnavailable(true); setForm(current => ({...current, spots: []})); }, []);
   const [zoneResult, setZoneResult] = useState(null);
@@ -5756,6 +5779,10 @@ function ListDrivewayView({ user }) {
       setPublishError("Please sign in with a Host account before publishing your listing.");
       return;
     }
+    if (LEGAL_ACCEPTANCE_QA && !publication.pending && !hostLegalAccepted) {
+      setPublishError('Review and accept the Host policies before submitting your application.');
+      return;
+    }
     if (!publication.pending) {
       if (!form.ownershipApplicationId) {
         setPublishError("Upload private ownership proof before publishing.");
@@ -5796,6 +5823,7 @@ function ListDrivewayView({ user }) {
     try {
       const saved = await publication.publish((photoUrls) => ({
         applicationId: form.ownershipApplicationId,
+        ...(LEGAL_ACCEPTANCE_QA ? {legalAcceptance:legalAcceptancePayload(hostLegalAccepted)} : {}),
         title: fullAddress ? "Driveway at " + form.street : "New driveway listing",
         address: fullAddress,
         ...listingPricingWrite({pricing_tariff:tariffFromOptions(form.pricing)},{newListing:true}),
@@ -5845,6 +5873,10 @@ function ListDrivewayView({ user }) {
         <h2 style={{color: C.navy}}>Check your application</h2>
         <p>Your previous application has not been confirmed. Check again to safely resume the same request using its uploaded photos.</p>
         <p>Check the result before submitting another application. You can also view your Host Dashboard.</p>
+        {LEGAL_ACCEPTANCE_QA && <>
+          <p>If the application is already submitted, you can check its result without accepting new policies. If it still needs to be submitted, review and accept the current Host policies before checking again.</p>
+          <LegalAgreement checked={hostLegalAccepted} onChange={setHostLegalAccepted} role="host" disabled={publishing} id="pending-host-policy-acceptance"/>
+        </>}
         {publishError && <p role="alert" style={{color: C.red}}>{publishError}</p>}
         <Btn variant="amber" onClick={publish} disabled={publishing}>{publishing ? "Checking…" : "Check application"}</Btn>
       </div>
@@ -6450,12 +6482,13 @@ function ListDrivewayView({ user }) {
             </div>
           </div>
 
+          {LEGAL_ACCEPTANCE_QA && !publicationPending && <LegalAgreement checked={hostLegalAccepted} onChange={setHostLegalAccepted} role="host" disabled={publishing} id="host-policy-acceptance"/>}
           {publishError && <div role="alert" style={{ color: C.red, fontSize: 12.5, fontWeight: 700 }}>{publishError}</div>}
           {uploadProgress && <div role="status" style={{ color: C.moss, fontSize: 12.5, fontWeight: 700 }}>{uploadProgress}</div>}
 
           <div style={{ position: "sticky", bottom: 0, zIndex: 20, margin: "0 -28px -24px", padding: "12px 28px calc(12px + env(safe-area-inset-bottom, 0px))", background: "rgba(250,247,240,0.97)", borderTop: "1px solid " + C.concrete, boxShadow: "0 -6px 18px rgba(14,27,46,0.08)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <Btn variant="pill" disabled={publishing} onClick={() => goToStep(7)}>← Back to edit</Btn>
-            <Btn variant="amber" onClick={publish} disabled={previewIssues.length > 0 || publishing}>{publishing ? "Submitting…" : "Submit application"}</Btn>
+            <Btn variant="amber" onClick={publish} disabled={previewIssues.length > 0 || publishing || LEGAL_ACCEPTANCE_QA && !publicationPending && !hostLegalAccepted}>{publishing ? "Submitting…" : "Submit application"}</Btn>
           </div>
         </div>
       )}
@@ -7118,7 +7151,7 @@ function BookingVehicleForm({ user, onSaved, onCancel }) {
 
 function GuestCheckoutFields({value,onChange}) {
   const [touched,setTouched]=useState({});
-  const validation=validateGuestCheckout(value);
+  const validation=validateGuestCheckout(value,{requireTerms:!LEGAL_ACCEPTANCE_QA});
   const errors=Object.fromEntries(Object.entries(validation.errors).filter(([field])=>touched[field]));
   const update=(field,next)=>{
     setTouched(current=>({...current,[field]:true}));
@@ -7138,10 +7171,11 @@ function GuestCheckoutFields({value,onChange}) {
     <VehicleProfileFields vehicle={value.vehicle} idPrefix="guest-checkout-vehicle" required errors={errors}
       onUpdate={update} onMakeChange={next=>update('vehicleMake',next)}
       helpText="Vehicle details identify your reserved space to the Host. They are saved with this booking." />
-    <label className="ps-guest-consent">
+    {!LEGAL_ACCEPTANCE_QA && <label className="ps-guest-consent">
       <input type="checkbox" checked={value.acceptTerms} onChange={event=>update('acceptTerms',event.target.checked)} />
-      <span>I have read and agree to the <a href="/liability" target="_blank" rel="noopener noreferrer">Disclaimer of Liability</a> and <a href="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>, and acknowledge the <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, as a Driver.</span>
-    </label>
+      <span><LegalAgreementText/></span>
+    </label>}
+    {LEGAL_ACCEPTANCE_QA && <p>Your email receives the private booking link. Your Host receives the vehicle details needed to identify your reservation. <a href={legalAgreementPath('privacy')} target="_blank" rel="noopener noreferrer">Privacy Policy</a>. You will review and accept the booking policies before payment.</p>}
     {errors.acceptTerms && <p role="alert">{errors.acceptTerms}</p>}
   </section>;
 }
@@ -7824,7 +7858,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
       const result = await supabase.auth.signUp({
         email: registration.email,
         password: registration.password,
-        options: { data: { name: registration.name, role: registration.role, legal_agreed_at: new Date().toISOString() } },
+        options: { data: { name: registration.name, role: registration.role, legal_agreed_at: new Date().toISOString(), ...(LEGAL_ACCEPTANCE_QA ? {legal_version:LEGAL_DRAFT_VERSION} : {}) } },
       });
       signupReplied = true;
       if (!current()) return;
@@ -7858,6 +7892,10 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
       if (!current()) return;
       if (error || !profile || profile.id !== accountId || !["driver", "host"].includes(profile.role)) throw new Error("Signup profile unavailable");
       if (!await checkSession() || !current()) return;
+      if (LEGAL_ACCEPTANCE_QA) {
+        await recordLegalAcceptance(supabase, accountId, true);
+        if (!current() || !await checkSession()) return;
+      }
       const appUser = buildAppUser(profile, data.user);
       openAuthScreen("landing");
       if (closeOnAuth) { authModalActive.current = false; authContext.current.active = false; }
@@ -8082,7 +8120,7 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
                 Hi {pendingUser?.name}! What would you like to do?
               </div>
               {[
-                { role: "driver", icon: "🚗", title: "Find a driveway", sub: "Browse and book private driveways near you by the hour" },
+                { role: "driver", icon: "🚗", title: "Find a driveway", sub: "Find hourly, daily, weekly or monthly private parking near you" },
                 { role: "host", icon: "🏠", title: "List my driveway", sub: "Earn money renting out your empty driveway to drivers" },
               ].filter(r => signupRole !== "host" || r.role === "host").map(r => (
                 <button key={r.role} onClick={() => pickRole(r.role)} style={{ background: C.white, border: "2px solid "+C.concrete, borderRadius: 16, padding: "16px 14px", cursor: "pointer", textAlign: "left", display: "flex", gap: 14, alignItems: "center" }}>
@@ -8101,8 +8139,14 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
           {/* Liability disclaimer — required before finalizing signup */}
           {screen === "disclaimer" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, color: C.navy }}>Disclaimer of Liability</div>
+              <div style={{ fontWeight: 700, fontSize: 14, color: C.navy }}>{LEGAL_ACCEPTANCE_QA ? 'Your MyParkShare agreement' : 'Disclaimer of Liability'}</div>
               <div style={{ background: C.warmWhite, border: "1.5px solid "+C.concrete, borderRadius: 12, padding: "14px 16px", maxHeight: 220, overflowY: "auto", fontSize: 12.5, color: C.navy, lineHeight: 1.6 }}>
+                {LEGAL_ACCEPTANCE_QA ? <>
+                  <p>ESKA Technologies Inc. operates MyParkShare. Hosts supply the parking, and a confirmed booking creates a parking agreement between the Host and Driver.</p>
+                  <p>Hosts must have authority to offer the space, describe it accurately and provide safe access. Drivers must use the selected space and leave by the confirmed departure.</p>
+                  <p>Each party remains responsible for its own conduct and legal duties. Statutory consumer rights remain available. The linked policies explain payments, cancellations, safety, insurance and liability.</p>
+                  <p>Creating an account does not reserve parking. You will review the exact space, times, price and cancellation deadline before booking.</p>
+                </> : <>
                 <p style={{ margin: "0 0 10px" }}>
                   MyParkShare is a booking platform, not an insurer or property manager. We connect driveway owners ("Hosts") with drivers ("Drivers") and are not a party to the parking arrangement between you.
                 </p>
@@ -8116,13 +8160,14 @@ function SignInModal({ onClose, onAuth, initialScreen = "landing", closeOnAuth =
                   MyParkShare is not liable for damage, injury, disputes, or losses connected to a booking, to the fullest extent the law allows.
                 </p>
                 <p style={{ margin: 0 }}>
-                  This is a summary. <a href="/liability" target="_blank" rel="noopener noreferrer" style={{ color: C.navy, fontWeight: 700 }}>Read the full Disclaimer of Liability →</a>
+                  This is a summary. <a href={legalAgreementPath('liability')} target="_blank" rel="noopener noreferrer" style={{ color: C.navy, fontWeight: 700 }}>Read the full Disclaimer of Liability →</a>
                 </p>
+                </>}
               </div>
               <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
                 <input type="checkbox" checked={agreed} disabled={loading} onChange={e => { if (canAct() && !credentialAttempt.current?.pending) setAgreed(e.target.checked); }} style={{ marginTop: 2, width: 18, height: 18, flexShrink: 0, accentColor: C.navy, cursor: "pointer" }} />
                 <span style={{ fontSize: 12.5, color: C.navy, lineHeight: 1.5 }}>
-                  I have read and agree to the Disclaimer of Liability and MyParkShare's Terms and Privacy Policy as a {pendingUser?.role === "host" ? "Host" : "Driver"}.
+                  <LegalAgreementText role={pendingUser?.role} context="account"/>
                 </span>
               </label>
               {authError && <div style={{ color: C.red, fontSize: 12, textAlign: "center" }}>{authError}</div>}
@@ -9137,7 +9182,15 @@ function LegalCallout({ children }) {
 }
 
 function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, onContactClick, onTrustClick, onAboutClick, onHelpClick, onHostClick, onDriverClick }) {
-  const activeSection = ["terms", "privacy", "payments", "liability"].includes(section) ? section : "terms";
+  if (LEGAL_POLICY_PREVIEW) return (
+    <div style={{minHeight:'100vh',background:C.warmWhite}}>
+      <Header tab={tab} onTabChange={onTabChange} onLogoClick={onLogoClick} user={user} onShowAuth={onShowAuth} onSignOut={onSignOut}
+        onHostClick={onHostClick} onAboutClick={onAboutClick} onTrustClick={onTrustClick} onHelpClick={onHelpClick}/>
+      <main id="main-content" tabIndex={-1}><React.Suspense fallback={<p role="status" style={{padding:24}}>Loading policy…</p>}><LegalPolicyPage kind={section} onNavigate={onLegalClick}/></React.Suspense></main>
+      <HomeFooter onLegalClick={onLegalClick} onContactClick={onContactClick} onTrustClick={onTrustClick} onAboutClick={onAboutClick} onHelpClick={onHelpClick} onHostClick={onHostClick} onDriverClick={onDriverClick}/>
+    </div>
+  );
+  const activeSection = ["terms", "privacy", "payments", "liability", "cancellations"].includes(section) ? section : "terms";
   const UPDATED = "August 22, 2026";
   const nav = [
     ["terms", "Terms of Service"],
@@ -9175,6 +9228,10 @@ function LegalPage({ section = "terms", onLegalClick, tab, onTabChange, onLogoCl
           </div>
         </div>
 
+        {activeSection === "cancellations" && <LegalDoc eyebrow="Booking policy" title="Cancellations and" accent="Refunds" updated={UPDATED}>
+          <LegalP>For new scheduled bookings lasting seven days (168 hours) or longer, Drivers must cancel at least 24 hours before arrival for a full automatic refund, including the service fee. Shorter scheduled bookings require at least one hour of notice. Later cancellations require MyParkShare support review. Each reservation keeps the cancellation terms accepted at checkout, including after an extension. Book Now reservations require support review after payment.</LegalP>
+          <LegalP>For other cancellation and refund questions, contact <LegalLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</LegalLink>. The policy accepted for your booking and any applicable statutory rights continue to apply.</LegalP>
+        </LegalDoc>}
         {activeSection === "terms" && (<div id="terms" style={{ scrollMarginTop: 90 }}>
           <LegalDoc eyebrow="Legal document 1 of 4" title="Terms of" accent="Service" updated={UPDATED}>
             <LegalH2>1. Agreement to Terms</LegalH2>
@@ -11997,7 +12054,7 @@ export default function App() {
       setScreen("app");
       setTab("Browse");
     } else if (params.get("legal")) {
-      const section = ["terms", "privacy", "payments", "liability"].includes(params.get("legal")) ? params.get("legal") : "terms";
+      const section = ["terms", "privacy", "payments", "liability", "cancellations"].includes(params.get("legal")) ? params.get("legal") : "terms";
       navigationAnchorRef.current = section;
       setLegalSection(section);
       setScreen("legal");

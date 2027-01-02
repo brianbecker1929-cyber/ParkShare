@@ -151,6 +151,11 @@ const ROUTES = [
     title: "Liability Disclaimer | MyParkShare",
     description: "Read the MyParkShare liability disclaimer for Drivers, Hosts and visitors.",
   },
+  {
+    path: "/cancellations", screen: "legal", anchor: "cancellations",
+    title: "Cancellations and Refunds | MyParkShare",
+    description: "Read MyParkShare cancellation deadlines, refunds and parking problem support.",
+  },
 ];
 
 const NOT_FOUND_ROUTE = {

@@ -1,5 +1,6 @@
 import {createHash,createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
 import {validateBookingVehicle,bookingVehicleMetadata} from '../src/lib/bookingVehicle.js';
+import {legalPolicyQaEnabled,validateLegalAcknowledgment,validateLegalReceipt,ensureLegalPolicyReady} from './_legal-acceptance.js';
 
 // Guest capabilities are independent of Supabase authentication and grant access
 // only to the reservation attached to their private participant UUID.
@@ -21,7 +22,7 @@ export function guestEnvironment(env=process.env){
 export function guestCheckoutEnabled(env=process.env){
   try{return env.GUEST_CHECKOUT_ENABLED==='true'&&Boolean(env.SUPABASE_URL)&&Boolean(key(env));}catch{return false;}
 }
-export function parseGuestDetails(payload={}){
+export function parseGuestDetails(payload={},{env=process.env,release}={}){
   if(!payload||typeof payload!=='object'||Array.isArray(payload))throw new GuestBookingError('Complete your guest booking details.',400,'guest_details_invalid');
   if(payload.acceptTerms!==true)throw new GuestBookingError('Accept the parking terms before continuing.',400,'guest_terms_required');
   const email=typeof payload.email==='string'?payload.email.trim().toLowerCase():'';
@@ -31,7 +32,8 @@ export function parseGuestDetails(payload={}){
   if(candidate.vehicleType==='guest')candidate.vehicleType='';
   const checked=validateBookingVehicle(candidate);
   if(!checked.valid)throw new GuestBookingError('Complete your vehicle make, model, colour and licence plate.',400,'guest_details_invalid');
-  return {email,vehicle:{id:'primary',...checked.vehicle},acceptTerms:true};
+  const legal=legalPolicyQaEnabled(env)?validateLegalAcknowledgment({acceptTerms:payload.acceptTerms,releaseId:payload.releaseId},release):null;
+  return {email,vehicle:{id:'primary',...checked.vehicle},acceptTerms:true,...(legal?{releaseId:legal.id}:{})};
 }
 export function createGuestToken({participantId,purpose='manage',expiresAt,version=1},{env=process.env,now=Date.now()}={}){
   if(!UUID.test(participantId||'')||!['checkout','manage'].includes(purpose)||!Number.isSafeInteger(version)||version<1)throw new GuestBookingError('Guest booking access is invalid.');
@@ -106,10 +108,11 @@ export async function requireBookingActor(req,res,{db,authenticateUser,origin}={
   if(req.headers?.authorization!==undefined)return authenticateUser(req,res);
   return readGuestActor(req,res,{db,origin});
 }
-export async function createGuestActor(req,res,{db,details,expiresAt,origin}={}){
+export async function createGuestActor(req,res,{db,details,expiresAt,origin,release}={}){
   if(!guestCheckoutEnabled())throw new GuestBookingError('Guest checkout is not available yet.',503,'guest_disabled');
   assertGuestOrigin(req,{origin});
-  details=parseGuestDetails(details);
+  details=parseGuestDetails(details,{release});
+  const legal=legalPolicyQaEnabled()?validateLegalAcknowledgment({acceptTerms:details.acceptTerms,releaseId:details.releaseId},release):null;
   const now=Date.now(),expiry=expiresAt||new Date(now+MAX_AGE*1000).toISOString();
   const participantId=randomUUID();
   // Trusted platform forwarding is present on Vercel. Without a trustworthy
@@ -117,13 +120,18 @@ export async function createGuestActor(req,res,{db,details,expiresAt,origin}={})
   const forwarded=process.env.VERCEL==='1'?req.headers?.['x-vercel-forwarded-for']:null;
   const ip=typeof forwarded==='string'?forwarded.split(',')[0].trim():req.socket?.remoteAddress||'unknown';
   const digest=value=>createHmac('sha256',key()).update('guest-throttle-v1|'+guestEnvironment()+'|'+value).digest('hex');
-  const result=await db.rpc('guest_create_participant',{p_id:participantId,p_email:details.email,p_vehicle:details.vehicle,
-    p_ip_digest:digest('ip:'+ip),p_email_digest:digest('email:'+details.email),p_expires_at:expiry});
+  if(legal)await ensureLegalPolicyReady(db);
+  const result=await db.rpc(legal?'guest_create_participant_with_legal':'guest_create_participant',{p_id:participantId,p_email:details.email,p_vehicle:details.vehicle,
+    p_ip_digest:digest('ip:'+ip),p_email_digest:digest('email:'+details.email),p_expires_at:expiry,
+    ...(legal?{p_release_id:legal.id,p_bundle_sha256:legal.bundleSha256,p_documents:legal.documents}:{})});
   if(result?.error?.code==='P0091')throw new GuestBookingError('Please wait before starting another guest checkout.',429,'guest_checkout_limited');
   const recipient=data(result);
+  const acceptance=legal?validateLegalReceipt(recipient?.legalAcceptance,{subjectId:participantId,subjectKind:'guest',role:'driver',context:'guest_checkout',release:legal}):null;
+  if(legal&&(recipient.termsVersion!==legal.id||recipient.termsAcceptedAt!==acceptance.acceptedAt))throw new GuestBookingError('Guest legal acceptance could not be confirmed.',503,'guest_unavailable');
   const token=createGuestToken({participantId,purpose:'checkout',expiresAt:recipient.expiresAt,version:recipient.version});
   setGuestCookie(res,token);
   const actor=actorFrom(recipient,verifyGuestToken(token));
+  if(acceptance)actor.legalAcceptance=acceptance;
   // Non-enumerable so JSON serialization never accidentally leaks a bearer.
   Object.defineProperty(actor,'accessToken',{value:token,enumerable:false});
   return actor;

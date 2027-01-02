@@ -2,7 +2,8 @@ import * as bookingCancellation from '../src/lib/bookingCancellation.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {transform} from 'esbuild';
+import {createRequire} from 'node:module';
+import {build,transform} from 'esbuild';
 import React from 'react';
 import {getBookableVehicles} from '../src/lib/driverProfile.js';
 import {validId} from '../src/lib/privateListingAccess.js';
@@ -11,6 +12,11 @@ import {calculateBookingAmounts} from '../api/_booking-rules.js';
 import {getListingSpotLayout} from '../src/lib/listingSpotLayout.js';
 import {guestVehiclePreview} from '../src/lib/guestCheckout.js';
 const source=await readFile(process.env.QA_CHECKOUT_SOURCE||new URL('../src/App.jsx',import.meta.url),'utf8');
+const builtLegal=await build({stdin:{contents:`export {default as LegalAgreement,LegalAgreementText} from './src/components/LegalAgreement.jsx'; export {LEGAL_POLICY_PREVIEW,LEGAL_ACCEPTANCE_QA,LEGAL_DRAFT_VERSION,legalAgreementPath,legalAcceptancePayload} from './src/lib/legalPolicy.js';`,resolveDir:new URL('..',import.meta.url).pathname},bundle:true,platform:'node',format:'cjs',packages:'external',write:false,
+ define:{__PARKSHARE_LEGAL_QA__:'false',__PARKSHARE_LEGAL_ACCEPTANCE_QA__:'false'}});
+const legalModule={exports:{}};
+new Function('require','module','exports',builtLegal.outputFiles[0].text)(createRequire(import.meta.url),legalModule,legalModule.exports);
+const legalDependencies=legalModule.exports;
 const a=source.includes('function bookingCheckoutKey(')?source.indexOf('function bookingCheckoutKey('):source.indexOf('function PaymentModal(');
 const compiled=await transform(source.slice(a,source.indexOf('// ─── Reviews Section',a)),{loader:'jsx'});
 const later=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
@@ -23,7 +29,7 @@ function harness({auth=async()=>session('A'),refresh=async()=>session('A'),post=
  const slots=[],effects=[],setups=[],writes=[],requests=[],redirects=[],vehicles=[],authReads=[],refreshes=[];let cursor=0,dirty=false,tree,closed=0,successes=0;
  let props={listing:{id:'db-7',title:'Synthetic parking',price:12,spaces:4,address:'Public fixture'},hours:2,chosenSpot:1,date:new Date(2030,9,20),startHour:9,endHour:11,selectedEvent:{id:23},user:user(),selectedVehicleId:'primary'};
  const Modal=()=>null,Btn=()=>null;
- const values={guestVehiclePreview,...bookingCancellation,React,C:{},Modal,Btn,ListingThumb:()=>null,VehicleBadge:()=>null,SpotPicker:()=>null,EventDestinationSummary:()=>null,formatHour:x=>String(x),money:x=>'$'+Number(x).toFixed(2),formatVehicleVisualSummary:()=>'',getBookableVehicles,validId,localCalendarDate,calculateBookingAmounts,console:{error:()=>{}},window:{location:{assign:url=>redirects.push(url)}},supabase:{auth:{getSession:()=>{authReads.push(true);return auth(authReads.length);},refreshSession:()=>{refreshes.push(true);return refresh(refreshes.length);}}},fetch:async(url,options)=>{requests.push({url,options,body:JSON.parse(options.body)});return post(url,options);},useState:initial=>{const n=cursor++;if(!(n in slots))slots[n]={value:typeof initial==='function'?initial():initial};return [slots[n].value,v=>{writes.push(n);const next=typeof v==='function'?v(slots[n].value):v;if(next!==slots[n].value){slots[n].value=next;dirty=true;}}];},useRef:initial=>{const n=cursor++;return slots[n]||(slots[n]={current:initial});},useEffect:(fn,deps)=>{const n=cursor++,old=slots[n];if(!old||deps.some((x,i)=>x!==old.deps[i])){slots[n]={deps,cleanup:old?.cleanup};effects.push(()=>{slots[n].cleanup?.();slots[n].cleanup=fn();setups[n]=fn;});}}};
+ const values={...legalDependencies,guestVehiclePreview,...bookingCancellation,React,C:{},Modal,Btn,ListingThumb:()=>null,VehicleBadge:()=>null,SpotPicker:()=>null,EventDestinationSummary:()=>null,formatHour:x=>String(x),money:x=>'$'+Number(x).toFixed(2),formatVehicleVisualSummary:()=>'',getBookableVehicles,validId,localCalendarDate,calculateBookingAmounts,console:{error:()=>{}},window:{location:{assign:url=>redirects.push(url)}},supabase:{auth:{getSession:()=>{authReads.push(true);return auth(authReads.length);},refreshSession:()=>{refreshes.push(true);return refresh(refreshes.length);}}},fetch:async(url,options)=>{requests.push({url,options,body:JSON.parse(options.body)});return post(url,options);},useState:initial=>{const n=cursor++;if(!(n in slots))slots[n]={value:typeof initial==='function'?initial():initial};return [slots[n].value,v=>{writes.push(n);const next=typeof v==='function'?v(slots[n].value):v;if(next!==slots[n].value){slots[n].value=next;dirty=true;}}];},useRef:initial=>{const n=cursor++;return slots[n]||(slots[n]={current:initial});},useEffect:(fn,deps)=>{const n=cursor++,old=slots[n];if(!old||deps.some((x,i)=>x!==old.deps[i])){slots[n]={deps,cleanup:old?.cleanup};effects.push(()=>{slots[n].cleanup?.();slots[n].cleanup=fn();setups[n]=fn;});}}};
  values.getListingSpotLayout=getListingSpotLayout;
  const funcs=new Function(...Object.keys(values),compiled.code+';return {PaymentModal,key:typeof bookingCheckoutKey==="function"?bookingCheckoutKey:null};')(...Object.values(values));
  function render(changes={}){props={...props,...changes};let count=0;do{dirty=false;cursor=0;tree=funcs.PaymentModal({...props,onClose:()=>closed++,onSuccess:()=>successes++,onVehicleChange:id=>vehicles.push(id)});for(const fn of effects.splice(0))fn();assert.ok(++count<8);}while(dirty);return tree;}

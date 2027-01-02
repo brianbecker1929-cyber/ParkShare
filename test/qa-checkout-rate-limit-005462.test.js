@@ -1,4 +1,5 @@
 import * as bookingCancellation from '../src/lib/bookingCancellation.js';
+import * as legalAcceptanceHelpers from '../api/_legal-acceptance.js';
 import {listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension} from '../src/lib/listingPricing.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -53,7 +54,7 @@ for (const kind of ['booking','extension']) {
       if(blocked) return {error:refusal('two_hour_limit',new Date(Date.now()+34*60000).toISOString())};
       return {data:['create_booking_hold','reserve_priced_booking_hold'].includes(name)?'hold':[{hold_id:'hold',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+3600000).toISOString()}]};
     }};
-    const values={...bookingCancellation,listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,checkoutRateLimit,calculateBookingAmounts,getBookableVehicles,validateHourlyRate,validExtensionHours,
+    const values={...bookingCancellation,...legalAcceptanceHelpers,listingTariff,quoteListing,sameTariff,quoteBookingExtension,quoteLegacyExtension,checkoutRateLimit,calculateBookingAmounts,getBookableVehicles,validateHourlyRate,validExtensionHours,
       isPublicListingExcluded:async(_db,id)=>{assert.equal(id,listing.id);return false;},
       jsonMethod:()=>true,requireUser:async()=>user,supabaseAdmin:db,getOrigin:()=>'https://example.invalid',
       stripe:{accounts:{retrieve:async()=>({details_submitted:true,charges_enabled:true,payouts_enabled:true})},checkout:{sessions:{create:async()=>{calls.push('stripe-create');return{id:'cs_test_fixture',url:'https://checkout.stripe.com/test'};}}}},
