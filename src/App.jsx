@@ -92,7 +92,7 @@ import { MAX_GUEST_VEHICLES, getBookableVehicles, getDriverProfileCompletion, no
 import { VEHICLE_COLOURS, VEHICLE_MAKES, VEHICLE_MODELS } from "./lib/vehicleOptions";
 import { formatVehicleVisualSummary, getVehicleAssetPath, getVehicleBodyType, getVehicleColourName, hasDedicatedVehicleColourAsset } from "./lib/vehicleVisuals";
 import { hasDrivewayVehicle } from "./lib/drivewayCar";
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_URI } from "./lib/supportContact";
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_URI, PLATFORM_GST_HST_NUMBER } from "./lib/supportContact";
 import { premiumVehicleUrl } from "./lib/premiumVehicle";
 import { getRouteForState, getRouteFromPath, updateRouteMetadata } from "./lib/routes";
 import { AVAILABILITY_DAYS, createAvailabilityPreset, formatAvailabilitySummary, hasAnyAvailability, normalizeAvailability } from "./lib/listingAvailability";
@@ -11632,6 +11632,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
           <div>
             <h2>Reach MyParkShare Support</h2>
             <p>For questions about parking, hosting, accounts, payments or reservations.</p>
+            {LEGAL_POLICY_PREVIEW && LEGAL_POLICY_FINAL_RELEASE && <p>ESKA Technologies Inc. (MyParkShare platform) GST/HST registration: {PLATFORM_GST_HST_NUMBER}</p>}
             {LEGAL_POLICY_PREVIEW && typeof LEGAL_SUPPLIER_ADDRESS === 'string' && LEGAL_SUPPLIER_ADDRESS.trim() && <address className="ps-contact-business-address" aria-label="Business contact address">{LEGAL_SUPPLIER_ADDRESS}</address>}
           </div>
           {LEGAL_POLICY_PREVIEW ? <div className="ps-contact-detail-links">

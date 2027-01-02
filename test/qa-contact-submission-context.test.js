@@ -5,7 +5,8 @@ import {transform} from 'esbuild';
 import React from 'react';
 import {validateEventSubmissionForm} from '../src/lib/eventSubmissionValidation.js';
 import {validateEventSubmission} from '../api/_event-submission.js';
-import {LEGAL_POLICY_PREVIEW,LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,LEGAL_SUPPLIER_ADDRESS} from '../src/lib/legalPolicy.js';
+import {LEGAL_POLICY_PREVIEW,LEGAL_POLICY_FINAL_RELEASE,LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,LEGAL_SUPPLIER_ADDRESS} from '../src/lib/legalPolicy.js';
+import {PLATFORM_GST_HST_NUMBER} from '../src/lib/supportContact.js';
 const source=await readFile(process.env.QA_CONTACT_SOURCE||new URL('../src/App.jsx',import.meta.url),'utf8');
 const compiled={};
 const fieldStart=source.indexOf('function ContactField(');
@@ -20,7 +21,7 @@ function nodes(node,predicate,out=[]){if(!node||typeof node!=='object')return ou
 let harnessId=0;
 function harness(kind,send=async()=>response(kind),{populate=true}={}){
  const slots=[],effects=[],setups=[],writes=[],requests=[],focused=[];const id=++harnessId;let cursor=0,dirty=false,tree,closed=0;
- const values={React,LEGAL_POLICY_PREVIEW,LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,LEGAL_SUPPLIER_ADDRESS,validateEventSubmissionForm,C:{},Header:()=>null,HomeFooter:()=>null,ResponsiveMascot:()=>null,SUPPORT_EMAIL:'support@example.invalid',EVENT_CATEGORIES:[{value:'community',label:'Community'}],
+ const values={React,LEGAL_POLICY_PREVIEW,LEGAL_POLICY_FINAL_RELEASE,LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,LEGAL_SUPPLIER_ADDRESS,PLATFORM_GST_HST_NUMBER,validateEventSubmissionForm,C:{},Header:()=>null,HomeFooter:()=>null,ResponsiveMascot:()=>null,SUPPORT_EMAIL:'support@example.invalid',EVENT_CATEGORIES:[{value:'community',label:'Community'}],
  fetch:async(url,options)=>{requests.push({url,...options,body:JSON.parse(options.body)});return send(requests.length);},
  useState:initial=>{const n=cursor++;if(!(n in slots))slots[n]={value:typeof initial==='function'?initial():initial};return [slots[n].value,v=>{writes.push(n);const next=typeof v==='function'?v(slots[n].value):v;if(next!==slots[n].value){slots[n].value=next;dirty=true;}}];},
  useId:()=>`synthetic-${id}-${cursor++}`,

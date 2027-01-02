@@ -3,7 +3,7 @@ import {LEGAL_DRAFT_DOCUMENTS, LEGAL_DRAFT_VERSION} from './policyContent.js';
 import {LEGAL_PUBLISHED_DOCUMENTS} from './publishedPolicyContent.js';
 import {LEGAL_POLICY_FINAL_RELEASE,LEGAL_POLICY_PUBLISHED,LEGAL_POLICY_VERSION,LEGAL_POLICY_EFFECTIVE_DATE,LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,LEGAL_SUPPLIER_ADDRESS} from '../lib/legalPolicy.js';
 import './LegalPolicyPage.css';
-import {SUPPORT_PHONE,SUPPORT_PHONE_URI} from '../lib/supportContact.js';
+import {SUPPORT_PHONE,SUPPORT_PHONE_URI,PLATFORM_GST_HST_NUMBER} from '../lib/supportContact.js';
 
 const navigationLabels = {
   terms: 'Terms of Service',
@@ -80,6 +80,7 @@ export default function LegalPolicyPage({kind = 'terms', onNavigate}) {
       <strong>ESKA Technologies Inc.</strong>
       <span><a href={`mailto:${LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL}`}>{LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL}</a></span>
       <span><a href={SUPPORT_PHONE_URI}>{SUPPORT_PHONE}</a></span>
+      {LEGAL_POLICY_FINAL_RELEASE && <span>MyParkShare platform GST/HST registration: {PLATFORM_GST_HST_NUMBER}</span>}
       {LEGAL_POLICY_FINAL_RELEASE && LEGAL_SUPPLIER_ADDRESS && <span>{LEGAL_SUPPLIER_ADDRESS}</span>}
     </div>
 

@@ -28,6 +28,7 @@ test('all five policy pages show the draft status, canonical navigation and comp
     assert.equal(page.querySelector('h1').textContent, document.title);
     assert.match(page.querySelector('[aria-label="QA draft notice"]').textContent, /QA draft — not yet effective/);
     assert.match(page.body.textContent, /Effective date has not been set/);
+    assert.doesNotMatch(page.querySelector('[aria-label="Business contact"]').textContent, /GST\/HST registration|799251640RT0001/);
     const links = [...page.querySelectorAll('nav[aria-label="MyParkShare legal policies"] > a')];
     assert.deepEqual(links.map(link => link.getAttribute('href')), LEGAL_DRAFT_DOCUMENTS.map(item => item.slug));
     assert.equal(links.filter(link => link.getAttribute('aria-current') === 'page').length, 1);
@@ -135,6 +136,7 @@ test('final QA uses the selected release copy while clearly withholding a public
   assert.equal(page.querySelector('[aria-label="Policy effective date"]'),null);
   assert.ok(page.querySelector('a[href="mailto:customerservice@myparkshare.ca"]'));
   assert.doesNotMatch(page.querySelector('[aria-label="Business contact"]').textContent,/info@myparkshare.ca/);
+  assert.match(page.querySelector('[aria-label="Business contact"]').textContent,/MyParkShare platform GST\/HST registration: 799251640RT0001/);
   assert.doesNotMatch(page.querySelector('article').textContent,/proposed polic(?:y|ies)|Draft dated/i);
   assert.match(page.querySelector('.ps-legal-draft-date').textContent,/Publication pending/);
   dom.window.close();

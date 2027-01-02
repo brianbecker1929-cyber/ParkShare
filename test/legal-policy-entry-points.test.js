@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {transform} from 'esbuild';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {SUPPORT_EMAIL,SUPPORT_PHONE,SUPPORT_PHONE_URI} from '../src/lib/supportContact.js';
+import {SUPPORT_EMAIL,SUPPORT_PHONE,SUPPORT_PHONE_URI,PLATFORM_GST_HST_NUMBER} from '../src/lib/supportContact.js';
 
 const source=await readFile(new URL('../src/App.jsx',import.meta.url),'utf8');
 const paletteStart=source.indexOf('const C = {');
@@ -21,7 +21,7 @@ const compiled=Object.fromEntries(await Promise.all(Object.entries(pieces).map(a
   return [name,(await transform(source.slice(from,source.indexOf(end,from)),{loader:'jsx'})).code];
 })));
 function component(kind,preview,{finalRelease=false,published=false,supplierAddress=''}={}){
-  const values={React,C,LEGAL_POLICY_PREVIEW:preview,LEGAL_POLICY_FINAL_RELEASE:finalRelease,LEGAL_POLICY_PUBLISHED:published,LEGAL_POLICY_EFFECTIVE_DATE:'January 11, 2027',LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL:finalRelease?'customerservice@myparkshare.ca':SUPPORT_EMAIL,LEGAL_SUPPLIER_ADDRESS:supplierAddress,SUPPORT_EMAIL,SUPPORT_PHONE,SUPPORT_PHONE_URI,
+  const values={React,C,LEGAL_POLICY_PREVIEW:preview,LEGAL_POLICY_FINAL_RELEASE:finalRelease,LEGAL_POLICY_PUBLISHED:published,LEGAL_POLICY_EFFECTIVE_DATE:'January 11, 2027',LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL:finalRelease?'customerservice@myparkshare.ca':SUPPORT_EMAIL,LEGAL_SUPPLIER_ADDRESS:supplierAddress,SUPPORT_EMAIL,SUPPORT_PHONE,SUPPORT_PHONE_URI,PLATFORM_GST_HST_NUMBER,
     useState:state,useRef:value=>({current:value}),useEffect:()=>{},Header:()=>null,HomeFooter:()=>null,
     ContactField:()=>null,ResponsiveMascot:()=>null};
   const name={footer:'HomeFooter',trust:'TrustPage',help:'HelpPage',contact:'ContactPage'}[kind];
@@ -94,6 +94,7 @@ test('the Contact card adds the owner-approved phone only in policy preview with
     const links=walk(card).filter(node=>node.type==='a');
     assert.deepEqual(links.map(node=>node.props.href),preview?[`mailto:${SUPPORT_EMAIL}`,SUPPORT_PHONE_URI]:[`mailto:${SUPPORT_EMAIL}`]);
     if(preview)assert.equal(text(links[1]),'416-670-0559');
+    assert.doesNotMatch(text(card),/GST\/HST registration|799251640RT0001/);
     assert.equal(walk(card).some(node=>node.type==='address'),false);
   }
 });
@@ -107,6 +108,7 @@ test('final-mode Contact uses customer service and the approved phone while omit
     assert.deepEqual(links.map(node=>node.props.href),['mailto:customerservice@myparkshare.ca',SUPPORT_PHONE_URI]);
     assert.equal(text(links[0]),'customerservice@myparkshare.ca');
     assert.equal(text(links[1]),'416-670-0559');
+    assert.match(text(card),/ESKA Technologies Inc\. \(MyParkShare platform\) GST\/HST registration: 799251640RT0001/);
     const address=walk(card).find(node=>node.type==='address');
     if(supplierAddress===supplied){
       assert.ok(address);assert.equal(text(address),supplied);

@@ -523,11 +523,16 @@ test('previewing proposed policies leaves actual guest consent pinned to the leg
 
 const finalGuestDetails=(name='Guest Driver')=>({...guestDetails(),name,acceptTerms:false});
 
-test('the staged final agreement shows customer service and the approved phone while legacy display and archive links stay unchanged',()=>{
- for(const mode of ['legacy','preview','acceptance'])assert.equal(legalFixtures[mode].LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,'info@myparkshare.ca');
+test('the staged final agreement shows platform contact and registration while legacy display and archive links stay unchanged',()=>{
+ for(const mode of ['legacy','preview','acceptance']){
+  assert.equal(legalFixtures[mode].LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,'info@myparkshare.ca');
+  const legacyMarkup=renderToStaticMarkup(React.createElement(legalFixtures[mode].LegalAgreement,{checked:false,onChange(){}}));
+  assert.doesNotMatch(legacyMarkup,/GST\/HST registration|799251640RT0001/);
+ }
  assert.equal(legalFixtures.final.LEGAL_POLICY_CUSTOMER_SERVICE_EMAIL,'customerservice@myparkshare.ca');
  const markup=renderToStaticMarkup(React.createElement(legalFixtures.final.LegalAgreement,{checked:false,onChange(){}}));
  assert.match(markup,/ESKA Technologies Inc\., operator of MyParkShare · customerservice@myparkshare\.ca · 416-670-0559/);
+ assert.match(markup,/Platform GST\/HST registration: 799251640RT0001/);
  assert.doesNotMatch(markup,/info@myparkshare\.ca|Business address|address pending/);
  const paths=[...markup.matchAll(/href="([^"]+)"/g)].map(match=>match[1]);
  assert.equal(paths.length,5);assert.ok(paths.every(path=>path.startsWith('/legal/versions/2027-01-11/')));
