@@ -97,7 +97,7 @@ import { premiumVehicleUrl } from "./lib/premiumVehicle";
 import { getRouteForState, getRouteFromPath, updateRouteMetadata } from "./lib/routes";
 import { AVAILABILITY_DAYS, createAvailabilityPreset, formatAvailabilitySummary, hasAnyAvailability, normalizeAvailability } from "./lib/listingAvailability";
 import LegalAgreement, {LegalAgreementText} from './components/LegalAgreement.jsx';
-import {LEGAL_POLICY_PREVIEW,LEGAL_ACCEPTANCE_QA,LEGAL_DRAFT_VERSION,legalAgreementPath,legalAcceptancePayload,recordLegalAcceptance} from './lib/legalPolicy.js';
+import {LEGAL_POLICY_PREVIEW,LEGAL_ACCEPTANCE_QA,LEGAL_POLICY_FINAL_RELEASE,LEGAL_POLICY_PUBLISHED,LEGAL_POLICY_EFFECTIVE_DATE,LEGAL_SUPPLIER_ADDRESS,LEGAL_DRAFT_VERSION,legalAgreementPath,legalAcceptancePayload,recordLegalAcceptance} from './lib/legalPolicy.js';
 import { addCalendarDays, dateInScheduleTimezone, isCalendarDate, validateHostAvailabilityExceptions, validateHostExceptionDates } from "./lib/availabilityExceptionDates";
 
 const LegalPolicyPage = React.lazy(() => import("./legal/LegalPolicyPage.jsx"));
@@ -1111,7 +1111,7 @@ function bookingCheckoutKey({ listing, hours, chosenSpot, date, startHour, endHo
   return JSON.stringify([user?.id || null, listing.id, listing.title, listing.price, listing.pricingTariff || listing.pricing_tariff, hours, chosenSpot ?? null,
     date instanceof Date ? localCalendarDate(date) : null, startHour ?? null, endHour ?? null,
     selectedVehicleId || null, vehicle ? [vehicle.vehicleType, vehicle.vehicleMake, vehicle.vehicleModel, vehicle.vehicleColour, vehicle.licensePlate] : null,
-    selectedEvent?.id ?? null, guest ? [guest.email,guest.acceptTerms] : null]);
+    selectedEvent?.id ?? null, guest ? [guest.email,guest.acceptTerms,guest.name || null] : null]);
 }
 
 function PaymentModal({ listing, hours, pricingQuote, chosenSpot, date, startHour, endHour, selectedEvent, onClose, onSuccess, user, selectedVehicleId, onVehicleChange, availableData = null, guest = null }) {
@@ -1858,7 +1858,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
   const [guestDraft,setGuestDraft]=useState(emptyGuestCheckout);
   const guestStepHeading=useRef(null);
   const bookingTimeHeading=useRef(null);
-  const guestValidation=useMemo(()=>guestMode ? validateGuestCheckout(guestDraft,{requireTerms:!LEGAL_ACCEPTANCE_QA}) : null,[guestMode,guestDraft]);
+  const guestValidation=useMemo(()=>guestMode ? validateGuestCheckout(guestDraft,{requireTerms:!LEGAL_ACCEPTANCE_QA,requireName:LEGAL_POLICY_FINAL_RELEASE}) : null,[guestMode,guestDraft]);
   const guest=guestMode && !user && guestValidation?.valid ? guestValidation.guest : null;
   const checkoutIdentityReady=Boolean(user) || Boolean(guestAvailable && guest);
   function focusBookingSection(ref) {
@@ -7151,16 +7151,23 @@ function BookingVehicleForm({ user, onSaved, onCancel }) {
 
 function GuestCheckoutFields({value,onChange}) {
   const [touched,setTouched]=useState({});
-  const validation=validateGuestCheckout(value,{requireTerms:!LEGAL_ACCEPTANCE_QA});
+  const validation=validateGuestCheckout(value,{requireTerms:!LEGAL_ACCEPTANCE_QA,requireName:LEGAL_POLICY_FINAL_RELEASE});
   const errors=Object.fromEntries(Object.entries(validation.errors).filter(([field])=>touched[field]));
   const update=(field,next)=>{
     setTouched(current=>({...current,[field]:true}));
-    onChange(current=>field==='email' || field==='acceptTerms' ? {...current,[field]:next}
+    onChange(current=>field==='name' || field==='email' || field==='acceptTerms' ? {...current,[field]:next}
       : {...current,vehicle:{...current.vehicle,[field]:next,...(field==='vehicleMake' ? {vehicleModel:''} : {})}});
   };
   return <section className="ps-guest-fields" aria-label="Guest checkout details">
     <h4>Your guest booking details</h4>
     <p>No account or password. Your email receives the receipt and secure booking link.</p>
+    {LEGAL_POLICY_FINAL_RELEASE && <div className="ps-profile-field">
+      <label htmlFor="guest-checkout-name">Full name <span>Required</span></label>
+      <input id="guest-checkout-name" type="text" autoComplete="name" required maxLength={120}
+        value={value.name || ''} onChange={event=>update('name',event.target.value)}
+        aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'guest-checkout-name-error' : undefined} />
+      {errors.name && <small id="guest-checkout-name-error" role="alert">{errors.name}</small>}
+    </div>}
     <div className="ps-profile-field">
       <label htmlFor="guest-checkout-email">Email <span>Required</span></label>
       <input id="guest-checkout-email" type="email" autoComplete="email" inputMode="email" required maxLength={254}
@@ -9679,8 +9686,8 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
           <h2>Good parking starts with good information.</h2>
           <p>Know the space. Know the expectations. Respect the reservation.</p>
           <div className="ps-trust-v2-closing-actions"><button className="ps-trust-v2-primary" onClick={onDriverClick}>Find Parking</button><button className="ps-trust-v2-closing-dark" onClick={onHostClick}>Become a Host</button></div>
-          {LEGAL_POLICY_PREVIEW && <p>MyParkShare does not provide insurance or a damage guarantee. Review the proposed parking policies and check your own coverage before hosting or parking.</p>}
-          <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("terms")}>{LEGAL_POLICY_PREVIEW ? "Review proposed MyParkShare policies →" : "Review MyParkShare Legal & T/C →"}</button>
+          {LEGAL_POLICY_PREVIEW && <p>MyParkShare does not provide insurance or a damage guarantee. Review {LEGAL_POLICY_FINAL_RELEASE ? "the parking policies" : "the proposed parking policies"} and check your own coverage before hosting or parking.</p>}
+          <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("terms")}>{LEGAL_POLICY_PREVIEW ? LEGAL_POLICY_FINAL_RELEASE ? "Review MyParkShare policies →" : "Review proposed MyParkShare policies →" : "Review MyParkShare Legal & T/C →"}</button>
           {LEGAL_POLICY_PREVIEW && <div style={{display:"flex",justifyContent:"center",flexWrap:"wrap",gap:"4px 20px"}}>
             <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("cancellations")}>Cancellations and refunds →</button>
             <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("liability")}>Safety and insurance →</button>
@@ -10706,7 +10713,7 @@ const HELP_DATA = [
       ]},
       { sub: "Cancellations", items: [
         { q: "Can I cancel a reservation?", a: "For new scheduled stays of seven days (168 hours) or longer, cancel at least 24 hours before arrival for a full refund including the service fee. Shorter scheduled stays need one hour of notice. Existing bookings keep their accepted terms. Later cancellations and Book Now reservations need MyParkShare support review. Check the terms shown at checkout and in your reservation." },
-        { q: "What if the parking space isn't available when I arrive?", a: LEGAL_POLICY_PREVIEW ? "Do not park in another space without authorization or enter an unsafe area. Contact support promptly with your reservation reference and safely collected details. Under the proposed policy, a verified loss of all usable parking entitles you to a full refund of the affected payment and service fee; a partial loss entitles you to an appropriate partial refund, with applicable tax adjustments. Reporting a problem alone does not cancel a booking or establish fault." : "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
+        { q: "What if the parking space isn't available when I arrive?", a: LEGAL_POLICY_PREVIEW ? `Do not park in another space without authorization or enter an unsafe area. Contact support promptly with your reservation reference and safely collected details. Under ${LEGAL_POLICY_FINAL_RELEASE ? "the policy" : "the proposed policy"}, a verified loss of all usable parking entitles you to a full refund of the affected payment and service fee; a partial loss entitles you to an appropriate partial refund, with applicable tax adjustments. Reporting a problem alone does not cancel a booking or establish fault.` : "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
       ]},
     ],
   },
@@ -10743,7 +10750,7 @@ const HELP_DATA = [
         { q: "Will I receive a booking confirmation?", a: "After a successful reservation, Drivers should receive confirmation containing relevant booking information. Always verify that your reservation has been successfully confirmed before relying on the parking space." },
       ]},
       { sub: "Your Account", items: [
-        { q: "Do I need a MyParkShare account?", a: LEGAL_POLICY_PREVIEW ? "You can browse parking and, where guest checkout is available, book using your email and vehicle details without creating an account or password. Your private confirmation link manages that guest reservation. Hosting and account-only features such as messaging and reviews require an account." : "Certain MyParkShare features, including making reservations and managing listings, may require an account." },
+        { q: "Do I need a MyParkShare account?", a: LEGAL_POLICY_PREVIEW ? `You can browse parking and, where guest checkout is available, book using ${LEGAL_POLICY_FINAL_RELEASE ? "your full name, email and vehicle details" : "your email and vehicle details"} without creating an account or password. Your private confirmation link manages that guest reservation. Hosting and account-only features such as messaging and reviews require an account.` : "Certain MyParkShare features, including making reservations and managing listings, may require an account." },
         { q: "What if I forget my password?", a: "Use the password recovery option on the sign-in screen and follow the instructions provided." },
         { q: "How do I update my information?", a: "Account information can be managed through the options available within your MyParkShare account." },
       ]},
@@ -11353,9 +11360,13 @@ function HelpPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
       </section>
 
       <div className="ps-help-shell">
-        {LEGAL_POLICY_PREVIEW && <section className="ps-help-category" aria-label="Proposed booking policies">
+        {LEGAL_POLICY_PREVIEW && <section className="ps-help-category" aria-label={LEGAL_POLICY_FINAL_RELEASE ? "Booking policies" : "Proposed booking policies"}>
           <div className="ps-help-category-head"><h2>Parking policies, in one place.</h2></div>
-          <p style={{fontSize:13.5,lineHeight:1.75,color:C.muted}}>Review the proposed policies for guest checkout and hourly, daily, weekly and monthly bookings. These updates are not yet effective; existing reservations keep their accepted terms.</p>
+          <p style={{fontSize:13.5,lineHeight:1.75,color:C.muted}}>{LEGAL_POLICY_FINAL_RELEASE
+            ? LEGAL_POLICY_PUBLISHED
+              ? `Review the policies for guest checkout and hourly, daily, weekly and monthly bookings. Effective ${LEGAL_POLICY_EFFECTIVE_DATE}. Existing reservations keep their accepted terms.`
+              : `Final release preview — not yet published. These policies cover guest checkout and hourly, daily, weekly and monthly bookings. Planned effective date: ${LEGAL_POLICY_EFFECTIVE_DATE}, subject to publication. Existing reservations keep their accepted terms.`
+            : "Review the proposed policies for guest checkout and hourly, daily, weekly and monthly bookings. These updates are not yet effective; existing reservations keep their accepted terms."}</p>
           <div className="ps-help-category-links">
             <button className="ps-help-text-link" onClick={() => onLegalClick?.("terms")}>Terms of Service →</button>
             <button className="ps-help-text-link" onClick={() => onLegalClick?.("payments")}>Payments and Host Payouts →</button>
@@ -11557,6 +11568,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
         .ps-contact-details { background: ${C.navy}; color: ${C.white}; border-radius: 18px; padding: 24px 28px; margin-bottom: 22px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
         .ps-contact-details h2 { font-size: 18px; margin: 0 0 6px; }
         .ps-contact-details p { color: rgba(255,255,255,.72); font-size: 12.5px; margin: 0; }
+        .ps-contact-business-address { margin-top: 8px; color: rgba(255,255,255,.72); font-size: 12.5px; font-style: normal; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
         .ps-contact-details a { color: ${C.amber}; font-size: 14px; font-weight: 700; text-decoration: underline; }
         .ps-contact-detail-links { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
         .ps-contact-form-card { background: ${C.white}; border: 1.5px solid ${C.concrete}; border-radius: 20px; padding: 30px; box-shadow: 0 8px 24px rgba(14,27,46,.06); }
@@ -11620,6 +11632,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
           <div>
             <h2>Reach MyParkShare Support</h2>
             <p>For questions about parking, hosting, accounts, payments or reservations.</p>
+            {LEGAL_POLICY_PREVIEW && typeof LEGAL_SUPPLIER_ADDRESS === 'string' && LEGAL_SUPPLIER_ADDRESS.trim() && <address className="ps-contact-business-address" aria-label="Business contact address">{LEGAL_SUPPLIER_ADDRESS}</address>}
           </div>
           {LEGAL_POLICY_PREVIEW ? <div className="ps-contact-detail-links">
             <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>

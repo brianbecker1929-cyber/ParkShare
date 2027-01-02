@@ -6,7 +6,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {join} from 'node:path';
 import {SITE_ORIGIN, PARKSHARE_ROUTES} from '../src/lib/routes.js';
 import {SUPPORT_EMAIL} from '../src/lib/supportContact.js';
-import {legalPreviewBuildEnabled,legalAcceptanceBuildEnabled} from '../shared/legalPolicyPreview.js';
+import {legalBuildDefines} from '../shared/legalPolicyPreview.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export const escapeHtml = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll("'", '&#39;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -61,7 +61,7 @@ export async function createPublicRenderer() {
   // Effects do not run here; service/network access remains forbidden.
   source = 'const useLayoutEffect = React.useEffect;\n' + source.replace('export default function App(', 'function App(').replace('useEffect, useLayoutEffect,', 'useEffect,').replaceAll('fetchPriority=', 'fetchpriority=')
     + '\nexport {App,LandingPage,HostPage,HostCalculatorPage,DriverPage,AboutPage,TrustPage,HelpPage,ContactPage,LegalPage,BrowseView,DiscoverView,HELP_DATA};';
-  const result = await build({stdin: {contents: source, resolveDir: join(root, 'src'), sourcefile: 'App.jsx', loader: 'jsx'}, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, loader:{'.css':'empty'}, define: {'import.meta.env': '{}', '__PARKSHARE_LEGAL_QA__':JSON.stringify(legalPreviewBuildEnabled(process.env)), '__PARKSHARE_LEGAL_ACCEPTANCE_QA__':JSON.stringify(legalAcceptanceBuildEnabled(process.env))},
+  const result = await build({stdin: {contents: source, resolveDir: join(root, 'src'), sourcefile: 'App.jsx', loader: 'jsx'}, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, loader:{'.css':'empty'}, define: {'import.meta.env': '{}', ...legalBuildDefines(process.env)},
     plugins: [{name: 'public-render-no-services', setup(b) {
       b.onResolve({filter: /supabaseClient(?:\.js)?$/}, () => ({path: 'services', namespace: 'public-only'}));
       b.onResolve({filter: /^@react-google-maps\/api$/}, () => ({path: 'maps', namespace: 'public-only'}));

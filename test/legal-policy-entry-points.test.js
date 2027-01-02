@@ -20,8 +20,8 @@ const compiled=Object.fromEntries(await Promise.all(Object.entries(pieces).map(a
   const from=source.indexOf(start);
   return [name,(await transform(source.slice(from,source.indexOf(end,from)),{loader:'jsx'})).code];
 })));
-function component(kind,preview){
-  const values={React,C,LEGAL_POLICY_PREVIEW:preview,SUPPORT_EMAIL,SUPPORT_PHONE,SUPPORT_PHONE_URI,
+function component(kind,preview,{finalRelease=false,published=false,supplierAddress=''}={}){
+  const values={React,C,LEGAL_POLICY_PREVIEW:preview,LEGAL_POLICY_FINAL_RELEASE:finalRelease,LEGAL_POLICY_PUBLISHED:published,LEGAL_POLICY_EFFECTIVE_DATE:'January 2, 2027',LEGAL_SUPPLIER_ADDRESS:supplierAddress,SUPPORT_EMAIL,SUPPORT_PHONE,SUPPORT_PHONE_URI,
     useState:state,useRef:value=>({current:value}),useEffect:()=>{},Header:()=>null,HomeFooter:()=>null,
     ContactField:()=>null,ResponsiveMascot:()=>null};
   const name={footer:'HomeFooter',trust:'TrustPage',help:'HelpPage',contact:'ContactPage'}[kind];
@@ -98,10 +98,55 @@ test('the Contact card adds the owner-approved phone only in policy preview with
   }
 });
 
+test('final-mode Contact displays only a supplied business address and omits empty or non-string values',()=>{
+  const supplied='100 Test Avenue\nExample City, ON A1A 1A1';
+  for(const supplierAddress of ['', '   ', null, {}, supplied]){
+    const {Component}=component('contact',true,{finalRelease:true,supplierAddress});
+    const card=walk(Component({})).find(node=>node.props.className==='ps-contact-details');
+    const address=walk(card).find(node=>node.type==='address');
+    if(supplierAddress===supplied){
+      assert.ok(address);assert.equal(text(address),supplied);
+      assert.equal(address.props.className,'ps-contact-business-address');
+      assert.equal(address.props['aria-label'],'Business contact address');
+    }else{
+      assert.equal(address,undefined);
+      assert.doesNotMatch(text(card),/address (?:missing|pending|unavailable)|Test Avenue/i);
+    }
+  }
+  const {Component}=component('contact',false,{supplierAddress:supplied});
+  assert.equal(walk(Component({})).some(node=>node.type==='address'),false,'Legacy mode does not expose new-mode contact details.');
+});
+
 test('policy page colours use the same official palette as the shared site shell',async()=>{
   const css=await readFile(new URL('../src/legal/LegalPolicyPage.css',import.meta.url),'utf8');
   assert.match(css,/^@import url\('https:\/\/fonts\.googleapis\.com\/css2\?family=Poppins/);
   for(const [variable,brand] of [['navy','navy'],['paper','warmWhite'],['amber','amber'],['moss','moss'],['muted','muted']]){
     assert.equal(css.match(new RegExp(`--legal-${variable}:\\s*(#[0-9a-f]+)`,'i'))?.[1].toLowerCase(),C[brand].toLowerCase());
+  }
+});
+
+test('the final release uses current policy wording while QA still identifies publication as pending',()=>{
+  for(const published of [false,true]){
+    const mode={finalRelease:true,published};
+    const trust=component('trust',true,mode).Component({});
+    const trustMarkup=renderToStaticMarkup(trust);
+    assert.match(trustMarkup,/Review MyParkShare policies/);
+    assert.doesNotMatch(trustMarkup,/proposed/i);
+    const help=component('help',true,mode);
+    const tree=help.Component({});
+    const guide=walk(tree).find(node=>node.props['aria-label']==='Booking policies');
+    assert.ok(guide);
+    assert.doesNotMatch(text(guide),/proposed/i);
+    assert.match(text(guide),/January 2, 2027/);
+    if(published){
+      assert.match(text(guide),/Effective January 2, 2027/);
+      assert.doesNotMatch(text(guide),/not yet published|planned|subject to publication/i);
+    }else{
+      assert.match(text(guide),/Final release preview — not yet published/);
+      assert.match(text(guide),/Planned effective date: January 2, 2027, subject to publication/);
+    }
+    const answers=help.data.flatMap(category=>category.groups.flatMap(group=>group.items));
+    assert.doesNotMatch(answers.find(item=>item.q==="What if the parking space isn't available when I arrive?").a,/proposed/i);
+    assert.match(answers.find(item=>item.q==='Do I need a MyParkShare account?').a,/your full name, email and vehicle details/);
   }
 });

@@ -713,7 +713,8 @@ export default async function handler(req, res) {
   let event;
   try {
     const rawBody = await readRawBody(req);
-    const signingSecret=process.env.VERCEL_GIT_COMMIT_REF==='feat/guest-checkout-20261231'
+    const legalReview=process.env.VERCEL_GIT_COMMIT_REF==='feat/legal-policies-qa-20270101'&&process.env.LEGAL_POLICY_QA_ENABLED==='true';
+    const signingSecret=(process.env.VERCEL_GIT_COMMIT_REF==='feat/guest-checkout-20261231'||legalReview)
       ? guestQaWebhookSecret(process.env) : process.env.STRIPE_WEBHOOK_SECRET;
     event = stripe.webhooks.constructEvent(rawBody, req.headers["stripe-signature"], signingSecret);
   } catch (error) {

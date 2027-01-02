@@ -74,6 +74,7 @@ export async function bookingAgreementAttachment(copy,{origin=deploymentAppUrl(p
     `Accepted cancellation terms: ${cancellation}`,
     `Platform supplier: ${s.supplier.name} (${s.supplier.service})`,
     `Platform contact: ${s.supplier.email} · ${s.supplier.phone} · ${s.supplier.city}`,
+    ...(s.supplier.address ? [`Platform business address: ${s.supplier.address}`] : []),
     '', 'Keep this copy with subsequent booking changes and payment/refund receipts. The original booking details above are preserved; later changes do not replace the policy version.',
   ];
   const text=summary.join('\n')+'\n\n'+documents.map(x=>x.text+'\n\nArchived copy: '+x.url).join('\n\n--------------------\n\n')+'\n';

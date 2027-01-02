@@ -22,9 +22,10 @@ test('draft acceptance is off by default and explicit activation rejects every n
  assert.equal(legalPolicyQaEnabled({}),false);
  assert.equal(legalPolicyQaEnabled({...env,LEGAL_POLICY_QA_ENABLED:'false',VERCEL_ENV:'production'}),false);
  assert.equal(legalPolicyQaEnabled(env),true);
+ assert.equal(legalPolicyQaEnabled({...env,STRIPE_SECRET_KEY:'rk_test_synthetic'}),true);
  for(const change of [{VERCEL_ENV:'production'},{VERCEL_PROJECT_ID:'other'},
   {SUPABASE_URL:'https://production.invalid'},{VITE_SUPABASE_URL:'https://other.invalid'},
-  {STRIPE_SECRET_KEY:'sk_live_synthetic'},{STRIPE_SECRET_KEY:'rk_test_synthetic'}]){
+  {STRIPE_SECRET_KEY:'sk_live_synthetic'},{STRIPE_SECRET_KEY:'rk_live_synthetic'}]){
   assert.throws(()=>legalPolicyQaEnabled({...env,...change}),{code:'legal_policy_qa_configuration'});
  }
 });

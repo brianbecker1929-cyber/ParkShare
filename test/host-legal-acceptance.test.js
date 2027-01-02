@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {createHostApplicationsHandler,propertyApplicationKey} from '../api/_host-applications.js';
 import {createAvailabilityPreset} from '../src/lib/listingAvailability.js';
 import {LEGAL_DRAFT_RELEASE} from '../shared/legalRelease.js';
+import {LEGAL_PUBLISHED_RELEASE} from '../shared/legalPublishedRelease.js';
 
 const HOST='00000000-0000-4000-8000-00000000c101',APP='00000000-0000-4000-8000-00000000c102',RECEIPT='00000000-0000-4000-8000-00000000c103';
 const qa={LEGAL_POLICY_QA_ENABLED:'true',VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_HKX5OcxoBCUDEwqeDNsPD2vh87wC',SUPABASE_URL:'https://heqxirlsorcztsawaldg.supabase.co',VITE_SUPABASE_URL:'https://heqxirlsorcztsawaldg.supabase.co',STRIPE_SECRET_KEY:'sk_test_synthetic'};
-const original=Object.fromEntries(Object.keys(qa).map(key=>[key,process.env[key]]));
+const original=Object.fromEntries([...Object.keys(qa),'LEGAL_POLICY_RELEASE_ID','LEGAL_POLICY_PRODUCTION_ENABLED','LEGAL_SUPPLIER_ADDRESS','VITE_LEGAL_SUPPLIER_ADDRESS'].map(key=>[key,process.env[key]]));
 afterEach(()=>{for(const [key,value] of Object.entries(original))if(value===undefined)delete process.env[key];else process.env[key]=value;});
 const input=()=>({action:'submit',applicationId:APP,requestId:'00000000-0000-4000-8000-00000000c104',title:'Synthetic driveway',
  address:'123 Synthetic Street, Toronto ON M5V 2T6',lat:43.65,lng:-79.38,price:3,description:'Synthetic test listing',features:[],
@@ -22,8 +23,8 @@ function fixture({status='draft',owner=HOST,auditFailure=false,bindFailure=false
     if(args.p_action==='submit'||args.p_action==='review')return {data:{...application,status:'submitted'}};
    }
    if(name==='claim_host_application_notifications')return {data:[]};
-   if(['legal_policy_acceptances_ready','booking_legal_copies_ready'].includes(name))return {data:true};
-   if(name==='record_legal_policy_acceptance')return auditFailure?{error:{code:'synthetic_failure'}}:{data:{id:RECEIPT,subjectId:HOST,subjectKind:'registered',role:'host',context:'host_application',releaseId:LEGAL_DRAFT_RELEASE.id,bundleSha256:LEGAL_DRAFT_RELEASE.bundleSha256,acceptedAt:'2027-01-01T23:00:00+00:00'}};
+   if(['legal_policy_acceptances_ready','booking_legal_copies_ready','legal_policy_published_release_ready'].includes(name))return {data:true};
+   if(name==='record_legal_policy_acceptance')return auditFailure?{error:{code:'synthetic_failure'}}:{data:{id:RECEIPT,subjectId:HOST,subjectKind:'registered',role:'host',context:'host_application',releaseId:args.p_release_id,bundleSha256:args.p_bundle_sha256,acceptedAt:'2027-01-01T23:00:00+00:00'}};
    if(name==='bind_host_application_legal_acceptance')return bindFailure?{error:{code:'synthetic_failure'}}:{data:true};
    assert.fail(`Unexpected RPC ${name}`);
   }};
@@ -65,4 +66,12 @@ test('old submitted retries, GET and staff review never demand a new legal contr
 test('offdefault Host submission keeps its existing behaviour without changing acceptance history',async()=>{
  Object.assign(process.env,{...qa,LEGAL_POLICY_QA_ENABLED:'false'});const f=fixture(),body=input();delete body.legalAcceptance;
  assert.equal((await f.call({body})).code,201);assert.equal(f.calls.some(x=>x.name==='record_legal_policy_acceptance'),false);
+});
+
+test('a final QA Host submission binds only the server-selected final archive and retains submitted draft replays',async()=>{
+ Object.assign(process.env,qa,{LEGAL_POLICY_RELEASE_ID:LEGAL_PUBLISHED_RELEASE.id});const f=fixture(),body=input();body.legalAcceptance.releaseId=LEGAL_PUBLISHED_RELEASE.id;
+ assert.equal((await f.call({body})).code,201);const audit=f.calls.find(x=>x.name==='record_legal_policy_acceptance').args;
+ assert.equal(audit.p_release_id,LEGAL_PUBLISHED_RELEASE.id);assert.deepEqual(audit.p_documents,LEGAL_PUBLISHED_RELEASE.documents);assert.equal(audit.p_bundle_sha256,LEGAL_PUBLISHED_RELEASE.bundleSha256);
+ const stale=fixture();assert.equal((await stale.call()).code,409);assert.equal(stale.calls.some(x=>x.name==='bind_host_application_legal_acceptance'),false);
+ const replay=fixture({status:'submitted'}),retry=input();delete retry.legalAcceptance;assert.equal((await replay.call({body:retry})).code,200);assert.equal(replay.calls.some(x=>x.name==='record_legal_policy_acceptance'),false);
 });

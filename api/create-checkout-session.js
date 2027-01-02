@@ -14,7 +14,7 @@ import { isListingAvailableForWindow } from "../src/lib/listingAvailability.js";
 import { resolveLocalBookingWindow } from "./_booking-local-time.js";
 import { listingTariff, quoteListing, sameTariff } from "../src/lib/listingPricing.js";
 import {newScheduledCancellationPolicy,SHORT_STAY_CANCELLATION_POLICY,LONG_STAY_CANCELLATION_POLICY,scheduledCancellationText,BOOK_NOW_CANCELLATION_TEXT} from '../src/lib/bookingCancellation.js';
-import {legalPolicyQaEnabled,validateLegalAcknowledgment,acceptRegisteredLegal,LegalAcceptanceError} from './_legal-acceptance.js';
+import {legalPolicyConfiguration,validateLegalAcknowledgment,acceptRegisteredLegal,LegalAcceptanceError} from './_legal-acceptance.js';
 
 export default async function handler(req, res) {
   if (!jsonMethod(req, res)) return;
@@ -26,8 +26,9 @@ export default async function handler(req, res) {
     // A management capability never becomes a second unrelated reservation.
     // Starting another guest checkout creates its own throttled principal.
     if (!isNewGuest && user?.isGuest) return res.status(400).json({error:'Start a new guest checkout from parking search.'});
-    const legalQa=legalPolicyQaEnabled();
-    if(legalQa&&!isNewGuest)validateLegalAcknowledgment(req.body?.legalAcceptance);
+    const legalConfiguration=legalPolicyConfiguration();
+    const legalRelease=legalConfiguration?.release;
+    if(legalRelease&&!isNewGuest)validateLegalAcknowledgment(req.body?.legalAcceptance,legalRelease);
     let legalAcceptance=null;
     let guestDetails = null;
     if (isNewGuest) {
@@ -205,7 +206,7 @@ export default async function handler(req, res) {
       return res.status(409).json({ error: "This listing's booking price cannot be processed. Please contact support." });
     }
 
-    if(legalQa&&!isNewGuest)legalAcceptance=await acceptRegisteredLegal({db:supabaseAdmin,user,body:req.body?.legalAcceptance,role:'driver',context:'driver_checkout'});
+    if(legalRelease&&!isNewGuest)legalAcceptance=await acceptRegisteredLegal({db:supabaseAdmin,user,body:req.body?.legalAcceptance,role:'driver',context:'driver_checkout'});
     if (isNewGuest) {
       // Contact and vehicle data become server-owned only after all price,
       // availability and connected-Host readiness checks above have passed.
@@ -258,7 +259,9 @@ export default async function handler(req, res) {
       cancellation_policy_version: cancellationPolicyVersion,
       ...(user.isGuest ? {guest_terms_version:user.termsVersion,guest_terms_accepted_at:user.termsAcceptedAt} : {}),
       ...(legalAcceptance?{legal_acceptance_id:legalAcceptance.id,legal_release_id:legalAcceptance.releaseId,
-        legal_bundle_sha256:legalAcceptance.bundleSha256,legal_accepted_at:legalAcceptance.acceptedAt}:{}),
+        legal_bundle_sha256:legalAcceptance.bundleSha256,legal_accepted_at:legalAcceptance.acceptedAt,
+        ...(legalConfiguration.supplierAddress?{legal_supplier_address:legalConfiguration.supplierAddress}:{}),
+        ...(legalAcceptance.consumerName?{legal_consumer_name:legalAcceptance.consumerName}:{})}:{}),
       // The server-owned Checkout hold stores the authoritative interval.
       // Metadata is a snapshot and MUST NOT override the hold in a webhook.
       scheduled_starts_at: scheduledStartsAt || "",

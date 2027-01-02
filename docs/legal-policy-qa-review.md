@@ -1,6 +1,6 @@
 # Legal policy QA review — January 1, 2027
 
-This branch prepares a replacement legal package for guest and registered Drivers, Hosts, and hourly, daily, weekly and monthly reservations. The release ID is `2027-01-01-draft`; it has no effective date and is not adopted for Production.
+This branch prepares a replacement legal package for guest and registered Drivers, Hosts, and hourly, daily, weekly and monthly reservations. It preserves the reviewed `2027-01-01-draft` and prepares the separate immutable final version `2027-01-02`. Neither is adopted for Production. On January 2, 2027 the owner explicitly directed that the new terms remain staged pending the supplier-address disclosure applicability check.
 
 ## Review copy
 
@@ -19,7 +19,7 @@ The policy reflects existing pricing and cancellation behavior. This branch does
 
 ## Gates and acceptance
 
-Both browser features default off. `VITE_LEGAL_POLICY_PREVIEW=true` renders the proposed policies only in the identified QA project using the Recovery database, or an explicitly enabled local preview. `VITE_LEGAL_ACCEPTANCE_QA_ENABLED=true` additionally enables the proposed consent flow. Production refuses both features even if those flags are set. A local review build uses `LEGAL_POLICY_LOCAL_PREVIEW=true` with no `VERCEL_ENV`.
+Browser features default off. `VITE_LEGAL_POLICY_PREVIEW=true` renders policies only in the identified QA project using Recovery, or an explicitly enabled local preview. `VITE_LEGAL_ACCEPTANCE_QA_ENABLED=true` enables the QA consent flow. `VITE_LEGAL_POLICY_VERSION=2027-01-02` selects the final preview and required guest receipt name. QA never displays the final version as published. A local review build uses `LEGAL_POLICY_LOCAL_PREVIEW=true` with no `VERCEL_ENV`.
 
 The server defaults off. `LEGAL_POLICY_QA_ENABLED=true` is accepted only when all of the following identify the existing isolated test environment:
 
@@ -27,15 +27,19 @@ The server defaults off. `LEGAL_POLICY_QA_ENABLED=true` is accepted only when al
 - Both `SUPABASE_URL` and `VITE_SUPABASE_URL` are the Recovery project URL.
 - `STRIPE_SECRET_KEY` is a Stripe Test key.
 
-No keys or remote environment settings are changed by this branch. The QA project's default preview configuration was observed to reference the live database, so the hosted deliverable is deliberately static. Do not turn on acceptance in that default environment.
+QA testing uses only the existing `refund-review` custom environment, the Recovery database and Stripe Test. Its legal review URL is pinned to `https://parkshare-qa-env-refund-review-eska-technologies.vercel.app`; legacy QA APP_URL settings are preserved. Do not enable acceptance on an unverified default Preview. No provider credentials are read or copied.
 
-`20270101235000_qa_legal_policy_acceptance.sql` and `20270102003000_qa_booking_legal_copies.sql` are prepared but have not been applied remotely. Apply both only to the isolated Recovery database before hosted acceptance testing. They create private, service-only append-only acceptance records, validate archived release hashes, support atomic guest creation plus acceptance, and link new Host applications to their acceptance receipt. A booking-insert trigger binds a new versioned booking to its validated receipt and freezes its original booking/contact details before the existing settlement process releases its hold. Legacy guest creation, legacy bookings and submitted Host application retries remain supported. Authenticated signups record a receipt after ownership and profile checks; unconfirmed signups accept again at their first protected booking or Host submission. Existing sign-in and booking management are not blanket-blocked by new terms.
+Production has a separate, default-off gate: both `LEGAL_POLICY_PRODUCTION_ENABLED=true` and `VITE_LEGAL_POLICY_PRODUCTION_ENABLED=true`, the exact Production project, matching server/browser Live database URLs, a Stripe Live secret or restricted key, and matching nonempty approved `LEGAL_SUPPLIER_ADDRESS`/`VITE_LEGAL_SUPPLIER_ADDRESS`. The current Live database was verified from the public application bundle and Supabase project metadata as `oyxrussraxjgqwzpwyca` (ParkShare, PostgreSQL17.12); `biydlfekindgaslgktsx` is an older QA database. Production flags and address configuration remain unset. No Production migration or publication is authorized while the owner-directed staging hold is in place.
+
+The following migrations are applied to Recovery QA only: `20270101235000_qa_legal_policy_acceptance.sql`, `20270102003000_qa_booking_legal_copies.sql`, and `20270102055844_legal_published_release_and_guest_name.sql`. Readiness for audits, retained copies and the exact final release passed. The existing 182 bookings and 14 extensions were unchanged. The final migration SHA-256 is `15bfab62d0cea5100ec2a99100800e133848caeb49f31b15bc316c54145dccda`.
+
+They create private, service-only append-only acceptance records, validate archived release hashes, support atomic guest creation plus acceptance, and link new Host applications to their receipt. A booking-insert trigger freezes original booking/contact details before settlement releases the hold. Final guests supply a private immutable name; final registered Drivers must have a valid stored Profile name before payment. The validated registered name is frozen in trusted checkout metadata so later Profile edits cannot break paid settlement. The legacy guest function with six arguments, the draft function with nine arguments, earlier reservations and submitted Host retries are preserved. Unconfirmed signups accept again at their first authenticated protected action.
 
 New versioned Driver confirmations include a retainable TXT containing the original booking/contact summary and all five accepted policies, plus exact-version public links. The webhook bundles and verifies the archive files; later profile, listing, extension or policy changes cannot replace this original copy. Host notifications do not receive the Driver's agreement attachment. Matching paid-webhook retries can resend an unsent copy while the reservation remains current, with a final cancellation/refund/expiry check before sending. This is not an automatic email retry worker: initial email errors remain non-blocking after successful booking settlement, so a provider failure alone does not require Stripe to redeliver the webhook. Verify inbox receipt and define monitoring/manual resend for missing confirmations before adoption.
 
 Draft contracts link to exact versioned HTML. When only policy preview is enabled, legacy agreements link to the captured legacy policies instead of silently accepting replacement text. The legacy archive captures the actual January 1 source UI and identifies the original guest policy version; it is not a reconstruction of every earlier release.
 
-`node scripts/generate-legal-archive.mjs` verifies the five immutable draft files and release manifest. It refuses to overwrite different archived bytes. Changes require a new release ID and matching source, archive and server manifest.
+`node scripts/generate-legal-archive.mjs` verifies the immutable draft. `node scripts/generate-legal-published-archive.mjs` verifies the separate final files and manifest. Both refuse to overwrite different archived bytes. Final changes are limited to removing the draft-status sentence and disclosing guest receipt-name collection; commercial rules remain the approved rules. Final manifest bundle SHA256 is `aedc3711088664a4bb8ba644c5fad2ccdaac5fcf0a6b1c929f39172b08f2573f`.
 
 ## Validation and adoption work
 
@@ -66,4 +70,4 @@ Before adopting a final release:
 4. Assign support/privacy responsibility and implement retention/deletion procedures for guest records, financial history and sensitive Host documents.
 5. Run hosted guest, registered Driver and Host acceptance tests in Recovery/Stripe Test, including stale release rejection, cancellations, partial refunds, retries and confirmation content. Set a final effective version and plan the coordinated database/application release. Preserve existing reservation terms.
 
-Production activation requires a separate reviewed change; removing the QA restrictions is not part of this draft.
+The owner-directed address check remains a release hold. Ontario O.Reg17/05 ss32–33 prescribe supplier business-premises contact information and the consumer name for covered internet agreements; CPA2002 s2(2)(f) has a real-property transaction exception whose application to parking permission and separate platform services is unresolved here. No mandatory lawyer-signature requirement is asserted. Guest-name capture is implemented; an address is not inferred or invented. Keep the final version staged until that applicability/contact issue and final publication date are resolved.

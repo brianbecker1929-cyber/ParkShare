@@ -9,6 +9,7 @@ import {loadSnapshot,restoreSnapshot,applyProposals,assertLocalRehearsalUrl} fro
 import {createParkingTariff,quoteParking} from '../../src/lib/parkingPricing.js';
 import {createAvailabilityPreset} from '../../src/lib/listingAvailability.js';
 import {LEGAL_DRAFT_RELEASE} from '../../shared/legalRelease.js';
+import {LEGAL_PUBLISHED_RELEASE} from '../../shared/legalPublishedRelease.js';
 import {bookingAgreementAttachment} from '../../api/_booking-legal-copy.js';
 
 const HOST='00000000-0000-4000-8000-00000000f101',DRIVER='00000000-0000-4000-8000-00000000f102';
@@ -16,7 +17,7 @@ const LEGACY_GUEST='00000000-0000-4000-8000-00000000f103',QA_GUEST='00000000-000
 const APP='00000000-0000-4000-8000-00000000f105';
 const release='2027-01-01-draft',bundle='a'.repeat(64),documents=[{id:'terms',url:'/legal/versions/2027-01-01-draft/terms.html',sha256:'b'.repeat(64)}];
 const vehicle={vehicleMake:'Honda',vehicleModel:'Civic',vehicleColour:'Blue',licensePlate:'LEGAL123'};
-let db,client,bookingId,bookingBefore,legacyBefore,legacyRpcBefore,listingId;
+let db,client,bookingId,bookingBefore,legacyBefore,legacyRpcBefore,draftRpcBefore,listingId;
 const migration=name=>readFile(new URL('../../supabase/migrations/'+name,import.meta.url),'utf8');
 const first=async(sql,args=[])=>(await db.query(sql,args)).rows[0];
 async function denied(fn,code){await db.exec('savepoint rejected');try{await assert.rejects(fn,error=>!code||error.code===code);}finally{await db.exec('rollback to savepoint rejected;release savepoint rejected');}}
@@ -25,6 +26,8 @@ const qaGuest=(id=QA_GUEST,hash=bundle)=>first("select public.guest_create_parti
 async function record(id=DRIVER,role='driver',context='driver_checkout',hash=bundle,manifest=documents){
  return (await first("select public.record_legal_policy_acceptance($1,'registered',$2,$3,$4,$5,$6::jsonb) data",[id,role,context,release,hash,JSON.stringify(manifest)])).data;
 }
+const publishedGuest=(name='Prince',id=QA_GUEST,hash=LEGAL_PUBLISHED_RELEASE.bundleSha256)=>(first("select public.guest_create_participant_with_named_legal($1,'named-guest@example.invalid',$2::jsonb,$3,$4,now()+interval '60 days',$5,$6,$7::jsonb,$8) data",[id,JSON.stringify(vehicle),'1'.repeat(64),'2'.repeat(64),LEGAL_PUBLISHED_RELEASE.id,hash,JSON.stringify(LEGAL_PUBLISHED_RELEASE.documents),name]));
+const publishedRecord=async(id=DRIVER,role='driver',context='driver_checkout')=>(await first("select public.record_legal_policy_acceptance($1,'registered',$2,$3,$4,$5,$6::jsonb) data",[id,role,context,LEGAL_PUBLISHED_RELEASE.id,LEGAL_PUBLISHED_RELEASE.bundleSha256,JSON.stringify(LEGAL_PUBLISHED_RELEASE.documents)])).data;
 
 before(async()=>{
  const url=process.env.TEST_DATABASE_URL;
@@ -52,6 +55,8 @@ before(async()=>{
  legacyRpcBefore=(await first("select pg_get_functiondef('public.guest_create_participant(uuid,text,jsonb,text,text,timestamptz)'::regprocedure) definition")).definition;
  await db.exec(await migration('20270101235000_qa_legal_policy_acceptance.sql'));
  await db.exec(await migration('20270102003000_qa_booking_legal_copies.sql'));
+ draftRpcBefore=(await first("select pg_get_functiondef('public.guest_create_participant_with_legal(uuid,text,jsonb,text,text,timestamptz,text,text,jsonb)'::regprocedure) definition")).definition;
+ await db.exec(await migration('20270102055844_legal_published_release_and_guest_name.sql'));
 });
 beforeEach(()=>db.exec('begin'));afterEach(()=>db.exec('rollback'));after(()=>db?.close());
 
@@ -59,6 +64,7 @@ test('the additive legal migration preserves existing bookings, guest acceptance
  assert.deepEqual((await first('select to_jsonb(b) data from public.bookings b where id=$1',[bookingId])).data,bookingBefore);
  assert.deepEqual((await first('select public.guest_resolve_participant($1) data',[LEGACY_GUEST])).data,legacyBefore);
  assert.equal((await first("select pg_get_functiondef('public.guest_create_participant(uuid,text,jsonb,text,text,timestamptz)'::regprocedure) definition")).definition,legacyRpcBefore);
+ assert.equal((await first("select pg_get_functiondef('public.guest_create_participant_with_legal(uuid,text,jsonb,text,text,timestamptz,text,text,jsonb)'::regprocedure) definition")).definition,draftRpcBefore);
  const legacy=(await legacyGuest('00000000-0000-4000-8000-00000000f110')).data;assert.equal(legacy.termsVersion,'guest-checkout-2026-12-31');
  assert.equal((await first('select count(*)::int count from parkshare_private.legal_policy_acceptances')).count,0);
 });
@@ -71,6 +77,32 @@ test('registered acceptance pins an immutable manifest, retries once, and uses d
  await denied(()=>record(DRIVER,'driver','driver_checkout',bundle,[{...documents[0],sha256:'0'.repeat(64)}]),'22023');
  await denied(()=>db.exec("update parkshare_private.legal_policy_acceptances set accepted_at=now()-interval '1 day'"),'55000');
  await denied(()=>db.exec('delete from parkshare_private.legal_policy_releases'),'55000');
+});
+
+test('the final release is seeded with exact immutable archive bytes and service-only readiness',async()=>{
+ const row=await first("select * from parkshare_private.legal_policy_releases where release_id='2027-01-02'");
+ assert.equal(row.bundle_sha256,LEGAL_PUBLISHED_RELEASE.bundleSha256);assert.deepEqual(row.documents,LEGAL_PUBLISHED_RELEASE.documents);assert.equal(row.review_status,'approved');
+ const ready=hash=>first('select public.legal_policy_published_release_ready($1,$2) ready',[LEGAL_PUBLISHED_RELEASE.id,hash]);
+ assert.equal((await ready(LEGAL_PUBLISHED_RELEASE.bundleSha256)).ready,true);assert.equal((await ready('0'.repeat(64))).ready,false);
+ for(const role of ['anon','authenticated'])for(const signature of ['public.guest_create_participant_with_named_legal(uuid,text,jsonb,text,text,timestamptz,text,text,jsonb,text)','public.legal_policy_published_release_ready(text,text)']){
+  assert.equal((await first("select has_function_privilege($1,$2,'EXECUTE') permitted",[role,signature])).permitted,false);
+ }
+ await denied(()=>db.query("update parkshare_private.legal_policy_releases set documents='[]'::jsonb where release_id='2027-01-02'"),'55000');
+ await db.exec('alter table parkshare_private.booking_participants disable trigger preserve_guest_legal_acceptance');assert.equal((await ready(LEGAL_PUBLISHED_RELEASE.bundleSha256)).ready,false);
+});
+
+test('final guests atomically retain a real immutable name without changing draft or legacy creation',async()=>{
+ const guest=(await publishedGuest()).data;assert.equal(guest.name,'Prince');assert.equal(guest.termsVersion,LEGAL_PUBLISHED_RELEASE.id);assert.equal(guest.legalAcceptance.acceptedAt,guest.termsAcceptedAt);
+ const participant=await first('select contact_name,terms_version from parkshare_private.booking_participants where id=$1',[QA_GUEST]);assert.equal(participant.contact_name,'Prince');
+ assert.equal((await first('select count(*)::int count from auth.users where id=$1',[QA_GUEST])).count,0);
+ await denied(()=>db.query("update parkshare_private.booking_participants set contact_name='Replacement' where id=$1",[QA_GUEST]),'55000');
+ await denied(()=>db.query("update parkshare_private.booking_participants set terms_version='2027-01-01-draft',contact_name=null where id=$1",[QA_GUEST]),'55000');
+ let index=0;for(const name of [null,'','  ',' Untrimmed ','a'.repeat(121),'Name\nInjected','Name\u0085Injected','Name\u2028Injected']){
+  const id='00000000-0000-4000-8000-'+String(9100+(index++)).padStart(12,'0');await denied(()=>publishedGuest(name,id),'22023');
+  assert.equal((await first('select count(*)::int count from parkshare_private.booking_participants where id=$1',[id])).count,0);
+  assert.equal((await first('select count(*)::int count from parkshare_private.guest_checkout_attempts where id=$1',[id])).count,0);
+ }
+ await denied(()=>publishedGuest('Name','00000000-0000-4000-8000-000000009199','0'.repeat(64)),'22023');
 });
 
 test('the service validates role and context rather than trusting a claimed Host identity',async()=>{
@@ -101,6 +133,13 @@ test('Host application binding verifies its owner and receipt and cannot rewrite
  await denied(()=>first('select public.bind_host_application_legal_acceptance($1,$2,$3)',[HOST,APP,hostReceipt.id]),'42501');
 });
 
+test('the final archived Host receipt can bind to its owner’s new draft application',async()=>{
+ await db.query("insert into parkshare_private.host_listing_applications(id,host_id,property_key,address,document_type,document_path,document_mime,document_size)values($1,$2,$3,'Synthetic property','tax','synthetic/final-proof.pdf','application/pdf',50)",[APP,HOST,'f'.repeat(64)]);
+ const receipt=await publishedRecord(HOST,'host','host_application');
+ assert.equal((await first('select public.bind_host_application_legal_acceptance($1,$2,$3) bound',[HOST,APP,receipt.id])).bound,true);
+ assert.equal((await first('select legal_acceptance_id from parkshare_private.host_listing_applications where id=$1',[APP])).legal_acceptance_id,receipt.id);
+});
+
 test('audit tables and mutation RPCs are inaccessible to browser roles; schema readiness detects a removed guard',async()=>{
  assert.equal((await first('select public.legal_policy_acceptances_ready() ready')).ready,true);
  for(const role of ['anon','authenticated']){
@@ -111,14 +150,17 @@ test('audit tables and mutation RPCs are inaccessible to browser roles; schema r
  await db.exec('alter table parkshare_private.legal_policy_acceptances disable trigger preserve_legal_policy_acceptances');assert.equal((await first('select public.legal_policy_acceptances_ready() ready')).ready,false);
 });
 
-async function settleWithLegal({subject=DRIVER,receipt,metadataPatch={},withLegal=true}={}){
+async function settleWithLegal({subject=DRIVER,receipt,metadataPatch={},withLegal=true,beforeSettlement}={}){
  const tariff=createParkingTariff({hourly:3,daily:15,weekly:75,monthly:250});
  const start=new Date(Date.now()+7*86400_000);start.setUTCHours(14,0,0,0);
  const quote=quoteParking({tariff,startsAt:start,endsAt:new Date(start.getTime()+2*3600_000),timeZone:'America/Toronto'});
  const hold=(await first("select public.reserve_priced_booking_hold($1,$2,'A',$3,$4,now()+interval '30 minutes',$5::jsonb) id",[listingId,subject,quote.startsAt,quote.endsAt,JSON.stringify(quote)])).id;
+ const consumerName=receipt?.releaseId===LEGAL_PUBLISHED_RELEASE.id&&receipt.subjectKind==='registered'?(await first('select btrim(name) name from public.profiles where id=$1',[subject])).name:undefined;
  const metadata={hold_id:hold,listing_id:String(listingId),renter_id:subject,host_id:HOST,connected_account_id:'acct_synthetic',hours:'2',subtotal_cents:String(quote.subtotalCents),service_fee_cents:String(quote.serviceFeeCents),total_cents:String(quote.totalCents),spot_label:'A',cancellation_policy_version:'scheduled-full-refund-1h-v1',
+  ...(consumerName?{legal_consumer_name:consumerName}:{}),
   ...(withLegal?{legal_acceptance_id:receipt.id,legal_release_id:receipt.releaseId,legal_bundle_sha256:receipt.bundleSha256,legal_accepted_at:receipt.acceptedAt}:{}),...metadataPatch};
  await db.query("update public.booking_holds set stripe_checkout_session_id='cs_test_legal_copy',expected_total_cents=$2,expected_connected_account_id='acct_synthetic',checkout_metadata=$3::jsonb where id=$1",[hold,quote.totalCents,JSON.stringify(metadata)]);
+ if(beforeSettlement)await beforeSettlement();
  const row={listing_id:listingId,renter_id:subject,hours:2,total:quote.totalCents/100,subtotal:quote.subtotalCents/100,service_fee:quote.serviceFeeCents/100,
   stripe_checkout_session_id:'cs_test_legal_copy',stripe_payment_intent_id:'pi_copy',stripe_charge_id:'ch_copy',stripe_connected_account_id:'acct_synthetic',spot_label:'A',paid_at:quote.startsAt,property_time_zone:'America/Toronto',pricing_quote:quote};
  return (await first('select public.settle_initial_booking_checkout($1,$2::jsonb,false) data',[hold,JSON.stringify(row)])).data.booking;
@@ -150,6 +192,31 @@ test('guest settlement binds its private principal without creating an account o
  assert.equal((await first('select public.booking_legal_copies_ready() ready')).ready,true);
  await db.exec('alter table public.bookings disable trigger capture_booking_legal_copy');
  assert.equal((await first('select public.booking_legal_copies_ready() ready')).ready,false);
+});
+
+test('final guest settlement freezes the supplied consumer name and trusted supplier address in its retained copy',async()=>{
+ const guest=(await publishedGuest()).data;const address='123 Synthetic Business Road, Toronto ON M5V 2T6';
+ const booking=await settleWithLegal({subject:QA_GUEST,receipt:guest.legalAcceptance,metadataPatch:{legal_supplier_address:address}});
+ const copy=(await first('select public.read_booking_legal_copy($1,$2) data',[booking.id,QA_GUEST])).data;
+ assert.equal(copy.releaseId,LEGAL_PUBLISHED_RELEASE.id);assert.equal(copy.snapshot.driver.name,'Prince');assert.equal(copy.snapshot.supplier.address,address);assert.deepEqual(copy.documents,LEGAL_PUBLISHED_RELEASE.documents);
+ const attachment=await bookingAgreementAttachment(copy,{origin:'https://legal-final-qa.invalid'}),text=Buffer.from(attachment.attachment.content,'base64').toString('utf8');
+ assert.match(text,/Prince/);assert.ok(text.includes(address));assert.match(text,/legal-final-qa\.invalid\/legal\/versions\/2027-01-02\/terms\.html/);
+ const refreshed=(await first('select public.read_booking_legal_copy($1,$2) data',[booking.id,QA_GUEST])).data;assert.deepEqual(refreshed,copy);
+});
+
+test('final registered settlement freezes the trusted pre-payment profile name despite subsequent Profile edits',async()=>{
+ const receipt=await publishedRecord();await db.query("update public.profiles set name='  Synthetic Consumer  ' where id=$1",[DRIVER]);
+ const booking=await settleWithLegal({receipt,beforeSettlement:()=>db.query("update public.profiles set name='  ' where id=$1",[DRIVER])});const copy=(await first('select public.read_booking_legal_copy($1,$2) data',[booking.id,DRIVER])).data;
+ assert.equal(copy.snapshot.driver.name,'Synthetic Consumer');assert.equal(copy.snapshot.supplier.address,null);
+});
+
+for(const [label,metadataPatch] of [['blank',{legal_supplier_address:''}],['control characters',{legal_supplier_address:'Name\nInjected'}],['overlong',{legal_supplier_address:'a'.repeat(501)}]])test('final retained supplier address rejects '+label,async()=>{
+ const receipt=await publishedRecord();await denied(()=>settleWithLegal({receipt,metadataPatch}),'22023');assert.equal((await first('select count(*)::int count from parkshare_private.booking_legal_copies')).count,0);
+});
+
+test('final registered settlement has a database backstop for a missing consumer name',async()=>{
+ const receipt=await publishedRecord();
+ await denied(()=>settleWithLegal({receipt,metadataPatch:{legal_consumer_name:null}}),'22023');assert.equal((await first('select count(*)::int count from parkshare_private.booking_legal_copies')).count,0);
 });
 
 test('legacy settlement remains unchanged and a forged or incomplete legal receipt cannot become a retained agreement',async()=>{

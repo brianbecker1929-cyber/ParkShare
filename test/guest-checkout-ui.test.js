@@ -25,10 +25,10 @@ import {validId} from '../src/lib/privateListingAccess.js';
 import * as bookingCancellation from '../src/lib/bookingCancellation.js';
 const source=await readFile(new URL('../src/App.jsx',import.meta.url),'utf8');
 const legalFixtures=Object.fromEntries(await Promise.all(Object.entries({
- legacy:{preview:false,acceptance:false},preview:{preview:true,acceptance:false},acceptance:{preview:true,acceptance:true},
+ legacy:{preview:false,acceptance:false},preview:{preview:true,acceptance:false},acceptance:{preview:true,acceptance:true},final:{preview:true,acceptance:true,final:true},
 }).map(async([mode,flags])=>{
- const built=await build({stdin:{contents:`export {default as LegalAgreement,LegalAgreementText} from './src/components/LegalAgreement.jsx'; export {LEGAL_POLICY_PREVIEW,LEGAL_ACCEPTANCE_QA,LEGAL_DRAFT_VERSION,legalAgreementPath,legalAcceptancePayload} from './src/lib/legalPolicy.js';`,resolveDir:new URL('..',import.meta.url).pathname},bundle:true,platform:'node',format:'cjs',packages:'external',write:false,
-  define:{__PARKSHARE_LEGAL_QA__:JSON.stringify(flags.preview),__PARKSHARE_LEGAL_ACCEPTANCE_QA__:JSON.stringify(flags.acceptance)}});
+ const built=await build({stdin:{contents:`export {default as LegalAgreement,LegalAgreementText} from './src/components/LegalAgreement.jsx'; export * from './src/lib/legalPolicy.js';`,resolveDir:new URL('..',import.meta.url).pathname},bundle:true,platform:'node',format:'cjs',packages:'external',write:false,
+  define:{__PARKSHARE_LEGAL_QA__:JSON.stringify(flags.preview),__PARKSHARE_LEGAL_ACCEPTANCE_QA__:JSON.stringify(flags.acceptance),__PARKSHARE_LEGAL_FINAL__:JSON.stringify(flags.final===true),__PARKSHARE_LEGAL_PUBLISHED__:'false',__PARKSHARE_LEGAL_VERSION__:JSON.stringify(flags.final?'2027-01-02':'2027-01-01-draft')}});
  const compiled={exports:{}};
  new Function('require','module','exports',built.outputFiles[0].text)(createRequire(import.meta.url),compiled,compiled.exports);
  return [mode,compiled.exports];
@@ -68,8 +68,8 @@ const nodeText=node=>React.Children.toArray(node?.props?.children).map(child=>ty
 const stepHeadings=h=>walk(h.render()).filter(node=>node.type==='h3'&&node.props.className==='ps-booking-step-heading').map(nodeText);
 const inlineLayout=h=>h.find(node=>node.type===h.values.ListingParkingLayoutOverview);
 const compiledGuestFields=await transform(source.slice(source.indexOf('function GuestCheckoutFields('),source.indexOf('async function persistDriverProfile(')),{loader:'jsx'});
-function guestFieldsComponent(legalMode='legacy'){
- const values={...legalFixtures[legalMode],React,useState:React.useState,validateGuestCheckout,VEHICLE_MAKES,VEHICLE_MODELS,VEHICLE_COLOURS,VEHICLE_TYPES};
+function guestFieldsComponent(legalMode='legacy',{useState=React.useState}={}){
+ const values={...legalFixtures[legalMode],React,useState,validateGuestCheckout,VEHICLE_MAKES,VEHICLE_MODELS,VEHICLE_COLOURS,VEHICLE_TYPES};
  return new Function(...Object.keys(values),compiledGuestFields.code+';return GuestCheckoutFields;')(...Object.values(values));
 }
 
@@ -519,4 +519,73 @@ test('previewing proposed policies leaves actual guest consent pinned to the leg
  assert.deepEqual([...label.matchAll(/href="([^"]+)"/g)].map(match=>match[1]),paths);
  assert.match(agreement,/agreement above uses the existing policy version/);
  assert.match(agreement,/href="\/terms"[^>]*>Review the proposed updates/);
+});
+
+const finalGuestDetails=(name='Guest Driver')=>({...guestDetails(),name,acceptTerms:false});
+
+test('the selected final release collects the full name above email using the existing guest field design',()=>{
+ const Fields=guestFieldsComponent('final');
+ const markup=renderToStaticMarkup(React.createElement(Fields,{value:finalGuestDetails(),onChange(){}}));
+ assert.match(markup,/for="guest-checkout-name">Full name/);
+ assert.match(markup,/id="guest-checkout-name" type="text" autoComplete="name" required="" maxLength="120"/);
+ assert.ok(markup.indexOf('id="guest-checkout-name"')<markup.indexOf('id="guest-checkout-email"'));
+ assert.match(markup,/class="ps-profile-field"/);
+ assert.doesNotMatch(markup,/type="password"|type="tel"|type="checkbox"/);
+ for(const mode of ['legacy','preview','acceptance']){
+  const ExistingFields=guestFieldsComponent(mode);
+  const existing=renderToStaticMarkup(React.createElement(ExistingFields,{value:guestDetails(),onChange(){}}));
+  assert.doesNotMatch(existing,/guest-checkout-name/,'Legacy and January1draft forms retain their existing field contract.');
+ }
+ let draft=finalGuestDetails('Before');
+ const InteractiveFields=guestFieldsComponent('final',{useState:initial=>[initial,()=>{}]});
+ const tree=InteractiveFields({value:draft,onChange:update=>{draft=typeof update==='function'?update(draft):update;}});
+ const input=walk(tree).find(node=>node.props?.id==='guest-checkout-name');
+ input.props.onChange({target:{value:'After Name'}});
+ assert.equal(draft.name,'After Name');assert.equal(Object.hasOwn(draft.vehicle,'name'),false);
+});
+
+test('final guest identity requires a valid name before spot selection and retains a trimmed mononym',async()=>{
+ const h=detailHarness({legalMode:'final'});try{
+  await enterGuest(h);
+  for(const name of ['',undefined,'A'.repeat(121),'Guest\nDriver','Guest\u0085Driver','Guest\u009fDriver','Guest\u2028Driver','Guest\u2029Driver']){
+   guestFields(h).props.onChange({...finalGuestDetails(),name});h.render();
+   assert.equal(button(h,'Continue to parking time').props.disabled,true);
+   assert.equal(inlineLayout(h).props.selectionEnabled,false);
+   inlineLayout(h).props.onChoose(1);h.render();
+   assert.equal(inlineLayout(h).props.chosen,null);
+  }
+  completeGuest(h,finalGuestDetails('  Adele  '));
+  assert.equal(guestForms(h).length,0);
+  inlineLayout(h).props.onChoose(1);h.render();assert.equal(h.pay().props.disabled,false);
+  h.pay().props.onClick();
+  assert.equal(h.find(node=>node.type===h.values.PaymentModal).props.guest.name,'Adele');
+ }finally{h.stop();}
+});
+
+test('final guest checkout sends the accepted named contract with the server-selected final release',async()=>{
+ const h=paymentHarness({legalMode:'final'});try{
+  const result=validateGuestCheckout(finalGuestDetails('  Guest Driver  '),{requireTerms:false,requireName:true});
+  assert.equal(result.valid,true);
+  h.render({user:null,guest:result.guest,selectedVehicleId:'guest-checkout'});
+  setFinalPolicyAcceptance(h,true);await h.pay();
+  assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].body.guest.name,'Guest Driver');
+  assert.equal(h.requests[0].body.guest.releaseId,'2027-01-02');
+  assert.equal(h.requests[0].body.guest.acceptTerms,true);
+  assert.equal(h.authReads.length,0);
+ }finally{h.stop();}
+});
+
+test('changing a final guest name resets consent and invalidates an older in-flight agreement checkout',async()=>{
+ const pending=later(),h=paymentHarness({legalMode:'final',post:()=>pending.promise});try{
+  const guest=validateGuestCheckout(finalGuestDetails('First Driver'),{requireTerms:false,requireName:true}).guest;
+  h.render({user:null,guest,selectedVehicleId:'guest-checkout'});
+  setFinalPolicyAcceptance(h,true);const work=h.pay();await tick();
+  assert.equal(h.requests.length,1);assert.equal(h.requests[0].body.guest.name,'First Driver');
+  h.render({guest:{...guest,name:'Second Driver'}});
+  assert.equal(paymentAgreement(h).props.checked,false);
+  assert.equal(h.find(node=>node.type===h.values.Btn).props.disabled,true);
+  pending.resolve(response());await work;
+  assert.equal(h.redirects.length,0,'A checkout for the previous consumer name must not become active.');
+ }finally{h.stop();}
 });

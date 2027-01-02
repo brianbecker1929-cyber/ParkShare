@@ -3,7 +3,7 @@ import {APPLICATION_UUID,HOST_APPLICATION_REVIEW_EMAIL,OWNERSHIP_DOCUMENT_BUCKET
 import {hostListingRow} from './_host-listing.js';
 import {resolveListingTimeZone} from './_listing-time-zone.js';
 import {listingPublicationIdentity} from './_listing-publication.js';
-import {legalPolicyQaEnabled,acceptRegisteredLegal,LegalAcceptanceError} from './_legal-acceptance.js';
+import {legalPolicyEnabled,acceptRegisteredLegal,LegalAcceptanceError} from './_legal-acceptance.js';
 export class ApplicationError extends Error {constructor(status,message){super(message);this.status=status;}}
 export function propertyApplicationKey(value){
   const address=String(value?.address||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
@@ -120,7 +120,7 @@ export function createHostApplicationsHandler({db,requireUser,stripe,buildEmailP
         if(result.rejected)return res.status(400).json({error:result.error,safeToDiscard:true});
         return res.status(200).json({application:view(result)});
       }
-      if(legalPolicyQaEnabled()){
+      if(legalPolicyEnabled()){
         const acceptance=await acceptRegisteredLegal({db,user,body:input.legalAcceptance,role:'host',context:'host_application'});
         const bound=await db.rpc('bind_host_application_legal_acceptance',{p_actor_id:user.id,p_application_id:id,p_acceptance_id:acceptance.id});
         if(bound.error||bound.data!==true)throw new LegalAcceptanceError('We could not link your legal acceptance to this application. Please try again.');

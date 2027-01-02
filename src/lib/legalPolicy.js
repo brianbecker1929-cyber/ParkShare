@@ -1,6 +1,12 @@
 export const LEGAL_POLICY_PREVIEW = typeof __PARKSHARE_LEGAL_QA__ !== 'undefined' && __PARKSHARE_LEGAL_QA__ === true;
 export const LEGAL_ACCEPTANCE_QA = typeof __PARKSHARE_LEGAL_ACCEPTANCE_QA__ !== 'undefined' && __PARKSHARE_LEGAL_ACCEPTANCE_QA__ === true;
-export const LEGAL_DRAFT_VERSION = '2027-01-01-draft';
+export const LEGAL_POLICY_VERSION = typeof __PARKSHARE_LEGAL_VERSION__ !== 'undefined' ? __PARKSHARE_LEGAL_VERSION__ : '2027-01-01-draft';
+// Retained local names keep existing checkout callbacks and historical QA tests compatible.
+export const LEGAL_DRAFT_VERSION = LEGAL_POLICY_VERSION;
+export const LEGAL_POLICY_FINAL_RELEASE = typeof __PARKSHARE_LEGAL_FINAL__ !== 'undefined' && __PARKSHARE_LEGAL_FINAL__ === true;
+export const LEGAL_POLICY_PUBLISHED = typeof __PARKSHARE_LEGAL_PUBLISHED__ !== 'undefined' && __PARKSHARE_LEGAL_PUBLISHED__ === true;
+export const LEGAL_POLICY_EFFECTIVE_DATE = 'January 2, 2027';
+export const LEGAL_SUPPLIER_ADDRESS = typeof __PARKSHARE_LEGAL_SUPPLIER_ADDRESS__ !== 'undefined' ? __PARKSHARE_LEGAL_SUPPLIER_ADDRESS__ : '';
 export const LEGACY_LEGAL_ARCHIVE = '/legal/versions/legacy-2027-01-01';
 
 export function legalAgreementPath(kind) {
