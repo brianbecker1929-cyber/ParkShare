@@ -22,7 +22,7 @@ function fixture({status='draft',owner=HOST,auditFailure=false,bindFailure=false
     if(args.p_action==='submit'||args.p_action==='review')return {data:{...application,status:'submitted'}};
    }
    if(name==='claim_host_application_notifications')return {data:[]};
-   if(name==='legal_policy_acceptances_ready')return {data:true};
+   if(['legal_policy_acceptances_ready','booking_legal_copies_ready'].includes(name))return {data:true};
    if(name==='record_legal_policy_acceptance')return auditFailure?{error:{code:'synthetic_failure'}}:{data:{id:RECEIPT,subjectId:HOST,subjectKind:'registered',role:'host',context:'host_application',releaseId:LEGAL_DRAFT_RELEASE.id,bundleSha256:LEGAL_DRAFT_RELEASE.bundleSha256,acceptedAt:'2027-01-01T23:00:00+00:00'}};
    if(name==='bind_host_application_legal_acceptance')return bindFailure?{error:{code:'synthetic_failure'}}:{data:true};
    assert.fail(`Unexpected RPC ${name}`);

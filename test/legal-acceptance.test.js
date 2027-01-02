@@ -11,7 +11,7 @@ const body={acceptTerms:true,releaseId:release.id};
 function database({role='driver',receipt={},error=null,ready=true}={}){
  const calls=[];
  const db={calls,from(table){assert.equal(table,'profiles');return {select(columns){assert.equal(columns,'role');return this;},eq(column,id){assert.equal(column,'id');assert.equal(id,USER);return this;},async maybeSingle(){return {data:{role},error:null};}};},
-  async rpc(name,args){calls.push({name,args});if(name==='legal_policy_acceptances_ready')return {data:ready,error:null};
+  async rpc(name,args){calls.push({name,args});if(['legal_policy_acceptances_ready','booking_legal_copies_ready'].includes(name))return {data:ready,error:null};
    assert.equal(name,'record_legal_policy_acceptance');return {data:{id:RECEIPT,subjectId:args.p_subject_id,subjectKind:'registered',role:args.p_role,context:args.p_context,
     releaseId:args.p_release_id,bundleSha256:args.p_bundle_sha256,acceptedAt:'2027-01-01T23:00:00+00:00',...receipt},error};}};
  return db;
@@ -32,8 +32,8 @@ test('draft acceptance is off by default and explicit activation rejects every n
 test('the authenticated account and persisted role determine the stored subject; timestamps come from the database',async()=>{
  const db=database();const saved=await acceptRegisteredLegal({db,user:{id:USER,user_metadata:{role:'host',legal_agreed_at:'1999-01-01'}},body,env,release});
  assert.equal(saved.subjectId,USER);assert.equal(saved.role,'driver');assert.equal(saved.context,'driver_terms');assert.equal(saved.acceptedAt,'2027-01-01T23:00:00+00:00');
- assert.deepEqual(db.calls.map(x=>x.name),['legal_policy_acceptances_ready','record_legal_policy_acceptance']);
- assert.deepEqual(db.calls[1].args,{p_subject_id:USER,p_subject_kind:'registered',p_role:'driver',p_context:'driver_terms',p_release_id:release.id,p_bundle_sha256:release.bundleSha256,p_documents:release.documents});
+ assert.deepEqual(db.calls.map(x=>x.name),['legal_policy_acceptances_ready','booking_legal_copies_ready','record_legal_policy_acceptance']);
+ assert.deepEqual(db.calls[2].args,{p_subject_id:USER,p_subject_kind:'registered',p_role:'driver',p_context:'driver_terms',p_release_id:release.id,p_bundle_sha256:release.bundleSha256,p_documents:release.documents});
 });
 
 test('request fields cannot spoof identity, role, context, digest or an acceptance timestamp',async()=>{

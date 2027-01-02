@@ -12,7 +12,7 @@ const details={email:'guest@example.invalid',acceptTerms:true,releaseId:release.
 const request={method:'POST',headers:{host:'qa-legal.invalid',origin:'https://qa-legal.invalid'},socket:{remoteAddress:'192.0.2.1'}};
 const response=()=>({headers:{},setHeader(k,v){this.headers[k]=v;},getHeader(k){return this.headers[k];}});
 function dbFixture({badReceipt=false,ready=true}={}){
- const calls=[];return {calls,async rpc(name,args){calls.push({name,args});if(name==='legal_policy_acceptances_ready')return {data:ready};
+ const calls=[];return {calls,async rpc(name,args){calls.push({name,args});if(['legal_policy_acceptances_ready','booking_legal_copies_ready'].includes(name))return {data:ready};
   const acceptedAt='2027-01-01T23:00:00+00:00';
   return {data:{id:args.p_id,kind:'guest',isGuest:true,version:1,email:args.p_email,vehicle:args.p_vehicle,expiresAt:args.p_expires_at,
    termsVersion:args.p_release_id||'guest-checkout-2026-12-31',termsAcceptedAt:acceptedAt,
@@ -27,8 +27,8 @@ test('new QA guests must accept the exact displayed release before an identity c
 
 test('QA guest creation stores a versioned audit before issuing its private capability',async()=>{
  Object.assign(process.env,qa);const db=dbFixture(),res=response();const actor=await createGuestActor(request,res,{db,details,origin:'https://qa-legal.invalid',release});
- assert.deepEqual(db.calls.map(x=>x.name),['legal_policy_acceptances_ready','guest_create_participant_with_legal']);
- assert.equal(db.calls[1].args.p_release_id,release.id);assert.deepEqual(db.calls[1].args.p_documents,release.documents);
+ assert.deepEqual(db.calls.map(x=>x.name),['legal_policy_acceptances_ready','booking_legal_copies_ready','guest_create_participant_with_legal']);
+ assert.equal(db.calls[2].args.p_release_id,release.id);assert.deepEqual(db.calls[2].args.p_documents,release.documents);
  assert.equal(actor.legalAcceptance.subjectId,actor.id);assert.equal(actor.termsVersion,release.id);assert.ok(res.headers['Set-Cookie']);
 });
 

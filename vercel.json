@@ -299,6 +299,9 @@
     }
   ],
   "functions": {
+    "api/stripe-webhook.js": {
+      "includeFiles": "public/legal/versions/**"
+    },
     "api/host-listings.js": {
       "includeFiles": "node_modules/geo-tz/data/timezones.geojson.*"
     },

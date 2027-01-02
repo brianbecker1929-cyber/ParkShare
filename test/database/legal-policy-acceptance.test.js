@@ -8,13 +8,15 @@ import {uuid_ossp} from '@electric-sql/pglite/contrib/uuid_ossp';
 import {loadSnapshot,restoreSnapshot,applyProposals,assertLocalRehearsalUrl} from '../../scripts/qa-schema-rehearsal.mjs';
 import {createParkingTariff,quoteParking} from '../../src/lib/parkingPricing.js';
 import {createAvailabilityPreset} from '../../src/lib/listingAvailability.js';
+import {LEGAL_DRAFT_RELEASE} from '../../shared/legalRelease.js';
+import {bookingAgreementAttachment} from '../../api/_booking-legal-copy.js';
 
 const HOST='00000000-0000-4000-8000-00000000f101',DRIVER='00000000-0000-4000-8000-00000000f102';
 const LEGACY_GUEST='00000000-0000-4000-8000-00000000f103',QA_GUEST='00000000-0000-4000-8000-00000000f104';
 const APP='00000000-0000-4000-8000-00000000f105';
 const release='2027-01-01-draft',bundle='a'.repeat(64),documents=[{id:'terms',url:'/legal/versions/2027-01-01-draft/terms.html',sha256:'b'.repeat(64)}];
 const vehicle={vehicleMake:'Honda',vehicleModel:'Civic',vehicleColour:'Blue',licensePlate:'LEGAL123'};
-let db,client,bookingId,bookingBefore,legacyBefore,legacyRpcBefore;
+let db,client,bookingId,bookingBefore,legacyBefore,legacyRpcBefore,listingId;
 const migration=name=>readFile(new URL('../../supabase/migrations/'+name,import.meta.url),'utf8');
 const first=async(sql,args=[])=>(await db.query(sql,args)).rows[0];
 async function denied(fn,code){await db.exec('savepoint rejected');try{await assert.rejects(fn,error=>!code||error.code===code);}finally{await db.exec('rollback to savepoint rejected;release savepoint rejected');}}
@@ -32,7 +34,7 @@ before(async()=>{
  for(const name of ['20261019182335_multiple_refund_ledger_005188.sql','20261020205407_extension_settlement_005116_005260.sql','20261021210715_initial_booking_refund_history.sql','20261101195507_qa_listing_pause_005445.sql','20261111033631_cancellation_reason_fee_policy.sql'])await db.exec(await migration(name));
  for(const [id,role] of [[HOST,'host'],[DRIVER,'driver']])await db.query("insert into auth.users(id,email,raw_user_meta_data)values($1,$2,jsonb_build_object('name','Synthetic legal rehearsal','role',$3::text))",[id,id+'@example.invalid',role]);
  const zone='America/Toronto';
- const listing=(await first("insert into public.listings(host_id,title,address,price,spaces,lat,lng,time_zone,availability,spots)values($1,'Synthetic legal driveway','123 Synthetic Street, Toronto ON M5V 2T6',3,2,43.65,-79.38,$2,$3::jsonb,'[{\"forRent\":true},{\"forRent\":true}]') returning id",[HOST,zone,JSON.stringify(createAvailabilityPreset('anytime',zone))])).id;
+ const listing=listingId=(await first("insert into public.listings(host_id,title,address,price,spaces,lat,lng,time_zone,availability,spots)values($1,'Synthetic legal driveway','123 Synthetic Street, Toronto ON M5V 2T6',3,2,43.65,-79.38,$2,$3::jsonb,'[{\"forRent\":true},{\"forRent\":true}]') returning id",[HOST,zone,JSON.stringify(createAvailabilityPreset('anytime',zone))])).id;
  for(const name of ['20261122163447_host_listing_applications_staff_approval.sql','20261122164153_host_application_service_identity_access.sql'])await db.exec('begin;'+await migration(name)+'commit;');
  await db.exec(await migration('20261223153658_multi_rate_listing_and_booking_snapshots.sql'));
  const tariff=createParkingTariff({hourly:3,daily:15,weekly:75,monthly:250});await db.query('update public.listings set pricing_tariff=$1::jsonb where id=$2',[JSON.stringify(tariff),listing]);
@@ -49,6 +51,7 @@ before(async()=>{
  legacyBefore=(await legacyGuest()).data;
  legacyRpcBefore=(await first("select pg_get_functiondef('public.guest_create_participant(uuid,text,jsonb,text,text,timestamptz)'::regprocedure) definition")).definition;
  await db.exec(await migration('20270101235000_qa_legal_policy_acceptance.sql'));
+ await db.exec(await migration('20270102003000_qa_booking_legal_copies.sql'));
 });
 beforeEach(()=>db.exec('begin'));afterEach(()=>db.exec('rollback'));after(()=>db?.close());
 
@@ -107,3 +110,82 @@ test('audit tables and mutation RPCs are inaccessible to browser roles; schema r
  assert.equal((await first("select has_table_privilege('service_role','parkshare_private.legal_policy_acceptances','UPDATE,DELETE') permitted")).permitted,false);
  await db.exec('alter table parkshare_private.legal_policy_acceptances disable trigger preserve_legal_policy_acceptances');assert.equal((await first('select public.legal_policy_acceptances_ready() ready')).ready,false);
 });
+
+async function settleWithLegal({subject=DRIVER,receipt,metadataPatch={},withLegal=true}={}){
+ const tariff=createParkingTariff({hourly:3,daily:15,weekly:75,monthly:250});
+ const start=new Date(Date.now()+7*86400_000);start.setUTCHours(14,0,0,0);
+ const quote=quoteParking({tariff,startsAt:start,endsAt:new Date(start.getTime()+2*3600_000),timeZone:'America/Toronto'});
+ const hold=(await first("select public.reserve_priced_booking_hold($1,$2,'A',$3,$4,now()+interval '30 minutes',$5::jsonb) id",[listingId,subject,quote.startsAt,quote.endsAt,JSON.stringify(quote)])).id;
+ const metadata={hold_id:hold,listing_id:String(listingId),renter_id:subject,host_id:HOST,connected_account_id:'acct_synthetic',hours:'2',subtotal_cents:String(quote.subtotalCents),service_fee_cents:String(quote.serviceFeeCents),total_cents:String(quote.totalCents),spot_label:'A',cancellation_policy_version:'scheduled-full-refund-1h-v1',
+  ...(withLegal?{legal_acceptance_id:receipt.id,legal_release_id:receipt.releaseId,legal_bundle_sha256:receipt.bundleSha256,legal_accepted_at:receipt.acceptedAt}:{}),...metadataPatch};
+ await db.query("update public.booking_holds set stripe_checkout_session_id='cs_test_legal_copy',expected_total_cents=$2,expected_connected_account_id='acct_synthetic',checkout_metadata=$3::jsonb where id=$1",[hold,quote.totalCents,JSON.stringify(metadata)]);
+ const row={listing_id:listingId,renter_id:subject,hours:2,total:quote.totalCents/100,subtotal:quote.subtotalCents/100,service_fee:quote.serviceFeeCents/100,
+  stripe_checkout_session_id:'cs_test_legal_copy',stripe_payment_intent_id:'pi_copy',stripe_charge_id:'ch_copy',stripe_connected_account_id:'acct_synthetic',spot_label:'A',paid_at:quote.startsAt,property_time_zone:'America/Toronto',pricing_quote:quote};
+ return (await first('select public.settle_initial_booking_checkout($1,$2::jsonb,false) data',[hold,JSON.stringify(row)])).data.booking;
+}
+
+test('settlement binds registered acceptance before deleting the hold and freezes the original booking and contacts',async()=>{
+ const receipt=await record();const booking=await settleWithLegal({receipt});
+ assert.equal((await first("select count(*)::int count from public.booking_holds where stripe_checkout_session_id='cs_test_legal_copy'")).count,0);
+ const read=async()=>(await first('select public.read_booking_legal_copy($1,$2) data',[booking.id,DRIVER])).data;
+ const copy=await read();assert.equal(copy.acceptanceId,receipt.id);assert.equal(copy.releaseId,release);assert.deepEqual(copy.documents,documents);
+ assert.equal(copy.snapshot.booking.hours,2);assert.equal(copy.snapshot.listing.address,'123 Synthetic Street, Toronto ON M5V 2T6');
+ assert.equal(copy.snapshot.supplier.phone,'416-670-0559');
+ await db.query("update public.profiles set name='Changed later' where id=$1",[DRIVER]);
+ await db.query("update public.listings set address='456 Changed Street, Toronto ON M5V 2T6' where id=$1",[listingId]);
+ assert.deepEqual(await read(),copy);
+ assert.equal((await first('select public.read_booking_legal_copy($1,$2) data',[booking.id,HOST])).data,null);
+ await denied(()=>db.query("update parkshare_private.booking_legal_copies set snapshot='{}'::jsonb where booking_id=$1",[booking.id]),'55000');
+});
+
+test('guest settlement binds its private principal without creating an account or exposing the copy to browser roles',async()=>{
+ const guest=(await qaGuest()).data;const booking=await settleWithLegal({subject:QA_GUEST,receipt:guest.legalAcceptance});
+ const copy=(await first('select public.read_booking_legal_copy($1,$2) data',[booking.id,QA_GUEST])).data;
+ assert.equal(copy.subjectId,QA_GUEST);assert.equal(copy.snapshot.driver.email,'qa-guest@example.invalid');assert.equal(copy.snapshot.driver.name,'Guest Driver');
+ assert.equal((await first('select count(*)::int count from auth.users where id=$1',[QA_GUEST])).count,0);
+ for(const role of ['anon','authenticated']){
+  assert.equal((await first("select has_table_privilege($1,'parkshare_private.booking_legal_copies','SELECT,INSERT,UPDATE,DELETE') permitted",[role])).permitted,false);
+  assert.equal((await first("select has_function_privilege($1,'public.read_booking_legal_copy(bigint,uuid)','EXECUTE') permitted",[role])).permitted,false);
+ }
+ assert.equal((await first('select public.booking_legal_copies_ready() ready')).ready,true);
+ await db.exec('alter table public.bookings disable trigger capture_booking_legal_copy');
+ assert.equal((await first('select public.booking_legal_copies_ready() ready')).ready,false);
+});
+
+test('legacy settlement remains unchanged and a forged or incomplete legal receipt cannot become a retained agreement',async()=>{
+ const booking=await settleWithLegal({withLegal:false});
+ assert.equal((await first('select public.read_booking_legal_copy($1,$2) data',[booking.id,DRIVER])).data,null);
+ assert.equal((await first('select count(*)::int count from parkshare_private.booking_legal_copies')).count,0);
+});
+
+test('the actual database receipt resolves the byte-pinned five-policy archive into a printable agreement copy',async()=>{
+ const receipt=await record(DRIVER,'driver','driver_checkout',LEGAL_DRAFT_RELEASE.bundleSha256,LEGAL_DRAFT_RELEASE.documents);
+ const booking=await settleWithLegal({receipt});
+ const copy=(await first('select public.read_booking_legal_copy($1,$2) data',[booking.id,DRIVER])).data;
+ const result=await bookingAgreementAttachment(copy,{origin:'https://legal-db-qa.invalid'});
+ const text=Buffer.from(result.attachment.content,'base64').toString('utf8');
+ assert.match(text,/Synthetic legal driveway/);assert.match(text,/6\.90 CAD/);assert.match(text,/Terms of Service/);assert.match(text,/Privacy Policy/);
+ assert.match(text,/legal-db-qa\.invalid\/legal\/versions\/2027-01-01-draft\/terms\.html/);
+});
+
+test('a legacy direct insert with a matching hold but SQL-null metadata does not require new legal terms',async()=>{
+ const start=new Date(Date.now()+8*86400_000);start.setUTCHours(14,0,0,0);const end=new Date(start.getTime()+3600_000);
+ const hold=(await first("select public.create_booking_hold($1,$2,'A',$3,$4,now()+interval '30 minutes') id",[listingId,DRIVER,start,end])).id;
+ await db.query("update public.booking_holds set stripe_checkout_session_id='cs_null_legacy',checkout_metadata=null where id=$1",[hold]);
+ const row=await first("insert into public.bookings(listing_id,renter_id,hours,total,subtotal,service_fee,status,paid_at,stripe_checkout_session_id,spot_label,property_time_zone)values($1,$2,1,3.45,3,0.45,'confirmed',$3,'cs_null_legacy','A','America/Toronto') returning id",[listingId,DRIVER,start]);
+ assert.equal((await first('select public.read_booking_legal_copy($1,$2) data',[row.id,DRIVER])).data,null);
+});
+
+test('another registered user’s otherwise valid Driver receipt cannot bind to this reservation',async()=>{
+ const receipt=await record(HOST,'driver','driver_checkout');
+ await denied(()=>settleWithLegal({receipt}),'22023');
+ assert.equal((await first('select count(*)::int count from parkshare_private.booking_legal_copies')).count,0);
+});
+
+for(const patch of [{legal_release_id:'different-version'},{legal_bundle_sha256:'0'.repeat(64)},
+ {legal_accepted_at:'1999-01-01T00:00:00Z'},{legal_acceptance_id:null}]){
+ test('settlement rejects mismatched agreement metadata '+Object.keys(patch)[0],async()=>{
+  const receipt=await record();await denied(()=>settleWithLegal({receipt,metadataPatch:patch}),'22023');
+  assert.equal((await first('select count(*)::int count from parkshare_private.booking_legal_copies')).count,0);
+ });
+}

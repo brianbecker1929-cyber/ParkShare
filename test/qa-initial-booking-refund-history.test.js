@@ -58,7 +58,7 @@ function harness({guest=false,missingGuest=false,conflict=true,refundStatus='suc
  readCheckoutDb:f=>f(),hostAccountForListing:async()=>({hostId:'host',connectedAccountId:'acct_owner'}),
  validatedIntent:async(s,a,e,h,total,fee)=>verifyPaidCheckout({session:s,eventAccount:a,expectedSessionId:'cs_initial',expectedConnectedAccountId:e,actualHostAccountId:h,expectedTotalCents:total,expectedApplicationFeeCents:fee,paymentIntent:intent()}),
  settleInitialBooking,finishRejectedInitialBooking,reconcilePaymentRefund,
- sendBookingConfirmationEmail:async()=>calls.push(['confirmation']),
+ sendBookingConfirmationEmail:async()=>calls.push(['confirmation']),readBookingLegalCopy:async()=>null,
  refundInvalidRegisteredCheckout:async()=>calls.push(['integrity_refund']),
  confirmExtension:()=>assert.fail('Initial checkout cannot become extension'),rejectExtensionPayment:()=>assert.fail('Initial checkout cannot become extension'),
  process:{env:{STRIPE_WEBHOOK_SECRET:'whsec_synthetic'}},console:{error(){},warn(){}}};

@@ -47,7 +47,7 @@ function fixture({enabled=true,paused=false,ready=true,authValid=true,actorFailu
     calls.push(name);
     if(name==='excluded_public_listing_ids')return inventoryError?{error:{code:'synthetic_failure'}}:{data:excluded?[{listing_id:7}]:[],error:null};
     if(name==='scheduled_cancellation_policy_version')return {data:bookingCancellation.LONG_STAY_CANCELLATION_POLICY,error:null};
-    if(name==='legal_policy_acceptances_ready')return {data:legalReady,error:null};
+    if(['legal_policy_acceptances_ready','booking_legal_copies_ready'].includes(name))return {data:legalReady,error:null};
     if(name==='record_legal_policy_acceptance')return legalSaveFailure?{error:{code:'synthetic_failure'}}:{data:legalReceipt,error:null};
     assert.equal(name,'reserve_priced_booking_hold');holds.push(args);
     return holdFailure?{error:holdFailure}:{data:'00000000-0000-4000-8000-00000000b204',error:null};

@@ -30,8 +30,12 @@ function actionDestination(label) {
   if (/^(explore )?trust & safety$/.test(text)) return '/trust-and-safety';
   if (/^(help|help & faq|view all help & faq)$/.test(text)) return '/help';
   if (/^(contact us|contact|contact myparkshare|contact support)$/.test(text)) return '/contact';
-  if (/^(about|about myparkshare)$/.test(text)) return '/about';
-  if (/^(legal & t\/c|terms of service|terms and conditions)$/.test(text)) return '/terms';
+  if (/^(about|about us|about myparkshare)$/.test(text)) return '/about';
+  if (/^discover(?:\s*[▴▾])?$/.test(text)) return '/discover';
+  if (/^(legal & t\/c|terms of service|terms and conditions|terms & conditions)$/.test(text)) return '/terms';
+  if (/^(payment processing(?: agreement)?|payments(?: and| &)? host payouts?|payments and host payout policy)$/.test(text)) return '/payments';
+  if (/^(cancellations? (?:and|&) refunds?|cancellation and refund policy)$/.test(text)) return '/cancellations';
+  if (/^(safety (?:and|&) liability|safety,? insurance and liability|parking safety, insurance and liability policy|liability disclaimer)$/.test(text)) return '/liability';
   if (text === 'privacy policy') return '/privacy';
   return null;
 }
@@ -75,12 +79,16 @@ export async function createPublicRenderer() {
     const overview = `<footer data-public-overview=""><p>MyParkShare is operated by ESKA Technologies Inc. and connects Drivers with private parking Hosts in Canada. Availability depends on the listings offered by Hosts.</p>${navigation}<noscript><p>Enable JavaScript for live maps, booking, account features and forms. For support, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p></noscript></footer>`;
     return {
       questions,
-      render(route) {
+      render(route, {readOnlyNavigation = false} = {}) {
         if (route.private) return {html: '', jsonLd: ''};
         const components = {landing: 'LandingPage', host: 'HostPage', 'host-calculator': 'HostCalculatorPage', driver: 'DriverPage', about: 'AboutPage', trust: 'TrustPage', help: 'HelpPage', contact: 'ContactPage', legal: 'LegalPage'};
         const Component = route.path === '/' ? pages.App : route.screen === 'app' ? pages[route.tab === 'Browse' ? 'BrowseView' : 'DiscoverView'] : pages[components[route.screen]];
         if (!Component) throw new Error('Missing public page renderer: ' + route.path);
         const props = {user: null, tab: route.tab || 'Browse', section: route.anchor || 'terms', mode: route.tab === 'Restaurants' ? 'restaurants' : route.tab === 'Events & Festivals' ? 'events' : null};
+        // A standalone staged snapshot needs the same conditional public
+        // navigation as the interactive page. These callbacks never execute
+        // during rendering; readOnlyMarkup turns their buttons into links.
+        if(readOnlyNavigation)for(const key of ['onLogoClick','onTabChange','onHostClick','onDriverClick','onAboutClick','onTrustClick','onHelpClick','onContactClick','onLegalClick','onShowAuth'])props[key]=()=>{};
         const oldFetch = globalThis.fetch;
         let html;
         try { globalThis.fetch = () => {throw new Error('Network access is unavailable during public rendering');}; html = (route.path === '/' ? renderToString : renderToStaticMarkup)(React.createElement(Component, props)); }

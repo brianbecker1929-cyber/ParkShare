@@ -28,11 +28,12 @@ test('guest confirmation delivers its recoverable management link only to its ow
   }};}};
   const image=async()=>Buffer.from('synthetic-image');
   const deps={supabaseAdmin:db,getSessionWindow,formatBookingEmailTimes,deriveEmailSpotStates,
+    readBookingLegalCopy:async()=>null,bookingAgreementAttachment:()=>assert.fail('Legacy mail has no new agreement attachment'),
     renderParkingSpotImage:image,renderHostLogoPng:image,renderDriverPortraitPng:image,renderHostPortraitPng:image,
     resolveBookingRecipient:async(actual,id)=>{assert.equal(actual,db);assert.equal(id,ID);return guest;},
     guestBookingEmailLinks,confirmationEmailHtml,hostBookingNotificationHtml,
     sendDriverBookingConfirmation:async(actual,b,payload)=>{assert.equal(actual,db);assert.equal(b.id,42);driverCalls.push(payload);deliveries.push({audience:'driver',...payload});},
-    sendEmail:async payload=>{deliveries.push({audience:'host',...payload});},SUPPORT_EMAIL:'support@example.invalid',console:{error(){}}};
+    sendEmail:async payload=>{deliveries.push({audience:'host',...payload});},SUPPORT_EMAIL:'support@example.invalid',SUPPORT_PHONE:'416-670-0559',console:{error(){}}};
   const send=new Function(...Object.keys(deps),functionSource+';return sendBookingConfirmationEmail;')(...Object.values(deps));
   await send(booking);
   assert.equal(deliveries.length,2);assert.equal(driverCalls.length,1);

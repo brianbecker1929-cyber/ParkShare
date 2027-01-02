@@ -6,7 +6,7 @@ import {resolveBookingRecipient} from './_guest-booking.js';
 import {guestBookingEmailLinks} from './_guest-email.js';
 import {guestQaWebhookSecret} from './_guest-qa-webhook-secret.js';
 import {sendExtensionReceipt} from "./_extension-confirmation.js";
-import { SUPPORT_EMAIL } from "../src/lib/supportContact.js";
+import { SUPPORT_EMAIL,SUPPORT_PHONE } from "../src/lib/supportContact.js";
 import {quoteParking} from '../src/lib/parkingPricing.js';
 import { stripe, supabaseAdmin, getSessionWindow } from "./_lib.js";
 import { disputeReconciliation } from "./_refund-rules.js";
@@ -26,6 +26,7 @@ import { reportPaymentAlert } from "./_payment-alerts.js";
 
 import {normaliseVehicleType} from "../src/lib/vehicleTypes.js";
 import {sendDriverBookingConfirmation} from "./_booking-confirmation-delivery.js";
+import {readBookingLegalCopy,bookingAgreementAttachment} from './_booking-legal-copy.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -336,8 +337,12 @@ async function sendExtensionConfirmedEmail(bookingId, addedHours, totalCents) {
   return sendExtensionReceipt(bookingId, addedHours, totalCents);
 }
 
-async function sendBookingConfirmationEmail(booking) {
-  const { data: listing } = await supabaseAdmin
+async function sendBookingConfirmationEmail(booking,{driverOnly=false}={}) {
+  const legalCopy=await readBookingLegalCopy(supabaseAdmin,booking);
+  // A later extension, profile edit or contact change cannot rewrite the
+  // original agreement delivered with an initial confirmation or its retry.
+  if(legalCopy)booking=legalCopy.snapshot.booking;
+  let { data: listing } = await supabaseAdmin
     .from("listings")
     .select("title, address, spaces, spots, host_id")
     .eq("id", booking.listing_id)
@@ -348,6 +353,10 @@ async function sendBookingConfirmationEmail(booking) {
     .eq("id", booking.renter_id)
     .single();
   if (!renter) renter = await resolveBookingRecipient(supabaseAdmin,booking.renter_id);
+  if(legalCopy){
+    listing={...listing,...legalCopy.snapshot.listing};
+    renter={...renter,...legalCopy.snapshot.driver};
+  }
   let hostEmail = null;
   let hostName = "your host";
   if (listing?.host_id) {
@@ -355,6 +364,7 @@ async function sendBookingConfirmationEmail(booking) {
     hostName = host?.name || hostName;
     hostEmail = host?.email || null;
   }
+  if(legalCopy)hostName=legalCopy.snapshot.host.name;
 
   const { start, end, isAdvance } = getSessionWindow(booking);
   const formattedTimes = formatBookingEmailTimes(start, end, new Date(), booking.property_time_zone || "UTC");
@@ -403,6 +413,8 @@ async function sendBookingConfirmationEmail(booking) {
   }
   let driverPortraitCid;
   const driverAttachments = [...bookingAttachments];
+  const agreement=legalCopy?await bookingAgreementAttachment(legalCopy):null;
+  if(agreement)driverAttachments.push(agreement.attachment);
   if (renter?.email) {
     try {
       const portrait = await renderDriverPortraitPng();
@@ -447,11 +459,15 @@ async function sendBookingConfirmationEmail(booking) {
       manageReservationUrl: `https://www.myparkshare.ca/?view_booking=${booking.id}`,
       ...(renter?.isGuest ? guestBookingEmailLinks(renter) : {}),
       supportEmail: process.env.SUPPORT_EMAIL || SUPPORT_EMAIL,
-      supportPhone: process.env.SUPPORT_PHONE || "(555) 123-4567",
+      supportPhone: process.env.SUPPORT_PHONE || SUPPORT_PHONE,
+      agreementCopyHtml:agreement?.html,
     }),
     attachments: driverAttachments,
+  },{
+    requireCurrentReservation:driverOnly,
+    notAfter:legalCopy?.snapshot.endsAt,
   }));
-  if (hostEmail && hostEmail.toLowerCase() !== renter?.email?.toLowerCase()) {
+  if (!driverOnly && hostEmail && hostEmail.toLowerCase() !== renter?.email?.toLowerCase()) {
     // The Host receives the shared brand logo and their separate William
     // portrait. The Renter never receives Host-only artwork.
     let hostPortraitCid;
@@ -510,7 +526,7 @@ async function processPaidCheckout(session, connectedAccountId, event) {
   // Stripe can retry an already handled webhook after its short-lived hold
   // has been deleted. This check MUST precede the missing-hold rejection.
   const { data: existingBooking, error: bookedError } = await readCheckoutDb(
-    () => supabaseAdmin.from("bookings").select("id,application_state,checkout_rejection_reason,total,stripe_checkout_session_id,stripe_payment_intent_id,stripe_charge_id,stripe_connected_account_id")
+    () => supabaseAdmin.from("bookings").select("id,renter_id,status,application_state,checkout_rejection_reason,total,stripe_checkout_session_id,stripe_payment_intent_id,stripe_charge_id,stripe_connected_account_id,confirmation_email_sent_at,cancellation_requested_at,cancelled_at,refund_status,refund_total_amount,refund_pending_amount")
       .eq("stripe_checkout_session_id", session.id).maybeSingle(),
     "booking_idempotency_lookup"
   );
@@ -520,6 +536,20 @@ async function processPaidCheckout(session, connectedAccountId, event) {
       await finishRejectedInitialBooking({event,booking:existingBooking,stripe,db:supabaseAdmin,reconcile:reconcilePaymentRefund});
       await reportPaymentAlert('paid_checkout_rejected', {eventId: event.id, sessionId: session.id,
         connectedAccountId, bookingId: Number(existingBooking.id), livemode: event.livemode});
+    }else if(existingBooking.application_state==='applied' && existingBooking.status==='confirmed' && !existingBooking.confirmation_email_sent_at
+      &&!existingBooking.cancellation_requested_at&&!existingBooking.cancelled_at&&!existingBooking.refund_status
+      &&!(Number(existingBooking.refund_total_amount)>0)&&!(Number(existingBooking.refund_pending_amount)>0)
+      &&existingBooking.stripe_connected_account_id===connectedAccountId
+      &&existingBooking.stripe_checkout_session_id===session.id&&session.mode==='payment'&&session.currency==='cad'
+      &&Number.isSafeInteger(session.amount_total)&&session.amount_total===Math.round(Number(existingBooking.total)*100)
+      &&(typeof session.payment_intent==='string'?session.payment_intent:session.payment_intent?.id)===existingBooking.stripe_payment_intent_id){
+      // Retry only newly versioned confirmations. The durable original copy
+      // remains authoritative after its hold has gone; no financial action is
+      // replayed and the existing sender retains its provider acceptance gate.
+      const copy=await readBookingLegalCopy(supabaseAdmin,existingBooking);
+      if(copy&&Date.parse(copy.snapshot.endsAt)>Date.now())await sendBookingConfirmationEmail(existingBooking,{driverOnly:true}).catch(error=>{
+        console.error('Booking agreement confirmation retry failed:',error);
+      });
     }
     return;
   }

@@ -64,6 +64,8 @@ export function validateLegalReceipt(receipt,{subjectId,subjectKind='registered'
 export async function ensureLegalPolicyReady(db) {
   const result=await db.rpc('legal_policy_acceptances_ready');
   if(result.error||result.data!==true)throw new LegalAcceptanceError('The draft legal acceptance service is not ready. Please try again.');
+  const copies=await db.rpc('booking_legal_copies_ready');
+  if(copies.error||copies.data!==true)throw new LegalAcceptanceError('The draft booking agreement copy service is not ready. Please try again.');
 }
 
 // role/context are trusted server arguments, never request-body authority.

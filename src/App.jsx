@@ -92,7 +92,7 @@ import { MAX_GUEST_VEHICLES, getBookableVehicles, getDriverProfileCompletion, no
 import { VEHICLE_COLOURS, VEHICLE_MAKES, VEHICLE_MODELS } from "./lib/vehicleOptions";
 import { formatVehicleVisualSummary, getVehicleAssetPath, getVehicleBodyType, getVehicleColourName, hasDedicatedVehicleColourAsset } from "./lib/vehicleVisuals";
 import { hasDrivewayVehicle } from "./lib/drivewayCar";
-import { SUPPORT_EMAIL } from "./lib/supportContact";
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_URI } from "./lib/supportContact";
 import { premiumVehicleUrl } from "./lib/premiumVehicle";
 import { getRouteForState, getRouteFromPath, updateRouteMetadata } from "./lib/routes";
 import { AVAILABILITY_DAYS, createAvailabilityPreset, formatAvailabilitySummary, hasAnyAvailability, normalizeAvailability } from "./lib/listingAvailability";
@@ -8374,8 +8374,16 @@ function HomeFooter({ onLegalClick, onContactClick, onTrustClick, onAboutClick, 
 
         <div className="ps-footer-v2-column">
           <strong>Legal</strong>
-          <button onClick={() => onLegalClick?.("terms")}>Terms &amp; Conditions</button>
-          <button onClick={() => onLegalClick?.("privacy")}>Privacy Policy</button>
+          {LEGAL_POLICY_PREVIEW ? <>
+            <button onClick={() => onLegalClick?.("terms")}>Terms of Service</button>
+            <button onClick={() => onLegalClick?.("payments")}>Payments &amp; Host Payouts</button>
+            <button onClick={() => onLegalClick?.("cancellations")}>Cancellations &amp; Refunds</button>
+            <button onClick={() => onLegalClick?.("liability")}>Safety &amp; Liability</button>
+            <button onClick={() => onLegalClick?.("privacy")}>Privacy Policy</button>
+          </> : <>
+            <button onClick={() => onLegalClick?.("terms")}>Terms &amp; Conditions</button>
+            <button onClick={() => onLegalClick?.("privacy")}>Privacy Policy</button>
+          </>}
         </div>
       </div>
       <div className="ps-footer-v2-bottom">
@@ -9671,7 +9679,12 @@ function TrustPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut,
           <h2>Good parking starts with good information.</h2>
           <p>Know the space. Know the expectations. Respect the reservation.</p>
           <div className="ps-trust-v2-closing-actions"><button className="ps-trust-v2-primary" onClick={onDriverClick}>Find Parking</button><button className="ps-trust-v2-closing-dark" onClick={onHostClick}>Become a Host</button></div>
-          <button className="ps-trust-v2-legal-link" onClick={onLegalClick}>Review MyParkShare Legal &amp; T/C →</button>
+          {LEGAL_POLICY_PREVIEW && <p>MyParkShare does not provide insurance or a damage guarantee. Review the proposed parking policies and check your own coverage before hosting or parking.</p>}
+          <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("terms")}>{LEGAL_POLICY_PREVIEW ? "Review proposed MyParkShare policies →" : "Review MyParkShare Legal & T/C →"}</button>
+          {LEGAL_POLICY_PREVIEW && <div style={{display:"flex",justifyContent:"center",flexWrap:"wrap",gap:"4px 20px"}}>
+            <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("cancellations")}>Cancellations and refunds →</button>
+            <button className="ps-trust-v2-legal-link" onClick={() => onLegalClick?.("liability")}>Safety and insurance →</button>
+          </div>}
         </section>
       </div>
 
@@ -10680,19 +10693,20 @@ const HELP_DATA = [
         { q: "What should I check before booking?", a: "Review the location, photographs, available times, price, vehicle restrictions and any instructions provided by the Host. Make sure the parking space is suitable for your vehicle before confirming your reservation." },
         { q: "How do I know where to park?", a: "Your reservation and listing information should provide the details you need to identify the correct parking space. Always review the Host's parking instructions before arriving." },
         { q: "Can I book parking in advance?", a: "Where availability allows, MyParkShare lets you reserve parking ahead of your arrival so you can plan your trip knowing where you're going to park." },
+        ...(LEGAL_POLICY_PREVIEW ? [{ q: "How do hourly, daily, weekly and monthly prices work?", a: "Hosts choose which rates to offer. Daily pricing caps 24 elapsed hours, weekly pricing caps 168 elapsed hours, and monthly pricing runs to the corresponding local date and time in the next month, using that month's last day if needed. Your confirmed arrival and departure determine when you may park. A price cap does not grant extra time or automatic renewal." }] : []),
         { q: "What if there are no spaces near my destination?", a: "Try adjusting your search area, dates or times. MyParkShare availability will continue to grow as more Hosts join the community." },
       ]},
       { sub: "Managing Your Reservation", items: [
-        { q: "Where can I find my reservation?", a: "Your MyParkShare account provides access to your booking information and relevant reservation details." },
-        { q: "How do I contact a Host?", a: "Open the relevant listing or reservation and use the available messaging option to contact the Host. You can return to the conversation through the Messages area of your MyParkShare account." },
+        { q: "Where can I find my reservation?", a: LEGAL_POLICY_PREVIEW ? "Registered Drivers can find reservations in their MyParkShare account. Guest Drivers use the private booking-management link emailed with their confirmation. Keep that link confidential and contact support if you lose it." : "Your MyParkShare account provides access to your booking information and relevant reservation details." },
+        { q: "How do I contact a Host?", a: LEGAL_POLICY_PREVIEW ? "Registered Drivers can use the available messaging option on a listing or reservation and return through Messages. Guest checkout does not include account messaging; guests can contact MyParkShare Support with their reservation reference." : "Open the relevant listing or reservation and use the available messaging option to contact the Host. You can return to the conversation through the Messages area of your MyParkShare account." },
         { q: "Can I change my reservation?", a: "Available modification options depend on the reservation and MyParkShare's applicable booking policies. Check your reservation details for the options currently available." },
-        { q: "Can I extend my parking time?", a: "If additional time is available for the space, MyParkShare may provide an option to extend your reservation. Always extend your booking before your existing reservation ends." },
+        { q: "Can I extend my parking time?", a: LEGAL_POLICY_PREVIEW ? "Request additional time through your account or private guest booking page before your reservation ends. Extra time needs an availability check, any required payment and confirmation of the new departure, even when a price cap makes the extension free. The original accepted cancellation rule stays with the reservation." : "If additional time is available for the space, MyParkShare may provide an option to extend your reservation. Always extend your booking before your existing reservation ends." },
         { q: "What happens if I'm late?", a: "Your reservation only covers the confirmed booking period. If you expect to remain longer, check whether additional time is available and extend your reservation when possible." },
         { q: "What if I can't find the parking space?", a: "Review the listing photographs, address and Host instructions first. If you still cannot identify the correct space, use the available MyParkShare communication or support options rather than parking somewhere you're unsure about." },
       ]},
       { sub: "Cancellations", items: [
         { q: "Can I cancel a reservation?", a: "For new scheduled stays of seven days (168 hours) or longer, cancel at least 24 hours before arrival for a full refund including the service fee. Shorter scheduled stays need one hour of notice. Existing bookings keep their accepted terms. Later cancellations and Book Now reservations need MyParkShare support review. Check the terms shown at checkout and in your reservation." },
-        { q: "What if the parking space isn't available when I arrive?", a: "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
+        { q: "What if the parking space isn't available when I arrive?", a: LEGAL_POLICY_PREVIEW ? "Do not park in another space without authorization or enter an unsafe area. Contact support promptly with your reservation reference and safely collected details. Under the proposed policy, a verified loss of all usable parking entitles you to a full refund of the affected payment and service fee; a partial loss entitles you to an appropriate partial refund, with applicable tax adjustments. Reporting a problem alone does not cancel a booking or establish fault." : "Do not park somewhere else on the property unless you're clearly authorized to do so. Document the issue where appropriate and use MyParkShare's available support options so the situation can be reviewed." },
       ]},
     ],
   },
@@ -10714,8 +10728,8 @@ const HELP_DATA = [
       ]},
       { sub: "Host Earnings & Payouts", items: [
         { q: "How do Hosts earn money?", a: "When Drivers book eligible parking spaces through MyParkShare, Hosts can earn income from those reservations according to MyParkShare's applicable pricing, fee and payout terms." },
-        { q: "When do I get paid?", a: "Payout timing depends on MyParkShare's current payment and payout process. Your account and applicable MyParkShare payment information should provide the most current details." },
-        { q: "Does MyParkShare charge Hosts a fee?", a: "Any applicable MyParkShare fees should be clearly disclosed before they apply. Review MyParkShare's current pricing and Host terms for details." },
+        { q: "When do I get paid?", a: LEGAL_POLICY_PREVIEW ? "Stripe fund availability and bank payouts depend on account verification, balances, payout schedules, reserves and bank processing. There is no fixed payout-date promise or promise that funds are held until parking ends. Review Payments and Host Payouts for the full explanation." : "Payout timing depends on MyParkShare's current payment and payout process. Your account and applicable MyParkShare payment information should provide the most current details." },
+        { q: "Does MyParkShare charge Hosts a fee?", a: LEGAL_POLICY_PREVIEW ? "The MyParkShare service fee is currently 15% of the parking subtotal and is added to the Driver's total. Stripe processing and applicable account fees are separate adjustments to Host proceeds. Review Payments and Host Payouts for the complete fee and refund allocation." : "Any applicable MyParkShare fees should be clearly disclosed before they apply. Review MyParkShare's current pricing and Host terms for details." },
         { q: "Are MyParkShare earnings taxable?", a: "Income earned through sharing a parking space may have tax implications. Hosts are responsible for understanding and complying with their own tax obligations. Consider consulting a qualified tax professional if you're unsure how the rules apply to you." },
       ]},
     ],
@@ -10729,7 +10743,7 @@ const HELP_DATA = [
         { q: "Will I receive a booking confirmation?", a: "After a successful reservation, Drivers should receive confirmation containing relevant booking information. Always verify that your reservation has been successfully confirmed before relying on the parking space." },
       ]},
       { sub: "Your Account", items: [
-        { q: "Do I need a MyParkShare account?", a: "Certain MyParkShare features, including making reservations and managing listings, may require an account." },
+        { q: "Do I need a MyParkShare account?", a: LEGAL_POLICY_PREVIEW ? "You can browse parking and, where guest checkout is available, book using your email and vehicle details without creating an account or password. Your private confirmation link manages that guest reservation. Hosting and account-only features such as messaging and reviews require an account." : "Certain MyParkShare features, including making reservations and managing listings, may require an account." },
         { q: "What if I forget my password?", a: "Use the password recovery option on the sign-in screen and follow the instructions provided." },
         { q: "How do I update my information?", a: "Account information can be managed through the options available within your MyParkShare account." },
       ]},
@@ -10743,6 +10757,7 @@ const HELP_DATA = [
         { q: "What information should Hosts provide?", a: "Hosts should provide accurate photographs, parking instructions, availability, restrictions and other information Drivers reasonably need to understand the space they're booking." },
         { q: "What are Drivers responsible for?", a: "Drivers should park only in their reserved space, follow applicable instructions, respect the property and leave within their confirmed reservation period." },
         { q: "What should I do if something goes wrong?", a: "Use MyParkShare's available support options and provide the relevant reservation information along with a clear description of what happened. For emergencies or situations involving immediate personal safety, contact the appropriate local emergency or public safety service first." },
+        ...(LEGAL_POLICY_PREVIEW ? [{ q: "Does MyParkShare provide insurance or a damage guarantee?", a: "No. An ordinary MyParkShare reservation does not include Platform-provided insurance or a damage guarantee. Hosts should check coverage for paid parking with their insurer; Drivers should understand their vehicle coverage. The Safety, Insurance and Liability Policy explains responsibilities while preserving applicable legal rights." }] : []),
       ]},
     ],
   },
@@ -11338,6 +11353,17 @@ function HelpPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOut, 
       </section>
 
       <div className="ps-help-shell">
+        {LEGAL_POLICY_PREVIEW && <section className="ps-help-category" aria-label="Proposed booking policies">
+          <div className="ps-help-category-head"><h2>Parking policies, in one place.</h2></div>
+          <p style={{fontSize:13.5,lineHeight:1.75,color:C.muted}}>Review the proposed policies for guest checkout and hourly, daily, weekly and monthly bookings. These updates are not yet effective; existing reservations keep their accepted terms.</p>
+          <div className="ps-help-category-links">
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("terms")}>Terms of Service →</button>
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("payments")}>Payments and Host Payouts →</button>
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("cancellations")}>Cancellations and Refunds →</button>
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("liability")}>Safety and Liability →</button>
+            <button className="ps-help-text-link" onClick={() => onLegalClick?.("privacy")}>Privacy Policy →</button>
+          </div>
+        </section>}
         {searching ? (
           <div className="ps-help-search-results">
             <p style={{ fontSize: 12.5, color: C.muted, fontWeight: 600, margin: "0 0 12px" }}>
@@ -11532,6 +11558,7 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
         .ps-contact-details h2 { font-size: 18px; margin: 0 0 6px; }
         .ps-contact-details p { color: rgba(255,255,255,.72); font-size: 12.5px; margin: 0; }
         .ps-contact-details a { color: ${C.amber}; font-size: 14px; font-weight: 700; text-decoration: underline; }
+        .ps-contact-detail-links { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
         .ps-contact-form-card { background: ${C.white}; border: 1.5px solid ${C.concrete}; border-radius: 20px; padding: 30px; box-shadow: 0 8px 24px rgba(14,27,46,.06); }
         .ps-contact-form-card h2 { color: ${C.navy}; font-size: 24px; margin: 0 0 22px; }
         .ps-contact-submit { background: ${C.amber}; color: ${C.navy}; border: 2px solid ${C.navy}; border-radius: 11px; padding: 13px 24px; font: 800 13px 'Poppins',sans-serif; cursor: pointer; }
@@ -11549,6 +11576,8 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
           .ps-contact-shell { max-width: 460px; padding: 20px 24px 44px; }
           .ps-contact-details { display: block; padding: 22px 20px; text-align: center; }
           .ps-contact-details a { display: inline-block; margin-top: 14px; }
+          .ps-contact-detail-links { align-items: center; margin-top: 14px; gap: 10px; }
+          .ps-contact-detail-links a { margin-top: 0; }
           .ps-contact-form-card { padding: 22px 20px; border-radius: 16px; }
           .ps-contact-form-card h2 { font-size: 20px; }
           .ps-contact-submit { width: 100%; }
@@ -11592,7 +11621,10 @@ function ContactPage({ tab, onTabChange, onLogoClick, user, onShowAuth, onSignOu
             <h2>Reach MyParkShare Support</h2>
             <p>For questions about parking, hosting, accounts, payments or reservations.</p>
           </div>
-          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+          {LEGAL_POLICY_PREVIEW ? <div className="ps-contact-detail-links">
+            <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+            <a href={SUPPORT_PHONE_URI}>{SUPPORT_PHONE}</a>
+          </div> : <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>}
         </section>
 
         <section className="ps-contact-form-card">

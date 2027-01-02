@@ -4,9 +4,9 @@ This branch prepares a replacement legal package for guest and registered Driver
 
 ## Review copy
 
-The isolated static review is at <https://parkshare-djtgghugy-eska-technologies.vercel.app/terms>. Its navigation covers Terms, Payments, Cancellations and Refunds, Safety and Liability, Privacy, and acceptance wording. It contains no booking, payment, sign-in or acceptance-submission service. The review deployment has no aliases and does not replace the existing QA application.
+The branded staged website is at <https://parkshare-5qrhrv4q0-eska-technologies.vercel.app/terms>. Its navigation covers Terms, Payments, Cancellations and Refunds, Safety and Liability, Privacy, and the existing public website pages. <https://parkshare-5qrhrv4q0-eska-technologies.vercel.app/policy-placement> shows the prepared account, booking and Host acceptance wording. It contains no booking, payment, sign-in or acceptance-submission service. The review deployment has no aliases and does not replace the existing QA application.
 
-Rebuild its files with `node scripts/build-legal-review.mjs`, which writes to the sibling `static-legal-review` directory, or use `--json` for deployment-file input. The generator uses the checked-in policy archives and the actual agreement component. The static deployment's content security policy blocks network connections and form submission.
+Rebuild its files with `node scripts/build-branded-legal-review.mjs`, which writes to the sibling `branded-legal-review` directory, or use `--json` for deployment-file input. The generator uses the actual public-page renderer, website styles, referenced brand artwork and agreement components. It ships no application JavaScript, APIs or provider configuration. The content security policy blocks scripts, connections and form submission while narrowly permitting the existing Poppins font provider.
 
 Owner-confirmed decisions included in this draft:
 
@@ -29,7 +29,9 @@ The server defaults off. `LEGAL_POLICY_QA_ENABLED=true` is accepted only when al
 
 No keys or remote environment settings are changed by this branch. The QA project's default preview configuration was observed to reference the live database, so the hosted deliverable is deliberately static. Do not turn on acceptance in that default environment.
 
-`20270101235000_qa_legal_policy_acceptance.sql` is prepared but has not been applied remotely. Apply it only to the isolated Recovery database before hosted acceptance testing. It creates private, service-only append-only acceptance records, validates archived release hashes, supports atomic guest creation plus acceptance, and links new Host applications to their acceptance receipt. Legacy guest creation and submitted Host application retries remain supported. Authenticated signups record a receipt after ownership and profile checks; unconfirmed signups accept again at their first protected booking or Host submission. Existing sign-in and booking management are not blanket-blocked by new terms.
+`20270101235000_qa_legal_policy_acceptance.sql` and `20270102003000_qa_booking_legal_copies.sql` are prepared but have not been applied remotely. Apply both only to the isolated Recovery database before hosted acceptance testing. They create private, service-only append-only acceptance records, validate archived release hashes, support atomic guest creation plus acceptance, and link new Host applications to their acceptance receipt. A booking-insert trigger binds a new versioned booking to its validated receipt and freezes its original booking/contact details before the existing settlement process releases its hold. Legacy guest creation, legacy bookings and submitted Host application retries remain supported. Authenticated signups record a receipt after ownership and profile checks; unconfirmed signups accept again at their first protected booking or Host submission. Existing sign-in and booking management are not blanket-blocked by new terms.
+
+New versioned Driver confirmations include a retainable TXT containing the original booking/contact summary and all five accepted policies, plus exact-version public links. The webhook bundles and verifies the archive files; later profile, listing, extension or policy changes cannot replace this original copy. Host notifications do not receive the Driver's agreement attachment. Matching paid-webhook retries can resend an unsent copy while the reservation remains current, with a final cancellation/refund/expiry check before sending. This is not an automatic email retry worker: initial email errors remain non-blocking after successful booking settlement, so a provider failure alone does not require Stripe to redeliver the webhook. Verify inbox receipt and define monitoring/manual resend for missing confirmations before adoption.
 
 Draft contracts link to exact versioned HTML. When only policy preview is enabled, legacy agreements link to the captured legacy policies instead of silently accepting replacement text. The legacy archive captures the actual January 1 source UI and identifies the original guest policy version; it is not a reconstruction of every earlier release.
 
@@ -37,12 +39,29 @@ Draft contracts link to exact versioned HTML. When only policy preview is enable
 
 ## Validation and adoption work
 
-The full local suite passed with 2,287 tests passing, four skipped and no failures before the final acceptance edge-case fixes. Focused regression tests cover the additional signup and pending Host receipt paths. Builds verify both the local QA mode and the Production guard. Database integration tests apply the new migration to a local PostgreSQL-compatible test engine and exercise grants, immutability, atomic guest acceptance and Host binding. No remote database or real payment was used.
+The full local suite passed with 2,327 tests passing, four skipped and no failures. Regression tests cover signup ownership, guest checkout, pending Host requests, frozen booking agreement copies and confirmation retry eligibility. Builds verify both the local QA mode and the Production guard. Database integration tests apply the new migrations to a local PostgreSQL-compatible test engine and exercise grants, immutability, atomic guest acceptance, Host binding and booking-copy capture before hold deletion. The final preview-only skip-link styling correction also passed the six focused generator checks. No remote database or real payment was used.
+
+## Placement in the existing website
+
+The owner approved the wording and requested preparation of the live website update on January 2, 2027, preserving the existing MyParkShare brand. The application source uses the current Header, HomeFooter, Poppins typography, navy and amber palette, logo and responsive layout. The staged website shows this integration before any Production switch.
+
+| Website location | Prepared content |
+| --- | --- |
+| Legal pages | Five separate policy destinations with shared legal navigation and section links. |
+| Footer | Links to Terms, Privacy, Payments and Host Payouts, Cancellations and Refunds, and Safety and Liability. |
+| Help and Trust | Relevant policy links and aligned guest, booking, refund and safety explanations. |
+| Contact | Confirmed support email and public business telephone; no mailing address is inserted. |
+| Account creation | Role-appropriate summary and linked policy acceptance before account creation. |
+| Guest details | Email/vehicle privacy explanation and notice that booking terms are accepted before payment. |
+| Final booking review | Explicit acceptance linked to the versioned policies, after reviewing the selected space, times, price and cancellation deadline. |
+| Host application | Host responsibility and policy acceptance at final submission, with safe handling of older pending requests. |
+
+Preparation is not publication. The draft version, default-off Production guards and existing reservation protections remain in place until the final effective-version release is coordinated. The read-only branded staging site has no account, booking or payment services.
 
 Before adopting a final release:
 
 1. Complete Canadian legal review of consumer disclosures, the liability cap and exclusions, indemnities, parking permission language, omitted mailing address and guest-name requirements. The fee-based liability cap ordinarily leaves Hosts at CAD $100 because Drivers pay the service fee.
-2. Deliver a retainable accepted agreement and required booking/contact details in confirmations. A private audit receipt alone is not the customer copy. Reconcile conflicting legacy summaries when changing the effective version.
+2. Verify delivery of the prepared retainable agreement copies and required booking/contact details. Define monitoring and manual resend for missing confirmations; the webhook change does not guarantee eventual email delivery. Reconcile remaining draft/legacy summaries when changing the effective version.
 3. Obtain accounting review of GST/HST and digital-platform reporting, including seller information requirements. The policy does not implement a tax reporting workflow.
 4. Assign support/privacy responsibility and implement retention/deletion procedures for guest records, financial history and sensitive Host documents.
 5. Run hosted guest, registered Driver and Host acceptance tests in Recovery/Stripe Test, including stale release rejection, cancellations, partial refunds, retries and confirmation content. Set a final effective version and plan the coordinated database/application release. Preserve existing reservation terms.
