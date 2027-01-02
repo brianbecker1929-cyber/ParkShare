@@ -1,4 +1,4 @@
-# Legal policy QA review — January 1, 2027
+# Legal policy QA review — January 2, 2027
 
 This branch prepares a replacement legal package for guest and registered Drivers, Hosts, and hourly, daily, weekly and monthly reservations. It preserves the reviewed `2027-01-01-draft` and prepares the separate immutable final version `2027-01-02`. Neither is adopted for Production. On January 2, 2027 the owner explicitly directed that the new terms remain staged pending the supplier-address disclosure applicability check.
 
@@ -43,7 +43,15 @@ Draft contracts link to exact versioned HTML. When only policy preview is enable
 
 ## Validation and adoption work
 
-The full local suite passed with 2,327 tests passing, four skipped and no failures. Regression tests cover signup ownership, guest checkout, pending Host requests, frozen booking agreement copies and confirmation retry eligibility. Builds verify both the local QA mode and the Production guard. Database integration tests apply the new migrations to a local PostgreSQL-compatible test engine and exercise grants, immutability, atomic guest acceptance, Host binding and booking-copy capture before hold deletion. The final preview-only skip-link styling correction also passed the six focused generator checks. No remote database or real payment was used.
+The final full local suite passed with 2,362 tests passing, four skipped and no failures (2,366 total). After the final guest helper sentence was corrected, the 56 focused guest/booking UI tests passed. Regression tests cover signup ownership, guest checkout, pending Host requests, frozen booking agreement copies and confirmation retry eligibility. The local final QA build passes; guard tests verify Production stays off without the separately approved configuration. Database integration tests apply the migrations to a local PostgreSQL-compatible test engine and exercise grants, immutability, atomic guest acceptance, Host binding and booking-copy capture before hold deletion. The immutable draft and final archive generators both verify their existing bytes.
+
+The functional staged application is at <https://parkshare-qa-env-refund-review-eska-technologies.vercel.app/terms>. Its `refund-review` deployment is Preview only. All 23 hosted `/api/qa-release-status` checks passed after the Recovery-only migrations. Hosted checkout rejects a missing consumer name with HTTP 400 and a stale release with HTTP 409, without setting a guest cookie. Recovery still contains 182 bookings, 14 extensions and zero holds after these negative checks. No real payment was used.
+
+The owner’s Recovery QA listing reports incomplete Host payment setup, with cached onboarding, charges and payouts readiness all false. Therefore no Test Checkout payment, automatic webhook settlement, inbox delivery or self-service refund has been verified for this final release. Do not mark those end-to-end checks complete. The new Preview URL also showed a Google Maps load error; the list and legal pages remained usable. Registered Driver and Host browser acceptance still need authenticated QA sessions; local/API/database regression coverage is not a substitute for those hosted role tests.
+
+The existing guest Stripe Test webhook `we_1Usl3X1FxWZlqoOQUlXE63Xw` now targets the isolated `refund-review` API, preserving its existing signing secret and subscribed events. Live webhooks are unchanged. Production `www.myparkshare.ca` and the root domain were independently verified against the existing READY main deployment at commit `31fb1c362f83a5e71b8e618039f10aac39ace657`. PR #289 remains open, draft and unmerged. No Production database migration, environment switch or publication occurred.
+
+The post-migration Recovery catalog review found no material security issue in the new legal schema. The three private tables have RLS and no anonymous/authenticated privileges; all 15 scoped functions remain service-only with a fixed empty search path; all six retention/binding triggers are enabled. Advisors report informational private-table RLS and unindexed-foreign-key follow-ups. Unrelated existing warning-level notices were not changed, and no saved pre-migration advisor baseline was available for a measured comparison.
 
 ## Placement in the existing website
 

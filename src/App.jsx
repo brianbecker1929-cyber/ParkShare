@@ -2205,7 +2205,7 @@ function ListingDetail({ listing, selectedEvent, onBack, onMessage, onPreviewRou
         {guestMode && guestAvailable && (guestDetailsOpen || !guest ? <>
           <GuestCheckoutFields value={guestDraft} onChange={setGuestDraft} />
           <button type="button" className="ps-guest-primary" disabled={!guest} onClick={()=>{if(guest)setGuestDetailsOpen(false);}}>Continue to parking time</button>
-          {!guest && <p className="ps-booking-step-help">Enter your email, vehicle details and agreement above to continue.</p>}
+          {!guest && <p className="ps-booking-step-help">Enter your {LEGAL_POLICY_FINAL_RELEASE ? "full name, email and vehicle details" : "email and vehicle details"} to continue.</p>}
         </> : <div className="ps-guest-details-ready">
           <strong>Guest details ready</strong>
           <span>Receipt and booking link: {guest.email}</span>
